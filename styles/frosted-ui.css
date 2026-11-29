@@ -85,3 +85,92 @@
     html[data-theme] .app-layout :is(.sidebar,.sidebar-panel,.nav-item,.quick-link,.summary-card) {transition:none!important;animation:none!important}
   }
 }
+
+/* Phase 2 — operational dashboard and cashbook/timetable chrome. */
+@media screen {
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row {
+    background:linear-gradient(120deg,var(--frost-surface),var(--frost-glow));
+    border:1px solid var(--frost-line);border-radius:22px;padding:22px;
+    box-shadow:var(--frost-shadow);align-items:center;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick {margin-bottom:22px}
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {
+    min-width:0;min-height:66px;padding:12px;gap:10px;
+    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link:is(:hover,:focus-visible) {
+    background:var(--frost-action-hover);border-color:var(--frost-accent);
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link :is(strong,span) {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link small {color:var(--frost-muted);line-height:1.4}
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link svg {color:var(--frost-accent)}
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link span {min-width:0;overflow-wrap:anywhere}
+  html[data-theme] .workspace[data-page="dashboard"] .club-insight-metrics article {
+    background:var(--frost-action);border-color:var(--frost-line);border-radius:14px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .club-insight-metrics article small {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page="dashboard"] .club-insight-metrics article strong {color:var(--frost-text);font-variant-numeric:tabular-nums}
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-activity-grid {
+    display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch;gap:14px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-activity-grid>.panel {min-width:0;margin:0}
+  /* Shared timetable controls, also used within Cafeteria Finances. Never alter timeline dimensions or booking colors. */
+  html[data-theme] .workspace[data-page] .cafe-scheduler-toolbar {
+    background:var(--frost-surface);border:1px solid var(--frost-line);
+    border-radius:18px;box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace[data-page] .cafe-scheduler-toolbar>div:first-child>strong {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page] .cafe-scheduler-toolbar>div:first-child>small {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page] .cafe-scheduler-sports button:not(.active) {
+    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+  }
+  html[data-theme] .workspace[data-page] .cafe-scheduler-sports button:not(.active):hover {background:var(--frost-action-hover)}
+  html[data-theme] .workspace[data-page] .cafe-scheduler-sports button:not(.active) .ck-sport-count {
+    background:var(--frost-surface);color:var(--frost-muted);
+  }
+  html[data-theme] .workspace[data-page] .cafe-scheduler-stats>div {
+    background:var(--frost-surface);border-color:var(--frost-line);border-radius:14px;
+  }
+  html[data-theme] .workspace[data-page] .cafe-scheduler-stats b {color:var(--frost-text);font-variant-numeric:tabular-nums}
+  html[data-theme] .workspace[data-page] .cafe-scheduler-stats span {color:var(--frost-muted)}
+  /* Preserve expense/status color semantics and all fold states. */
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-datebar {
+    background:var(--frost-surface);border-color:var(--frost-line);border-radius:18px;box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-datebar strong {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-datebar small {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary article {
+    border-radius:18px;box-shadow:var(--frost-shadow);min-width:0;
+  }
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary article strong {
+    font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  }
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-fold {
+    border-radius:18px;border-color:var(--frost-line);box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-fold>summary {
+    background:var(--frost-action);color:var(--frost-text);
+  }
+  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-fold[open]>summary {
+    background:var(--frost-action-hover);border-color:var(--frost-line);
+    box-shadow:inset 3px 0 0 var(--frost-accent);
+  }
+  @media(min-width:1350px) {
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+    html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary {grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @media(max-width:1150px) {
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-activity-grid {grid-template-columns:minmax(0,1fr)}
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:560px) {
+    html[data-theme] .workspace[data-page="dashboard"] > .heading-row {padding:16px;border-radius:16px}
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid {gap:8px}
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {padding:10px;min-height:72px;align-items:flex-start}
+    html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link svg {width:17px;height:17px}
+    html[data-theme] .workspace[data-page="dashboard"] .club-insight-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+}
