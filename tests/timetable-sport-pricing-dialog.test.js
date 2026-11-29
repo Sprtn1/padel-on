@@ -131,9 +131,11 @@ test('Successful Pickleball save persists player count and closes overlay before
   const started=ui.submit(form);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(ui.isEditorOpen(),false,'modal closes before list synchronization completes');
-  const saved=calls.find(c=>c.name==='club_court_reservation_priced_save');
+  const saved=calls.find(c=>c.name==='club_court_reservation_rental_save');
   assert.ok(saved);
   assert.equal(saved.args.p_pickleball_player_count,2);
+  assert.equal(saved.args.p_racket_rental_quantity,0);
+  assert.equal(saved.args.p_expected_racket_rental_quantity,null);
   assert.equal(saved.args.p_payment_total_cents,2400);
   assert.equal(saved.args.p_cash_cents,2400);
   assert.equal(saved.args.p_whish_cents,0);

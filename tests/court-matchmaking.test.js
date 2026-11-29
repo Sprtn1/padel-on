@@ -68,16 +68,30 @@ test('Imported MatchPoint booking records matchmaker attribution without changin
  const {ui,calls,bookings}=setup();
  await ui.load();await ui.openPlanned(bookings[0].id,'padel',date);
  await withData(fields('matchmaking').concat([['matchmaker_id',matchmakerId]]),()=>ui.submit({}));
- const saved=calls.find(x=>x.rpc==='club_court_reservation_priced_save');
+ const saved=calls.find(x=>x.rpc==='club_court_reservation_rental_save');
  const assignment=calls.find(x=>x.rpc==='club_court_reservation_matchmaker_set');
  assert(saved);assert(assignment);
  assert.equal(saved.args.p_booking_type,'reservation');
  assert.equal(saved.args.p_payment_total_cents,3200);
  assert.equal(saved.args.p_cash_cents,3200);
  assert.equal(saved.args.p_whish_cents,0);
+ assert.equal(saved.args.p_racket_rental_quantity,0);
+ assert.equal(saved.args.p_expected_racket_rental_quantity,0);
  assert.equal(assignment.args.p_id,bookings[0].id);
  assert.equal(assignment.args.p_matchmaker_id,matchmakerId);
  assert.equal(calls.some(x=>x.rpc==='nazih_games'),false);
+});
+
+test('Racket rental count is saved separately from the full court price',async()=>{
+ const {ui,calls,bookings}=setup();
+ await ui.load();await ui.openPlanned(bookings[0].id,'padel',date);
+ await withData(fields('reservation').concat([['racket_rental_quantity','3']]),()=>ui.submit({}));
+ const saved=calls.find(x=>x.rpc==='club_court_reservation_rental_save');
+ assert.ok(saved);
+ assert.equal(saved.args.p_racket_rental_quantity,3);
+ assert.equal(saved.args.p_expected_racket_rental_quantity,0);
+ assert.equal(saved.args.p_payment_total_cents,3200);
+ assert.equal(saved.args.p_cash_cents,3200);
 });
 
 test('Changing matchmaking back to ordinary reservation clears the matchmaker',async()=>{
