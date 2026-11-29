@@ -1,0 +1,87 @@
+/* Frosted UI, phase 1: presentation only. Preserve booking geometry, payment colors and navigation behavior. */
+@media screen {
+  html[data-theme="light"] {
+    --frost-page:#edf3ef; --frost-glow:#dcece0; --frost-surface:#fbfdfb;
+    --frost-line:#d5e2da; --frost-text:#17372a; --frost-muted:#536d60;
+    --frost-top:rgba(250,253,250,.94); --frost-shadow:0 6px 24px rgba(26,62,43,.06);
+    --frost-action:#f1f7f2; --frost-action-hover:#e2f0e6; --frost-accent:#0b7952;
+  }
+  html[data-theme="dark"] {
+    --frost-page:#101c1d; --frost-glow:#1b342c; --frost-surface:#1b2c2c;
+    --frost-line:#3a504b; --frost-text:#e6f2eb; --frost-muted:#a8c0b5;
+    --frost-top:rgba(22,38,36,.96); --frost-shadow:0 6px 24px rgba(0,0,0,.18);
+    --frost-action:#233b33; --frost-action-hover:#304c40; --frost-accent:#92e6b1;
+  }
+  html[data-theme] .app-layout,
+  html[data-theme] .app-layout .main {
+    background:radial-gradient(ellipse at 84% 0%,var(--frost-glow),transparent 44%),var(--frost-page);
+  }
+  html[data-theme] .app-layout .workspace[data-page] {background:transparent}
+  html[data-theme] .app-layout .topbar {
+    background:var(--frost-top);border-color:var(--frost-line);
+    box-shadow:var(--frost-shadow);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  html[data-theme] .workspace[data-page] .heading-row h1 {
+    color:var(--frost-text);font-weight:750;letter-spacing:-.035em;
+  }
+  html[data-theme] .workspace[data-page] .heading-row p {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page] :is(.panel,.summary-card:not(.feature),.member-card,.other-card,.settings-box) {
+    border-radius:20px;box-shadow:var(--frost-shadow);
+    border-color:var(--frost-line);
+  }
+  /* Only neutral overview surfaces receive new fills; semantic financial/status fills remain intact. */
+  html[data-theme] .workspace[data-page="dashboard"] :is(.panel,.summary-card:not(.feature)) {
+    background:var(--frost-surface);
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .management-summary .summary-card:not(.feature) .metric {
+    color:var(--frost-text);font-variant-numeric:tabular-nums;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .summary-card:not(.feature) :is(.label,.submetric) {
+    color:var(--frost-muted);
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link {
+    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+    border-radius:14px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link strong {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link small {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link svg {color:var(--frost-accent)}
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link:hover {background:var(--frost-action-hover)}
+  html[data-theme] .workspace[data-page="dashboard"] .management-section-label:first-of-type {
+    background:var(--frost-surface);border-color:var(--frost-line);border-radius:16px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] .management-section-label :is(h2,span) {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="dashboard"] .management-summary {gap:12px}
+  html[data-theme] .workspace[data-page] :is(.btn,.quick-link,.nav-item):focus-visible {
+    outline:2px solid var(--frost-accent);outline-offset:2px;
+  }
+  @media(min-width:831px) {
+    /* Keep the existing sticky rail and hover expansion widths; inset only its inner panel. */
+    html[data-theme] .app-layout>.sidebar {background:transparent!important;box-shadow:none}
+    html[data-theme] .sidebar>.sidebar-panel {
+      height:calc(100% - 24px);margin:12px 0;
+      border:1px solid var(--po-nav-forest-border);border-radius:18px;
+      box-shadow:0 8px 28px rgba(3,19,11,.16);
+    }
+    html[data-theme] .sidebar .nav-item {border-radius:12px}
+    html[data-theme] .sidebar .nav-item.active {box-shadow:inset 0 0 0 1px rgba(169,226,182,.18)}
+    html[data-theme] .app-layout .topbar {
+      margin:12px 16px 0;min-height:68px;height:auto;padding-block:12px;
+      border:1px solid var(--frost-line);border-radius:18px;
+    }
+  }
+  @media(min-width:831px) and (max-width:1150px) {
+    html[data-theme] .workspace[data-page="dashboard"] .management-summary {
+      grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+  }
+  @media(max-width:830px) {
+    html[data-theme] .workspace[data-page] :is(.panel,.summary-card,.member-card,.other-card,.settings-box) {border-radius:15px}
+    html[data-theme] .workspace[data-page="dashboard"] .management-summary {gap:9px}
+    html[data-theme] .app-layout .topbar {backdrop-filter:none;-webkit-backdrop-filter:none}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    html[data-theme] .app-layout :is(.sidebar,.sidebar-panel,.nav-item,.quick-link,.summary-card) {transition:none!important;animation:none!important}
+  }
+}
