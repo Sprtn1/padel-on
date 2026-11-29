@@ -4,13 +4,13 @@
     --frost-page:#edf3ef; --frost-glow:#dcece0; --frost-surface:#fbfdfb;
     --frost-line:#d5e2da; --frost-text:#17372a; --frost-muted:#536d60;
     --frost-top:rgba(250,253,250,.94); --frost-shadow:0 6px 24px rgba(26,62,43,.06);
-    --frost-action:#f1f7f2; --frost-action-hover:#e2f0e6; --frost-accent:#0b7952;
+    --frost-quick:#fff; --frost-quick-hover:#f0fbf4; --frost-action:#f1f7f2; --frost-action-hover:#e2f0e6; --frost-accent:#0b7952;
   }
   html[data-theme="dark"] {
     --frost-page:#101c1d; --frost-glow:#1b342c; --frost-surface:#1b2c2c;
     --frost-line:#3a504b; --frost-text:#e6f2eb; --frost-muted:#a8c0b5;
     --frost-top:rgba(22,38,36,.96); --frost-shadow:0 6px 24px rgba(0,0,0,.18);
-    --frost-action:#233b33; --frost-action-hover:#304c40; --frost-accent:#92e6b1;
+    --frost-quick:#213640; --frost-quick-hover:#2b4946; --frost-action:#233b33; --frost-action-hover:#304c40; --frost-accent:#92e6b1;
   }
   html[data-theme] .app-layout,
   html[data-theme] .app-layout .main {
@@ -41,13 +41,13 @@
     color:var(--frost-muted);
   }
   html[data-theme] .workspace[data-page="dashboard"] .quick-link {
-    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+    background:var(--frost-quick);border-color:var(--frost-line);color:var(--frost-text);
     border-radius:14px;
   }
   html[data-theme] .workspace[data-page="dashboard"] .quick-link strong {color:var(--frost-text)}
   html[data-theme] .workspace[data-page="dashboard"] .quick-link small {color:var(--frost-muted)}
   html[data-theme] .workspace[data-page="dashboard"] .quick-link svg {color:var(--frost-accent)}
-  html[data-theme] .workspace[data-page="dashboard"] .quick-link:hover {background:var(--frost-action-hover)}
+  html[data-theme] .workspace[data-page="dashboard"] .quick-link:hover {background:var(--frost-quick-hover)}
   html[data-theme] .workspace[data-page="dashboard"] .management-section-label:first-of-type {
     background:var(--frost-surface);border-color:var(--frost-line);border-radius:16px;
   }
@@ -99,10 +99,10 @@
   }
   html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {
     min-width:0;min-height:66px;padding:12px;gap:10px;
-    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+    background:var(--frost-quick);border-color:var(--frost-line);color:var(--frost-text);
   }
   html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link:is(:hover,:focus-visible) {
-    background:var(--frost-action-hover);border-color:var(--frost-accent);
+    background:var(--frost-quick-hover);border-color:var(--frost-accent);
   }
   html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link :is(strong,span) {color:var(--frost-text)}
   html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link small {color:var(--frost-muted);line-height:1.4}
@@ -172,5 +172,104 @@
     html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {padding:10px;min-height:72px;align-items:flex-start}
     html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link svg {width:17px;height:17px}
     html[data-theme] .workspace[data-page="dashboard"] .club-insight-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+}
+
+/* Phase 3 — management workspaces. Keep status semantics, existing filters,
+   responsive table scroll, permissions and data entry behavior intact. */
+@media screen {
+  html[data-theme] .workspace:is([data-page="private-clients"],[data-page="team"],[data-page="finance"],[data-page="reports"],[data-page="activity"],[data-page="debts"],[data-page="consignment"],[data-page="other"],[data-page="settings"],[data-page="cafeteria-payments"],[data-page="tournament"],[data-page="order-counter"],[data-page="reem-items"]) > .heading-row {
+    padding:18px 20px;border:1px solid var(--frost-line);border-radius:18px;
+    background:var(--frost-surface);box-shadow:var(--frost-shadow);
+    align-items:center;
+  }
+  html[data-theme] .workspace:is([data-page="team"],[data-page="reports"],[data-page="activity"]) :is(.period-control,.report-compare-toolbar,.toolbar),
+  html[data-theme] .workspace[data-page="consignment"] .inv-toolbar,
+  html[data-theme] .workspace[data-page="finance"] :is(.month-control,.matchmaker-tabs) {
+    background:var(--frost-surface);border-radius:14px;
+    box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace:is([data-page="team"],[data-page="reports"]) .period-control strong {
+    color:var(--frost-text);
+  }
+  html[data-theme] .workspace:is([data-page="team"],[data-page="reports"]) .period-control small {
+    color:var(--frost-muted);
+  }
+  /* Private coaching: distinguish the daily ledger, directory and client details. */
+  html[data-theme] .workspace[data-page="private-clients"] .private-day-summary {
+    background:var(--frost-action);border-color:var(--frost-line);
+  }
+  html[data-theme] .workspace[data-page="private-clients"] .private-day-summary>div {
+    border-color:var(--frost-line);
+  }
+  html[data-theme] .workspace[data-page="private-clients"] .private-day-summary span {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page="private-clients"] .private-day-summary strong {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="private-clients"] .private-directory-head .search {
+    border-radius:12px;
+  }
+  html[data-theme] .workspace[data-page="private-clients"] .private-client-row:not(.selected):hover {
+    background:var(--frost-action-hover);
+  }
+  html[data-theme] .workspace[data-page="private-clients"] .private-detail-header h2 {
+    color:var(--frost-text);font-weight:750;
+  }
+  /* Matchmaking: selected-person styling and commission badges remain semantic. */
+  html[data-theme] .workspace[data-page="finance"] .matchmaker-tab:not(.selected) {
+    background:var(--frost-action);border-color:var(--frost-line);color:var(--frost-text);
+    border-radius:12px;
+  }
+  html[data-theme] .workspace[data-page="finance"] .matchmaker-tab:not(.selected):hover {
+    background:var(--frost-action-hover);
+  }
+  html[data-theme] .workspace[data-page="finance"] .matchmaker-tab.selected {border-radius:12px}
+  html[data-theme] .workspace[data-page="finance"] .matchmaking-streak-grid .summary-card {
+    font-variant-numeric:tabular-nums;
+  }
+  /* Team and other benefits: keep usage meters and status badges unchanged. */
+  html[data-theme] .workspace[data-page="team"] .team-category-heading {
+    padding:10px 2px 12px;border-color:var(--frost-line);
+  }
+  html[data-theme] .workspace[data-page="team"] .team-category-heading h2 {color:var(--frost-text)}
+  html[data-theme] .workspace[data-page="team"] .team-category-heading span {color:var(--frost-muted)}
+  html[data-theme] .workspace[data-page="team"] .member-card .card-bottom {
+    padding-top:12px;border-top:1px solid var(--frost-line);
+  }
+  html[data-theme] .workspace[data-page="other"] .ob-mobile-card {
+    border-radius:15px;box-shadow:var(--frost-shadow);
+  }
+  /* Reports, inventory, order lists and administrative tools. */
+  html[data-theme] .workspace[data-page="reports"] .club-insight-metrics article {
+    border-radius:14px;
+  }
+  html[data-theme] .workspace[data-page="reports"] .report-mode .btn {border-radius:12px}
+  html[data-theme] .workspace[data-page="consignment"] :is(.inv-editor,.inv-table-panel),
+  html[data-theme] .workspace[data-page="cafeteria-payments"] :is(.cpay-card,.cpay-form),
+  html[data-theme] .workspace:is([data-page="order-counter"],[data-page="reem-items"]) .order-metric {
+    border-radius:17px;box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace:is([data-page="order-counter"],[data-page="reem-items"]) .order-filter:not(.active) {
+    border-radius:12px;
+  }
+  html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tabs {
+    border-radius:14px;box-shadow:var(--frost-shadow);
+  }
+  html[data-theme] .workspace[data-page="settings"] .order-list-option {
+    border-radius:14px;
+  }
+  /* Global search: keep the existing search results, keyboard and auth flow. */
+  html[data-theme] .global-search-dialog {
+    border:1px solid var(--frost-line);border-radius:22px;
+  }
+  html[data-theme] .global-search-header {border-color:var(--frost-line)}
+  html[data-theme] .global-search-result {border-radius:12px}
+  html[data-theme] .global-search-result:is(:hover,:focus-visible) {
+    background:var(--frost-action-hover);
+  }
+  @media(max-width:560px) {
+    html[data-theme] .workspace:is([data-page="private-clients"],[data-page="team"],[data-page="finance"],[data-page="reports"],[data-page="activity"],[data-page="debts"],[data-page="consignment"],[data-page="other"],[data-page="settings"],[data-page="cafeteria-payments"],[data-page="tournament"],[data-page="order-counter"],[data-page="reem-items"]) > .heading-row {
+      padding:14px;border-radius:15px;align-items:flex-start;
+    }
+    html[data-theme] .workspace[data-page="team"] .member-card .card-bottom {padding-top:10px}
+    html[data-theme] .global-search-dialog {border-radius:16px}
   }
 }
