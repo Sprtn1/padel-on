@@ -2,6 +2,7 @@
 // This is intentionally unauthenticated and never reads private data.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createServer} from 'node:http';
 import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '@playwright/test';
@@ -61,6 +62,49 @@ try{
  await reduced.waitForTimeout(850);
  assert.equal(await isVisible(reduced),true,'Reduced-motion loading remains visible when needed');
  await reduced.close();
+
+ // Exercise the real sign-in page without logging in or contacting the database.
+ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml'};
+ const server=createServer((req,res)=>{
+  try{
+   const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+   const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+   if(!path.startsWith(root+'/')){res.writeHead(403);res.end();return;}
+   const ext=path.slice(path.lastIndexOf('.'));
+   res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream'});
+   res.end(readFileSync(path));
+  }catch{res.writeHead(404);res.end();}
+ });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  for(const width of [320,390,768,1366]){
+   const page=await browser.newPage({viewport:{width,height:850},reducedMotion:width===320?'reduce':'no-preference'});
+   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
+   await page.locator('.po-frost-auth #login-form').waitFor({state:'visible'});
+   await page.locator('.po-frost-auth .auth-card').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+   assert.equal(await page.locator('#login-form input[name="email"]').count(),1);
+   assert.equal(await page.locator('#login-form input[name="password"]').count(),1);
+   assert.equal(await page.locator('#login-form button[type="submit"]').isEnabled(),true);
+   for(const theme of ['light','dark']){
+    const current=await page.locator('html').getAttribute('data-theme');
+    if(current!==theme)await page.locator('.auth-card [data-action="theme-toggle"]').click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+    const layout=await page.evaluate(()=>{
+     const card=document.querySelector('.auth-card'),rect=card.getBoundingClientRect();
+     return {client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,left:rect.left,right:rect.right,animation:getComputedStyle(card).animationName};
+    });
+    assert.ok(layout.scroll<=layout.client+2,'Login page horizontal overflow at '+width+'px');
+    assert.ok(layout.left>=-1&&layout.right<=layout.client+1,'Login card outside viewport at '+width+'px');
+    if(width===320)assert.equal(layout.animation,'none','Reduced-motion sign-in must not animate');
+   }
+   assert.deepEqual(errors,[],'Sign-in JavaScript errors at '+width+'px');
+   await page.close();
+  }
+ }finally{await new Promise(resolve=>server.close(resolve));}
+ console.log('PASS: real sign-in at 320, 390, 768 and 1366px, light/dark mode, reduced motion, form controls and overflow.');
 
  const appSource=readFileSync(join(root,'app.js'),'utf8');
  assert.match(appSource,/const \[[\s\S]*?\] = await Promise\.all\(\[/,
