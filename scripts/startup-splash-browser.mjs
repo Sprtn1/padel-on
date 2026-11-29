@@ -71,8 +71,9 @@ try{
    const path=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
    if(!path.startsWith(root+'/')){res.writeHead(403);res.end();return;}
    const ext=path.slice(path.lastIndexOf('.'));
+   const body=readFileSync(path);
    res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream'});
-   res.end(readFileSync(path));
+   res.end(body);
   }catch{res.writeHead(404);res.end();}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});

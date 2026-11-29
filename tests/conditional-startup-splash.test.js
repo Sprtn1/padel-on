@@ -46,7 +46,7 @@ test('Dashboard and login mark themselves ready only after replacing the splash 
  const main=app.slice(app.indexOf('function render(){'),app.indexOf('function field(name,'));
  assert.match(main,/app\.innerHTML=html;\s*noteInitialViewRendered\(\);/);
  const auth=app.slice(app.indexOf('function renderAuth(message='),app.indexOf('async function loadDebtData('));
- assert.match(auth,/app\.innerHTML=`<main class="auth-wrap">/);
+ assert.match(auth,/app\.innerHTML=`<main class="auth-wrap(?:\s[^"]*)?">/);
  assert.match(auth,/noteInitialViewRendered\(\);/);
  const first=app.slice(app.indexOf('function noteInitialViewRendered(){'),app.indexOf('let sidebarCollapsed='));
  assert.match(first,/if\(initialViewRendered\)return/);
@@ -60,4 +60,12 @@ test('Neither periodic refresh nor navigation remount the startup splash',()=>{
  assert.equal((html.match(/class="startup"/g)||[]).length,1);
  assert.match(app,/setInterval\(\(\)=>\{/);
  assert.match(html,/src="\.\/bootstrap\.js"/);
+});
+
+test('Navigation motion is gated by a changed page and respects reduced motion',()=>{
+ const app=read('app.js');
+ assert.match(app,/const pageChanged=lastRenderedTab!==state\.tab;/);
+ assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)animateWorkspaceEntry\(\);/);
+ assert.match(app,/if\(window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/);
+ assert.match(app,/const animateLogin=!message&&!app\.querySelector\('\.po-frost-auth'\);/);
 });
