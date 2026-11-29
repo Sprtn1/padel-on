@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeCatalog, catalogProducts, makeCustomProduct} from '../lib/editable-order-catalog.js';
+import {normalizeCatalog, catalogProducts, makeCustomProduct, syncCatalogProducts} from '../lib/editable-order-catalog.js';
 import {orderProducts, defaultOrderDraft, orderMessage, orderStats} from '../lib/order-counter.js';
 import {reemProducts, defaultReemDraft, reemMessage, reemStats} from '../lib/reem-items.js';
 import {orderCounterPage,orderInput,refreshOrderCounterFromStorage} from '../lib/order-counter-ui.js';
@@ -75,5 +75,31 @@ test('Both supplier lists sync external local changes without losing their searc
  }finally{
   globalThis.localStorage=previous;
   globalThis.document=doc;
+ }
+});
+
+test('shared catalog reconciles local IDs and leaves quantities on each device',async()=>{
+ const rows=[{catalog:'order',id:'custom-seed-twirl',name:'Twirl'}];
+ const api={
+  listAll:async(_,filter)=>rows.filter(r=>filter.includes('eq.'+r.catalog+'&')),
+  request:async(_,path,row)=>{if(!rows.some(r=>r.catalog===row.catalog&&r.name.toLowerCase()===row.name.toLowerCase()))rows.push(row);}
+ };
+ const a={owner:'a',custom:[{id:'custom-local-twirl',name:'Twirl'},{id:'custom-local-new',name:'New Product'}],hidden:[],draft:{qty:{'custom-local-twirl':6,'custom-local-new':2}}};
+ const b={owner:'b',custom:[],hidden:[],draft:{qty:{}}};
+ await syncCatalogProducts(api,'order',a,orderProducts);
+ await syncCatalogProducts(api,'order',b,orderProducts);
+ assert.equal(a.draft.qty['custom-seed-twirl'],6);
+ assert.equal(a.draft.qty['custom-local-new'],2);
+ assert.deepEqual(b.draft.qty,{});
+ assert.deepEqual(b.custom.map(p=>p.name),['Twirl','New Product']);
+ const c={owner:'c',custom:[],hidden:[],draft:{qty:{}}};
+ await syncCatalogProducts(api,'reem',c,reemProducts);
+ assert.equal(c.custom.length,0);
+});
+test('only all and selected filter buttons remain',()=>{
+ for(const html of [orderCounterPage('filters'),reemItemsPage('filters')]){
+  assert.match(html,/data-filter="all"/);
+  assert.match(html,/data-filter="selected"/);
+  assert.doesNotMatch(html,/data-filter="(?:common|frequent)"/);
  }
 });

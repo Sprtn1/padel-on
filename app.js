@@ -250,6 +250,7 @@ async function navigateToTab(tab){
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
+ void refreshVisibleOrderCatalog(tab);
  // Refresh the matchmaker ledger on navigation, including reservation-linked games.
  if(tab==='finance'||tab==='reports'){
   state.finance=await api.listAll('nazih_games');
@@ -1473,7 +1474,17 @@ async function loadPrivateClients({background=false}={}){
 }
 // Fetch only the data needed by the visible page as soon as its staff profile
 // is verified. The shared team feeds continue in parallel, not ahead of rendering.
+async function refreshVisibleOrderCatalog(tab=state.tab){
+ if(!canUseOrderLists()||!['order-counter','reem-items'].includes(tab))return false;
+ const owner=state.staff?.id||state.staff?.email;
+ try{
+  const changed=await (tab==='order-counter'?orderCounter.orderRefreshSharedCatalog(owner,api):reemItems.reemRefreshSharedCatalog(owner,api));
+  if(changed&&state.tab===tab&&canUseOrderLists()&&canAutoRender())render();
+  return changed;
+ }catch(e){console.warn('Order catalog refresh failed',e);return false;}
+}
 function loadVisiblePageFeeds(){
+ void refreshVisibleOrderCatalog();
  if(state.tab==='reports'){void loadReport();loadClubSources();}
  if(state.tab==='private-clients')void loadPrivateClients();
  if(state.tab==='debts')void loadDebtData();
@@ -1772,7 +1783,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'mobile-menu-close':setMobileMenuOpen(false);break;
  case 'open-reem-items':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
-  state.tab='reem-items';state.modal=null;render();window.scrollTo({top:0,behavior:'instant'});break;
+  state.tab='reem-items';state.modal=null;render();window.scrollTo({top:0,behavior:'instant'});void refreshVisibleOrderCatalog();break;
  case 'reem-back':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
   state.tab='settings';render();window.scrollTo({top:0,behavior:'instant'});break;
@@ -1782,7 +1793,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   break;
  case 'open-order-counter':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
-  state.tab='order-counter';state.modal=null;render();window.scrollTo({top:0,behavior:'instant'});break;
+  state.tab='order-counter';state.modal=null;render();window.scrollTo({top:0,behavior:'instant'});void refreshVisibleOrderCatalog();break;
  case 'order-back':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
   state.tab='settings';render();window.scrollTo({top:0,behavior:'instant'});break;
@@ -2055,8 +2066,13 @@ document.addEventListener('submit',async e=>{
    toast('Authorized staff only.',true);return;
   }
   const name=new FormData(e.target).get('item_name');
-  const ok=isReem?reemItems.reemAddItem(name,toast):orderCounter.orderAddItem(name,toast);
-  if(ok)render();
+  const form=e.target,button=form.querySelector('[type=submit]');
+  if(button?.disabled)return;
+  if(button)button.disabled=true;
+  try{
+   const ok=await (isReem?reemItems.reemAddItem(name,toast,api):orderCounter.orderAddItem(name,toast,api));
+   if(ok&&state.tab===(isReem?'reem-items':'order-counter')&&canUseOrderLists())render();
+  }finally{if(button?.isConnected)button.disabled=false;}
   return;
  }
  if(e.target.id==='login-form'){
@@ -2335,8 +2351,8 @@ async function refreshAllPagesWhenDue(){
    ['Overview financial totals',()=>clubInsights.loadOverview(true)],
    ['Reports and report financial totals',()=>loadReport({background:true})],
    ['Historical Team Members',refreshHistoricalWeekInBackground],
-   ['Order Counter',()=>orderCounter.refreshOrderCounterFromStorage(state.staff?.id||state.staff?.email)],
-   ["Reem's Items List",()=>reemItems.refreshReemItemsFromStorage(state.staff?.id||state.staff?.email)]
+   ['Order Counter',()=>state.tab==='order-counter'?orderCounter.orderRefreshSharedCatalog(state.staff?.id||state.staff?.email,api):undefined],
+   ["Reem's Items List",()=>state.tab==='reem-items'?reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api):undefined]
   ];
   const results=await Promise.allSettled(feeds.map(([,task])=>Promise.resolve().then(task)));
   for(let i=0;i<results.length;i++){
