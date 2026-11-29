@@ -2351,8 +2351,8 @@ async function refreshAllPagesWhenDue(){
    ['Overview financial totals',()=>clubInsights.loadOverview(true)],
    ['Reports and report financial totals',()=>loadReport({background:true})],
    ['Historical Team Members',refreshHistoricalWeekInBackground],
-   ['Order Counter',()=>state.tab==='order-counter'?orderCounter.orderRefreshSharedCatalog(state.staff?.id||state.staff?.email,api):undefined],
-   ["Reem's Items List",()=>state.tab==='reem-items'?reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api):undefined]
+   ['Order Counter',()=>orderCounter.orderRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)],
+   ["Reem's Items List",()=>reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)]
   ];
   const results=await Promise.allSettled(feeds.map(([,task])=>Promise.resolve().then(task)));
   for(let i=0;i<results.length;i++){

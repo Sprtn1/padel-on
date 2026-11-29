@@ -64,8 +64,8 @@ function mockAllPageClock(){
   addDays:(d,n)=>d+':'+n,
   render:()=>seen.push(['render']),
   console:{warn:(...a)=>warnings.push(a)},
-  orderCounter:{refreshOrderCounterFromStorage:owner=>seen.push(['order-counter',owner])},
-  reemItems:{refreshReemItemsFromStorage:owner=>seen.push(['reem-items',owner])}
+  orderCounter:{orderRefreshSharedCatalog:owner=>seen.push(['order-counter',owner])},
+  reemItems:{reemRefreshSharedCatalog:owner=>seen.push(['reem-items',owner])}
  };
  const names=Object.keys(args);
  const build=new Function(...names,`
