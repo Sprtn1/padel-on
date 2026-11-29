@@ -273,3 +273,70 @@
     html[data-theme] .global-search-dialog {border-radius:16px}
   }
 }
+
+/* Motion and sign-in: no network assets, no perpetual loops, no moving court bookings. */
+@media screen {
+ html[data-theme] .auth-wrap.po-frost-auth {
+  min-height:100vh;min-height:100svh;
+  background:radial-gradient(ellipse at 8% 12%,#315343 0%,transparent 48%),linear-gradient(145deg,#172c24,#0c1816 70%);
+  position:relative;isolation:isolate;
+ }
+ .po-frost-auth .auth-lead {position:relative;isolation:isolate}
+ .po-frost-auth .auth-lead img {position:relative;margin-bottom:30px;width:180px;max-width:100%}
+ .po-frost-auth .po-auth-kicker {color:#afcfb9;font-size:10px;font-weight:800;letter-spacing:.16em;margin-bottom:16px}
+ .po-frost-auth .auth-lead h1 {font-size:clamp(34px,4.1vw,61px);letter-spacing:-.045em;font-weight:750;margin-bottom:18px}
+ .po-frost-auth .auth-lead h1 em {color:#a8e6b2}
+ .po-frost-auth .auth-lead p {color:#c2d9ca;max-width:440px;line-height:1.65}
+ .po-auth-modules {display:flex;flex-wrap:wrap;gap:9px;margin-top:24px}
+ .po-auth-modules span {display:flex;align-items:center;gap:7px;border:1px solid #51735f;border-radius:10px;padding:8px 11px;color:#d7ecdc;font-size:11px;background:#253e33}
+ .po-auth-modules svg {width:16px;height:16px;color:#a8e6b2}
+ .po-auth-court {position:absolute;z-index:-1;pointer-events:none;top:-32px;right:0;width:67%;aspect-ratio:1/1.65;max-height:480px;border:1px solid #719e803b;border-radius:18px;transform:rotate(12deg);opacity:.75}
+ .po-auth-court::before,.po-auth-court::after,.po-auth-court span,.po-auth-court i {content:'';position:absolute;border:1px solid #719e803b}
+ .po-auth-court::before {inset:12% 7%}
+ .po-auth-court::after {top:50%;left:7%;right:7%;height:0}
+ .po-auth-court span {inset:12% 50%}
+ .po-auth-court i {inset:30% 7%}
+ html[data-theme] .po-frost-auth .auth-card {
+  background:var(--frost-surface);color:var(--frost-text);border:1px solid var(--frost-line);
+  border-radius:26px;box-shadow:0 20px 70px #0005;padding:clamp(24px,3.5vw,40px);
+ }
+ html[data-theme] .po-frost-auth .auth-card .sub,
+ html[data-theme] .po-frost-auth .auth-foot {color:var(--frost-muted)}
+ html[data-theme] .po-frost-auth .auth-card h2 {color:var(--frost-text);font-size:28px;font-weight:750}
+ html[data-theme] .po-frost-auth .form-field>span {color:var(--frost-text)}
+ html[data-theme] .po-frost-auth .form-input {border-radius:12px;min-height:46px}
+ html[data-theme] .po-frost-auth .form-input:focus-visible {outline:2px solid var(--frost-accent);outline-offset:2px}
+ html[data-theme] .po-frost-auth #login-form .btn-primary {border-radius:12px;min-height:48px}
+ .po-frost-auth .auth-top-actions .eyebrow {letter-spacing:.04em;font-size:11px}
+ .po-frost-auth .auth-top-actions .po-theme-toggle {width:40px;min-width:40px}
+ @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .workspace[data-page] :is(.quick-link,.member-card,.ob-mobile-card,.summary-card,.order-metric) {transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease}
+  .workspace[data-page] :is(.quick-link,.member-card,.ob-mobile-card,.summary-card,.order-metric):hover {box-shadow:0 8px 23px rgba(38,99,69,.15)}
+  .workspace[data-page] .quick-link>svg {transition:transform .18s ease}
+  .workspace[data-page] .quick-link:hover>svg {transform:translateX(3px)}
+  .po-frost-auth #login-form .btn-primary svg {transition:transform .18s ease}
+  .po-frost-auth #login-form .btn-primary:hover svg {transform:translateX(4px)}
+ }
+ @media(max-width:830px) {
+  html[data-theme] .auth-wrap.po-frost-auth {grid-template-columns:1fr;display:flex;justify-content:center;align-items:center;padding:max(24px,env(safe-area-inset-top)) 18px max(30px,env(safe-area-inset-bottom));gap:24px}
+  .po-frost-auth .auth-lead {text-align:center;width:100%;max-width:440px}
+  .po-frost-auth .auth-lead img {width:136px;margin:0 auto 16px}
+  .po-frost-auth .auth-lead h1 {font-size:clamp(25px,6vw,36px);margin-bottom:4px}
+  .po-frost-auth .po-auth-kicker {font-size:9px;margin-bottom:9px}
+  .po-frost-auth .po-auth-court,.po-frost-auth .po-auth-modules {display:none}
+  .po-frost-auth .auth-lead p {display:none}
+ }
+ @media(prefers-reduced-motion:reduce) {
+  .po-frost-auth *, .workspace[data-page] :is(.quick-link,.member-card,.summary-card,.order-metric) {animation:none!important;transition:none!important}
+ }
+}
+
+/* Sign-in entrance plays only on arrival, not on failed login or theme toggle. */
+@media screen and (prefers-reduced-motion:no-preference) {
+ @keyframes po-auth-arrive {
+  from {opacity:.78;transform:translateY(9px)}
+  to {opacity:1;transform:translateY(0)}
+ }
+ .po-auth-enter .auth-lead {animation:po-auth-arrive 320ms cubic-bezier(.2,.7,.2,1) both}
+ .po-auth-enter .auth-card {animation:po-auth-arrive 360ms cubic-bezier(.2,.7,.2,1) both}
+}

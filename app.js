@@ -1173,6 +1173,18 @@ function enhanceResponsiveTables(root){
   }
  }
 }
+// One-shot compositor animations: only navigation, never background data refreshes.
+function animateWorkspaceEntry(){
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const workspace=app.querySelector('.workspace');
+ if(!workspace)return;
+ const targets=[...workspace.children].filter(node=>node.matches('.heading-row,.summary,.finance-grid,.panel,.two-col,.cafe-datebar,.cafe-scheduler-toolbar')).slice(0,6);
+ targets.forEach((node,index)=>{
+  if(typeof node.animate!=='function')return;
+  node.animate([{opacity:.72,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],
+   {duration:220,delay:index*22,easing:'cubic-bezier(.2,.7,.2,1)',fill:'none'});
+ });
+}
 function render(){
  if(state.staff&&!canAccessTab(state.tab,state.staff.role))state.tab='dashboard';
  if(routeInitialized&&state.staff){syncBrowserRoute(state.tab);document.title='PADEL ON · '+titleFor();}
@@ -1181,6 +1193,7 @@ function render(){
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&
     ((state.tab==='cafeteria-finances'&&cafeteriaFinances.isTimetableMounted())||
      (state.tab==='court-timetable'&&cafeteriaFinances.schedulerMounted())))return;
+ const pageChanged=lastRenderedTab!==state.tab;
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&html===lastRenderedMarkup)return;
@@ -1197,6 +1210,7 @@ function render(){
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;
+ if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry();
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
  if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
  else if(overlayFocus>=0){
@@ -1413,8 +1427,9 @@ function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  lastRenderedMarkup=null;lastRenderedTab=null;
- app.innerHTML=`<main class="auth-wrap"><section class="auth-lead"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><h1>The team.<br/><em>All in one place.</em></h1><p>Weekly padel benefits, special players, and matchmaking revenue—securely tracked together.</p></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
+ app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
 async function loadDebtData({background=false}={}){
