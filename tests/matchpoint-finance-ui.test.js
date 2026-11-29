@@ -34,7 +34,7 @@ test('synced MatchPoint reservations still display without automatically inserti
  const html=finance.page();
  assert.match(html,/MatchPoint Guest/);
  assert.match(html,/Synced from MatchPoint/);
- assert.match(html,/Amount not recorded · no financial entry yet/);
+ assert.match(html,/Amount not recorded · no court financial entry yet/);
  assert.match(html,/>Record Amount<\/button>/);
  assert.match(html,/data-source-kind="reservation" data-id="mp-uuid"/);
  assert.match(html,/Bookings sync from MatchPoint automatically/);
@@ -171,11 +171,12 @@ test('local edits to a synced booking do not record money unless amount is suppl
   ['booking_type','reservation'],['notes','Extend court time if needed'],
   ['total_amount','0.00'],['cash_amount','0.00'],['whish_amount','0.00']
  ],()=>finance.submit({dataset:{cafeSave:'schedule-reservation'}}));
- const req=calls.find(c=>c?.rpc==='club_court_reservation_priced_save');
+ const req=calls.find(c=>c?.rpc==='club_court_reservation_rental_save');
  assert(req);
  assert.equal(req.args.p_id,'mp-uuid');
  assert.equal(req.args.p_duration,120);
  assert.equal(req.args.p_update_payments,false);
+ assert.equal(req.args.p_racket_rental_quantity,0);
  assert.equal(req.args.p_payment_total_cents,0);
  assert.equal(req.args.p_customer,'Adjusted booking name');
  assert.equal(calls.some(c=>c?.rpc==='court_payment_split_save'),false);
@@ -239,8 +240,9 @@ test('maintenance saved from Finance uses block reservation RPC with zero court 
  ],async()=>finance.submit({dataset:{cafeSave:'schedule-reservation'}}));
  const writes=calls.filter(item=>item&&item.rpc);
  assert.equal(writes.length,1);
- assert.equal(writes[0].rpc,'club_court_reservation_priced_save');
+ assert.equal(writes[0].rpc,'club_court_reservation_rental_save');
  assert.equal(writes[0].args.p_booking_type,'block');
+ assert.equal(writes[0].args.p_racket_rental_quantity,0);
  assert.equal(writes[0].args.p_payment_total_cents,0);
  assert.equal(writes[0].args.p_cash_cents,0);
  assert.equal(writes[0].args.p_whish_cents,0);
@@ -294,12 +296,13 @@ test('Local reservation offers all 48 half-hour starts and saves after-hours inc
   ['customer_name','Early customer'],['status','confirmed'],
   ['booking_type','local_reservation'],['total_amount','32.00'],['cash_amount','22.00'],['whish_amount','10.00'],['check0','on']
  ],()=>finance.submit({dataset:{cafeSave:'schedule-reservation'}}));
- const write=calls.find(c=>c?.rpc==='club_court_reservation_priced_save');
+ const write=calls.find(c=>c?.rpc==='club_court_reservation_rental_save');
  assert(write);assert.equal(write.args.p_id,null);
  assert.equal(write.args.p_booking_type,'reservation');assert.equal(write.args.p_start,'06:00');
  assert.equal(write.args.p_payment_total_cents,3200);assert.equal(write.args.p_cash_cents,2200);
  assert.equal(write.args.p_whish_cents,1000);assert.equal(write.args.p_checkmarks[0],true);
  assert.equal(write.args.p_update_payments,true);
+ assert.equal(write.args.p_racket_rental_quantity,0);
 });
 test('bulk resolution sends only imported issue snapshots after confirmation',async()=>{
  const issue={...imported,id:'issue-uuid',revision:4,external_status:'CONFIRMED',external_alert:'Changed',
