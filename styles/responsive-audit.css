@@ -1,0 +1,76 @@
+/* Responsive layout guardrails: screen-only, no financial or timetable geometry changes. */
+@media screen {
+ .workspace[data-page], .workspace[data-page]>*, .app-layout>.main {min-width:0;max-width:100%}
+ .workspace[data-page] :is(.panel-head,.heading-row,.toolbar,.toolbar-left,.heading-actions,.private-client-actions,.debt-person-actions,.cafe-category-top,.cafe-day-status,.cpay-card-head,.inv-toolbar,.report-compare-toolbar) {min-width:0;flex-wrap:wrap}
+ .workspace[data-page] :is(.panel-head,.heading-row,.toolbar,.toolbar-left,.heading-actions,.cafe-category-top,.cafe-day-status,.cpay-card-head)>* {min-width:0;max-width:100%}
+ .workspace[data-page] :is(.panel-head,.heading-row,.toolbar,.cafe-category-top,.cpay-card-head) :is(h1,h2,h3,p) {overflow-wrap:anywhere}
+ .workspace[data-page] :is(.heading-actions,.panel-head,.toolbar,.private-client-actions,.debt-person-actions,.cafe-day-status,.cpay-card-actions,.inv-form-actions,.ob-actions) .btn,
+ .modal .modal-actions .btn,.cafe-scheduler-dialog .cafe-scheduler-actions .btn {min-width:0;max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;line-height:1.3}
+ .workspace[data-page] :is(.heading-actions,.toolbar,.panel-head,.private-client-actions,.debt-person-actions) .btn svg {flex-shrink:0}
+ .workspace[data-page] :is(.data-table-wrap,.cafe-auto-payments-wrap,.cpay-history,.inv-table-panel) {min-width:0;max-width:100%}
+ .workspace[data-page] .data-table-wrap {overflow-x:auto;overscroll-behavior-x:contain}
+ .workspace[data-page] :is(.summary-card,.cafe-summary>article,.cafe-category-card,.member-card,.other-card,.settings-box,.cpay-card,.inv-editor,.tm-browser-card) {min-width:0}
+ .workspace[data-page] :is(.summary-card .metric,.cafe-summary strong,.cafe-category-top>strong,.private-balance-box strong,.debt-total strong,.order-metric strong) {max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ .workspace[data-page] :is(.form-input,.select,.cafe-input-label input,.cafe-input-label select,.inv-toolbar input,.inv-toolbar select) {min-width:0;max-width:100%}
+ .workspace[data-page] :is(.heading-actions,.toolbar-left,.private-client-actions,.debt-person-actions,.cafe-date-actions,.report-compare-toolbar) {max-width:100%}
+ .modal .modal-actions {flex-wrap:wrap}
+ .modal .modal-actions>* {min-width:0;max-width:100%}
+ .cafe-scheduler-dialog .cafe-scheduler-actions {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+ /* The right-hand client card is narrower than the viewport, even on desktop.
+    Keep description and amount separate, and put the controls on their own row. */
+ .workspace[data-page="private-clients"] .private-scheduled-bookings {min-width:0;max-width:100%}
+ .workspace[data-page="private-clients"] .private-training-item {
+   grid-template-columns:minmax(0,1fr) minmax(0,max-content);
+   gap:9px 14px;align-items:start;padding:14px;
+ }
+ .workspace[data-page="private-clients"] .private-training-item>* {min-width:0;max-width:100%}
+ .workspace[data-page="private-clients"] .private-training-item>div:first-child {overflow-wrap:anywhere}
+ .workspace[data-page="private-clients"] .private-training-item strong {display:block;line-height:1.4}
+ .workspace[data-page="private-clients"] .private-training-item small {line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+ .workspace[data-page="private-clients"] .private-training-fee {max-width:10rem;text-align:right;white-space:normal;overflow-wrap:anywhere}
+ .workspace[data-page="private-clients"] .private-training-actions {grid-column:1/-1;justify-content:flex-start;align-items:center;gap:7px;min-width:0}
+ .workspace[data-page="private-clients"] .private-training-actions:empty {display:none}
+ .workspace[data-page="private-clients"] .private-training-actions .btn {flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;line-height:1.35;text-align:center;overflow-wrap:anywhere}
+ .workspace[data-page="private-clients"] .private-training-actions select {flex:1 1 150px;min-width:0;max-width:230px}
+ .workspace[data-page="private-clients"] .private-daily-heading {flex-wrap:wrap;align-items:center}
+ .workspace[data-page="private-clients"] .private-daily-heading>* {min-width:0;max-width:100%}
+ .workspace[data-page="private-clients"] .private-daily-heading .private-daily-nav {justify-content:flex-start}
+ .workspace[data-page="private-clients"] .private-history-filters {display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:0 22px 16px}
+ .workspace[data-page="private-clients"] .private-history-filters>label {display:grid;gap:5px;flex:1 1 160px;min-width:0;max-width:260px}
+ .workspace[data-page="private-clients"] .private-history-filters select {width:100%;min-width:0;max-width:100%}
+ .workspace[data-page="private-clients"] .private-history-filters .private-daily-nav {flex:1 1 280px;justify-content:flex-start;min-width:0}
+ .workspace[data-page="private-clients"] .private-daily-nav input[type=date] {min-width:0;max-width:100%}
+ .workspace[data-page="private-clients"] .private-month-nav {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px}
+ .workspace[data-page="private-clients"] .private-calendar-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-flow:row;align-items:stretch;align-content:start;gap:5px}
+ .workspace[data-page="private-clients"] .private-calendar-days>* {min-width:0;max-width:100%;margin:0}
+ .workspace[data-page="private-clients"] .private-calendar-weekday {display:block;text-align:center;line-height:1.3;white-space:nowrap}
+ .workspace[data-page="private-clients"] .private-calendar-day {width:100%;min-height:44px;padding:5px 2px;line-height:1.2;justify-content:center}
+ .workspace[data-page="private-clients"] .private-calendar-day small {margin:0;line-height:1.2}
+ .workspace[data-page="private-clients"] .private-detail>.notice {margin:12px 16px;overflow-wrap:anywhere}
+ .workspace[data-page="private-clients"] .private-detail>.notice p {margin:4px 0 0}
+ html[data-theme="dark"] .workspace[data-page="private-clients"] .private-scheduled-head h3,
+ html[data-theme="dark"] .workspace[data-page="private-clients"] .private-training-item strong {color:#e6f2eb}
+ html[data-theme="dark"] .workspace[data-page="private-clients"] :is(.private-scheduled-head p,.private-training-item small,.private-history-filters label) {color:#b7cdc2}
+ html[data-theme="light"] .workspace[data-page="private-clients"] :is(.private-scheduled-head p,.private-training-item small) {color:#62596e}
+ @media(max-width:830px) {
+   .workspace[data-page] :is(.heading-actions,.toolbar-left,.report-compare-toolbar) {min-width:0}
+   .workspace[data-page] .heading-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+   .workspace[data-page] .heading-actions>.btn {min-width:0}
+   .workspace[data-page="team"] .heading-actions {grid-template-columns:minmax(0,1fr)}
+   .workspace[data-page="consignment"] .inv-toolbar {grid-template-columns:minmax(0,1fr)}
+ }
+ @media(max-width:560px) {
+   .workspace[data-page] :is(.panel-head,.heading-row,.cafe-day-status) {align-items:flex-start}
+   .workspace[data-page="private-clients"] .private-history-filters {padding:0 12px 12px;gap:8px}
+   .workspace[data-page="private-clients"] .private-history-filters>label {flex:1 1 125px;max-width:none}
+   .workspace[data-page="private-clients"] .private-history-filters .private-daily-nav {flex-basis:100%;width:100%}
+   .workspace[data-page="private-clients"] .private-daily-heading>.private-daily-nav {width:100%}
+   .workspace[data-page="private-clients"] .private-daily-heading>.private-daily-nav .btn {flex:1 1 0;min-width:0;padding-inline:7px}
+   .workspace[data-page="private-clients"] .private-calendar-days {gap:3px}
+   .workspace[data-page="private-clients"] .private-calendar-day {min-height:40px}
+   .workspace[data-page="private-clients"] .private-training-item {padding:12px;gap:9px}
+   .workspace[data-page="private-clients"] .private-training-fee {max-width:8rem}
+   .workspace[data-page="private-clients"] .private-training-actions .btn {flex:1 1 115px}
+   .workspace[data-page="private-clients"] .private-training-actions select {max-width:none}
+ }
+}

@@ -1,0 +1,87 @@
+// Exercise the complete local app in Chromium using synthetic, read-only API data.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {chromium} from '@playwright/test';
+import {tabs} from '../lib/navigation.js';
+import {mkdirSync} from 'node:fs';
+const site='http://127.0.0.1:8765';
+const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+const browser=await chromium.launch({headless:true});
+const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const uid='00000000-0000-4000-8000-000000000001';
+const client='00000000-0000-4000-8000-000000000002';
+const coach='00000000-0000-4000-8000-000000000003';
+const booking='00000000-0000-4000-8000-000000000004';
+const entry='00000000-0000-4000-8000-000000000005';
+const rows={
+ staff_profiles:[{id:uid,role:'admin',display_name:'Visual audit',name:'Visual audit'}],
+ private_clients:[{id:client,name:'Example client with a long account name',client_code:'119',active:true,opening_balance_cents:-28000,notes:'A synthetic account for layout checking.'}],
+ private_coaches:[{id:coach,name:'Example Coach',category:'C',active:true}],
+ private_ledger_entries:[{id:entry,client_id:client,entry_date:day,created_at:day+'T10:00:00Z',entry_type:'session',coach_id:coach,session_fee_cents:4200,paid_cents:0,deposit_cents:0,notes:'Synthetic completed private training'}],
+ padel_court_reservations:[{id:booking,business_date:day,sport:'padel',court_number:'C1',booking_start_time:'13:00:00',booking_end_time:'14:00:00',duration_minutes:60,booking_type:'reservation',status:'confirmed',customer_name:'Example client',private_client_id:client,private_coach_id:coach,private_session_fee_cents:4200,private_session_entry_id:entry,revision:1,checkmarks:[false,false,false,false]}],
+ whish_wallet_settings:[{opening_balance_cents:60}],
+ cafeteria_finance_days:[{day_date:day,closing_cash_cents:30000}],
+ cafeteria_finance_entries:[{id:'demo-entry',entry_date:day,category:'grips',amount_cents:600,quantity:2,unit_price_cents:300,name:'Synthetic sale',created_at:day+'T10:00:00Z'}]
+};
+mkdirSync('visual-audit-artifacts',{recursive:true});
+const failures=[];
+try{
+ for(let i=0;i<40;i++){try{if((await fetch(site)).ok)break;}catch{}await new Promise(r=>setTimeout(r,250));}
+ const page=await browser.newPage({viewport:{width:1366,height:850},reducedMotion:'reduce'});
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.origin===site)return route.continue();
+  if(!url.hostname.endsWith('.supabase.co'))return route.abort();
+  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  let body=[];
+  if(url.pathname.includes('/auth/v1/token'))body={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user:{id:uid,email:'audit@example.invalid'}};
+  else if(url.pathname.startsWith('/rest/v1/rpc/'))body=[];
+  else if(url.pathname.startsWith('/rest/v1/'))body=rows[url.pathname.split('/').at(-1)]||[];
+  return route.fulfill({status:200,headers,body:JSON.stringify(body)});
+ });
+ page.on('pageerror',e=>failures.push('JS: '+e.message));
+ await page.goto(site);
+ await page.locator('#login-form').waitFor();
+ await page.locator('#login-form [name=email]').fill('audit@example.invalid');
+ await page.locator('#login-form [name=password]').fill('synthetic-only');
+ await page.locator('#login-form button[type=submit]').click();
+ await page.locator('.app-layout').waitFor();
+ for(const width of [320,390,768,1024,1366,1920]){
+  await page.setViewportSize({width,height:850});
+  for(const theme of ['light','dark']){
+   for(const [key] of [...tabs,['order-counter'],['reem-items']]){
+    await page.evaluate(({key,theme})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;location.hash='#'+key;},{key,theme});
+    try{await page.locator('.workspace[data-page="'+key+'"]').waitFor({timeout:4000});}
+    catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
+    await page.waitForTimeout(90);
+    const issues=await page.evaluate(key=>{
+     const root=document.querySelector('.workspace[data-page="'+key+'"]'),problems=[];
+     const rect=el=>el.getBoundingClientRect();
+     const visible=el=>el.getClientRects().length&&rect(el).width>0&&rect(el).height>0;
+     if(document.documentElement.scrollWidth>document.documentElement.clientWidth+3)problems.push('document horizontal overflow');
+     if(root.scrollWidth>root.clientWidth+4)problems.push('workspace horizontal overflow');
+     for(const el of root.querySelectorAll('.private-training-item,.private-history-filters,.private-calendar-days,.panel-head,.heading-actions,.toolbar')){
+      if(!visible(el))continue;
+      const r=rect(el);
+      for(const child of el.children){if(!visible(child))continue;const c=rect(child);if(c.right>r.right+3||c.left<r.left-3)problems.push(el.className+': child overflows');}
+     }
+     for(const row of root.querySelectorAll('.private-training-item')){
+      const [description,fee,actions]=row.children;
+      if(!description||!fee||!actions||!visible(row))continue;
+      const a=rect(description),b=rect(fee),c=rect(actions);
+      if(a.right>b.left+2&&a.bottom>b.top&&b.bottom>a.top)problems.push('training details overlap fee');
+      if(c.height>0&&c.top<Math.max(a.bottom,b.bottom)-2)problems.push('training actions overlap details');
+     }
+     const weekdays=[...root.querySelectorAll('.private-calendar-weekday')];
+     if(weekdays.length===7&&weekdays.some(e=>Math.abs(rect(e).top-rect(weekdays[0]).top)>2))problems.push('weekday headers misaligned');
+     return [...new Set(problems)];
+    },key);
+    if(issues.length){failures.push(width+' '+theme+' '+key+': '+issues.join('; '));await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+width+'-'+theme+'.png',fullPage:false});}
+    else if([390,1366].includes(width))await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+width+'-'+theme+'.png',fullPage:false});
+    console.log(width,theme,key,issues.length?issues.join('; '):'OK');
+   }
+  }
+ }
+ assert.deepEqual(failures,[],'Visual audit failures');
+}finally{await browser.close();server.kill();}

@@ -965,7 +965,7 @@ function privateDailySessionsPanel(){
  }).join('');
  return `<article class="panel private-daily-panel">
  <div class="private-daily-heading"><div><div class="eyebrow">Coaching activity</div><h2>${esc(historyTitle)}</h2><p>Browse recorded sessions, coaches, charges and payments across any period.</p></div>${periodControls}</div>
- <div class="private-daily-nav" style="flex-wrap:wrap">${clientFilter}${mode==='all'?'':monthJump}${mode==='day'?dayControls:''}</div>
+ <div class="private-history-filters">${clientFilter}${mode==='all'?'':monthJump}${mode==='day'?dayControls:''}</div>
  ${mode!=='all'?`
  <div class="private-month-nav"><button type="button" class="btn btn-light btn-icon" data-action="private-month-prev" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(ym)}</strong><small>${monthlySessions.length} sessions this month</small><button type="button" class="btn btn-light btn-icon" data-action="private-month-next" title="Next month" aria-label="Next month" ${ym>=monthKey(limit)?'disabled':''}>${icon('chevronRight')}</button></div>
   ${mode==='day'?`<div class="private-calendar-days" role="group" aria-label="Choose day in ${monthLabel(ym)}">${calendarHeader}${calendarOffset}${dayButtons}</div>`:''}`:''}
@@ -1001,8 +1001,7 @@ function privateScheduledTrainingPanel(client){
     '<select aria-label="Coach for '+esc(client.name)+' training" data-private-training-coach="'+esc(b.id)+'">'+
       options(b.private_coach_id)+'</select>'+
     btn('Record completed session','private-complete-training','btn-primary btn-xs', 'data-id="'+esc(b.id)+'"'):
-    '<small>'+esc(status)+'</small>'+
-     (b.private_session_entry_id&&state.staff?.role==='admin'?
+    (b.private_session_entry_id&&state.staff?.role==='admin'?
       (entry?btn('Edit session','private-correct-training','btn-light btn-xs','data-id="'+esc(b.id)+'" data-mode="edit"'):'')+
       btn('Undo confirmation','private-correct-training','btn-light btn-xs','data-id="'+esc(b.id)+'" data-mode="undo"')+
       btn('Cancel reservation','private-correct-training','btn-danger btn-xs','data-id="'+esc(b.id)+'" data-mode="cancel"'):'')
