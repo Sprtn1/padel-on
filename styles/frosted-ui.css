@@ -340,3 +340,77 @@
  .po-auth-enter .auth-lead {animation:po-auth-arrive 320ms cubic-bezier(.2,.7,.2,1) both}
  .po-auth-enter .auth-card {animation:po-auth-arrive 360ms cubic-bezier(.2,.7,.2,1) both}
 }
+
+/* 2.2 — V60-inspired lively motion, layered forest-green hero and tactile cards. */
+@media screen {
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row {
+  position:relative;isolation:isolate;overflow:hidden;min-height:140px;
+  padding:26px 28px;border-color:#346954;
+  background-color:#184938;background-image:linear-gradient(112deg,#153a31 0%,#1b6348 60%,#327853 100%);
+  box-shadow:0 12px 30px #113c3029;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row h1 {color:#fff;font-size:clamp(29px,3.1vw,45px);letter-spacing:-.05em}
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row :is(p,.eyebrow) {color:#d4f3df}
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row::before {
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  width:360px;height:360px;right:-80px;top:-110px;
+  border:1px solid #b4f7cb45;border-radius:50%;
+  box-shadow:0 0 0 34px #c4ffd312,0 0 0 68px #c4ffd30c,inset 0 0 80px #b6f3b31c;
+  background:radial-gradient(circle at 35% 35%,#c7ffbf40,transparent 65%);
+ }
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row::after {
+  content:'';position:absolute;z-index:-1;pointer-events:none;
+  inset:0;background:linear-gradient(110deg,transparent 24%,#e0ffd31a 48%,transparent 72%);
+  transform:translateX(-100%);
+ }
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row .heading-actions .btn-primary {
+  background:#d2f7db;color:#154735;border-color:#d2f7db;box-shadow:0 5px 20px #0b231f30;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row .heading-actions .btn-primary:hover {background:#e9ffed;color:#10392a}
+ .workspace[data-page="dashboard"] .po-chart-bar {transform-origin:center bottom}
+ @media(min-width:831px) {
+  html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {min-height:76px}
+ }
+ @media(max-width:560px) {
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row {padding:18px;min-height:130px}
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row::before {width:240px;height:240px;right:-70px;top:-85px}
+ }
+ @media(prefers-reduced-motion:no-preference) {
+  @keyframes po-lively-orbit {
+   from {transform:translate(-8px,-8px) rotate(0deg) scale(.92)}
+   to {transform:translate(-42px,32px) rotate(24deg) scale(1.12)}
+  }
+  @keyframes po-lively-sweep {
+   0%,25% {transform:translateX(-105%)}
+   65%,100% {transform:translateX(105%)}
+  }
+  @keyframes po-lively-court {
+   from {transform:rotate(8deg) translateY(-8px);opacity:.55}
+   to {transform:rotate(15deg) translateY(13px);opacity:.9}
+  }
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row::before {animation:po-lively-orbit 8s ease-in-out infinite alternate}
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row::after {animation:po-lively-sweep 9s ease-in-out infinite}
+  .po-frost-auth .po-auth-court {animation:po-lively-court 6s ease-in-out infinite alternate}
+  .po-auth-enter .auth-lead {animation-duration:620ms}
+  .po-auth-enter .auth-card {animation-duration:680ms}
+  @media(hover:hover) and (pointer:fine) {
+   html[data-theme] .workspace[data-page] :is(.quick-link,.member-card,.summary-card,.order-metric) {
+    transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s ease,background-color .18s ease,border-color .18s ease;
+   }
+   html[data-theme] .workspace[data-page] :is(.quick-link,.member-card,.summary-card,.order-metric):hover {
+    transform:translateY(-4px) scale(1.012);box-shadow:0 14px 30px #1e62422b;
+   }
+   .workspace[data-page] .quick-link:active {transform:scale(.97)}
+   .workspace[data-page] .quick-link:hover>svg {transform:translateX(5px) rotate(-7deg)}
+   .sidebar .nav-item svg {transition:transform .25s cubic-bezier(.22,1,.36,1)}
+   .sidebar .nav-item:hover svg {transform:scale(1.13) translateX(2px)}
+   .topbar .btn-icon {transition:transform .25s cubic-bezier(.22,1,.36,1),background-color .18s ease}
+   .topbar .btn-icon:hover {transform:translateY(-2px) scale(1.06)}
+  }
+ }
+ @media(prefers-reduced-motion:reduce) {
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row::before,
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row::after,
+  .po-frost-auth .po-auth-court {animation:none!important}
+ }
+}

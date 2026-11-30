@@ -108,6 +108,26 @@ try{
  console.log('PASS: real sign-in at 320, 390, 768 and 1366px, light/dark mode, reduced motion, form controls and overflow.');
 
  const appSource=readFileSync(join(root,'app.js'),'utf8');
+ // Verify the actual motion code in a privacy-safe synthetic workspace.
+ const motionSource=appSource.slice(appSource.indexOf('let lastAnimatedContentReady=false'),appSource.indexOf('function render(){'));
+ assert.ok(motionSource.includes('observeDashboardChart'));
+ for(const reducedMotion of ['no-preference','reduce']){
+  const motionPage=await browser.newPage({viewport:{width:390,height:844},reducedMotion});
+  await motionPage.setContent('<div id="app"><div class="workspace" data-page="dashboard"><div class="heading-row">Overview</div><div class="summary"><article class="summary-card">42</article></div><button class="quick-link">Court timetable</button><section class="po-activity-panel" style="height:150px"><div class="po-chart-bar" style="height:100px;width:15px;transform-origin:bottom"> </div><div class="po-chart-count">7</div></section><div class="cafe-timeboard"><button class="cafe-timeboard-booking">Reservation</button></div></div></div>');
+  await motionPage.addScriptTag({content:"const app=document.getElementById('app');"+motionSource+";animateWorkspaceEntry();observeDashboardChart();"});
+  if(reducedMotion==='no-preference'){
+   assert.ok(await motionPage.locator('.summary-card').evaluate(el=>el.getAnimations().some(a=>a.effect.getTiming().duration>=500)),'Card entrance must use visible motion');
+   await motionPage.waitForFunction(()=>document.querySelector('.po-chart-bar').getAnimations().length>0);
+  }else{
+   assert.equal(await motionPage.locator('.summary-card').evaluate(el=>el.getAnimations().length),0);
+   assert.equal(await motionPage.locator('.po-chart-bar').evaluate(el=>el.getAnimations().length),0);
+  }
+  assert.equal(await motionPage.locator('.cafe-timeboard-booking').evaluate(el=>el.getAnimations().length),0);
+  assert.equal(await motionPage.locator('.summary-card').textContent(),'42');
+  assert.equal(await motionPage.locator('.po-chart-count').textContent(),'7');
+  await motionPage.close();
+ }
+ console.log('PASS: staggered card motion, chart reveal, reduced motion, unchanged booking geometry and displayed values.');
  assert.match(appSource,/const \[[\s\S]*?\] = await Promise\.all\(\[/,
   'Independent app modules must download in parallel');
  assert.ok(appSource.indexOf('if(earlyPaint){')<appSource.indexOf("api.listAll('team_members')"),
