@@ -652,7 +652,7 @@ test('Training header total sums all daily session fees, not payments or previou
  assert.equal(prepareArabicDailySheet(x).trainingTotalCents,17025);
  assert.equal(prepareArabicDailySheet({...x,privateSessions:[]}).trainingTotalCents,0);
 });
-test('Training total is bold and highlighted in the header amount column without adding a page',()=>{
+test('Training total is bold on white in the header amount column without adding a page',()=>{
  const previousDocument=globalThis.document,paints=[],fills=[];
  const ctx={save(){},restore(){},scale(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
   fillRect(x,y,w,h){fills.push({x,y,w,h,color:this.fillStyle});},
@@ -661,7 +661,7 @@ test('Training total is bold and highlighted in the header amount column without
   globalThis.document={createElement:()=>({getContext:()=>ctx,toDataURL:()=>'data:image/jpeg;base64,/9j/2Q==',width:1346,height:1742})};
   const {pages}=makeArabicDailySheetPdf(sample());
   assert.equal(pages,1);
-  assert.ok(fills.some(f=>f.x===222&&f.y===303&&f.w===76&&f.h===31&&f.color==='#e5e9e6'));
+  assert.ok(fills.some(f=>f.x===222&&f.y===303&&f.w===76&&f.h===31&&f.color==='#fff'));
   assert.ok(paints.some(p=>p.value==='55'&&p.x===260&&p.y===319&&p.align==='center'&&p.font.startsWith('bold ')));
   assert.ok(paints.some(p=>p.value==='ساعات تدريب'&&p.x===214&&p.y===319));
  }finally{globalThis.document=previousDocument;}
