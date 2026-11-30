@@ -280,7 +280,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    }else{
     const occupant=findConflict(item,null);
     if(occupant){
-     blockingConflicts.push({external_id:item.external_id,business_date:item.business_date,sport:item.sport,court_number:item.court_number,booking_start_time:item.booking_start_time,booking_end_time:item.booking_end_time,blocking_id:occupant.id,blocking_date:occupant.business_date,blocking_sport:occupant.sport,blocking_court:occupant.court_number,blocking_start:occupant.booking_start_time,blocking_end:occupant.booking_end_time});
+     blockingConflicts.push({external_id:item.external_id,external_kind:item.external_kind,external_status:item.external_status,remote_snapshot:matchpointBookingSnapshot(item),business_date:item.business_date,sport:item.sport,court_number:item.court_number,booking_start_time:item.booking_start_time,booking_end_time:item.booking_end_time,blocking_id:occupant.id,blocking_date:occupant.business_date,blocking_sport:occupant.sport,blocking_court:occupant.court_number,blocking_start:occupant.booking_start_time,blocking_end:occupant.booking_end_time});
      warnings.push('New MatchPoint booking '+item.external_id+' overlaps local court '+uniqueCourtSlot(item)+'; open Sync Issues to review.');
      ignored++;conflicts++;continue;
     }

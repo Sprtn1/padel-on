@@ -10,3 +10,11 @@ test('Both existing and skipped sync conflicts have individual resolution contro
  assert.match(src,/!syncIssueCount\(\)\|\|matchpointIssuesError\|\|writing/);
  assert.match(src,/blocking\.length\?await api\.rpc\('matchpoint_resolve_skipped'/);
 });
+
+test('Skipped imports use saved complete snapshots and no delayed retry messaging',()=>{
+ const sync=readFileSync(new URL('../scripts/matchpoint-sync.mjs',import.meta.url),'utf8');
+ assert.match(sync,/blockingConflicts\.push\(\{external_id:item.external_id,external_kind:item.external_kind,external_status:item.external_status,remote_snapshot:matchpointBookingSnapshot\(item\)/);
+ assert.match(src,/p_choice:'retry_free'/);
+ assert.match(src,/MatchPoint booking imported immediately/);
+ assert.doesNotMatch(src,/awaiting scheduled import|import pending next scheduled sync/);
+});
