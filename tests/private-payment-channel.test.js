@@ -61,7 +61,7 @@ test('Closing verifies the newest private Cash/Whish route before submitting',as
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
    return [];
   },
-  rpc:async(name,params)=>{rpcCalls.push({name,params});}
+  rpc:async(name,params)=>{if(name==='cafeteria_pending_private_sessions')return [];rpcCalls.push({name,params});}
  };
  const widget=createCafeteriaFinances({
   api,heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
@@ -91,7 +91,7 @@ test('Closing blocks a truly negative cash amount after fresh recheck',async()=>
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
    return [];
   },
-  rpc:async(name)=>{rpcCalls.push(name);}
+  rpc:async(name)=>{if(name==='cafeteria_pending_private_sessions')return [];rpcCalls.push(name);}
  };
  const widget=createCafeteriaFinances({
   api,heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),

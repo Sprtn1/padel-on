@@ -127,7 +127,7 @@ test('saving closing cash updates the daily reconciliation without a manual good
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async(table)=>table==='cafeteria_finance_days'?(cash===null?[]:[{closing_cash_cents:cash}]):[],
-  rpc:async(name,args)=>{called.push([name,args]);cash=args.p_closing_cash_cents;}
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];called.push([name,args]);cash=args.p_closing_cash_cents;}
  };
  const widget=createCafeteriaFinances({
   api,heading:()=>'',icon:()=>'',amount:cents=>'$'+(cents/100).toFixed(2),
@@ -159,7 +159,7 @@ test('separate paid-player updates can save concurrently without overwriting eac
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async(table)=>table==='cafeteria_finance_entries'?[entry]:[],
-  rpc:async(name,args)=>{calls.push({name,...args});await Promise.resolve();}
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];calls.push({name,...args});await Promise.resolve();}
  };
  const widget=createCafeteriaFinances({
   api,heading:()=>'',icon:()=>'',amount:n=>'$'+n/100,today:()=> '2026-10-21',
@@ -433,7 +433,7 @@ test('Whish payments can be added repeatedly and update balance with ledger date
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
    return [];
   },
-  rpc:async(name,args)=>{
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];
    recorded.push({name,args});
    if(name==='whish_record_entry')whish.push({
     id:args.p_entry_id,entry_date:args.p_entry_date,entry_type:args.p_entry_type,
@@ -504,7 +504,7 @@ test('Whish preset names are correct and offered only in their own sections',asy
 test('Whish preset fills name but allows custom editing and never saves on click',async()=>{
  const calls=[];
  const widget=createCafeteriaFinances({
-  api:{getSession:()=>({access_token:'token'}),listAll:async()=>[],rpc:async(...args)=>calls.push(args)},
+  api:{getSession:()=>({access_token:'token'}),listAll:async()=>[],rpc:async(...args)=>{if(args[0]==='cafeteria_pending_private_sessions')return [];return calls.push(args)}},
   heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),today:()=> '2026-10-21',
   addDays:()=> '2026-10-20',rerender:()=>{},toast:()=>{},isAdmin:()=>false
  });
@@ -612,7 +612,7 @@ test('Arabic PDF export action downloads the selected daily data without writing
     if(table==='court_payment_splits'||table==='court_payment_cash_movements')return [];
     throw Error('Unexpected source '+table);
    },
-   rpc:async(...args)=>writes.push(args)
+   rpc:async(...args)=>{if(args[0]==='cafeteria_pending_private_sessions')return [];return writes.push(args)}
   },
   heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
   today:()=>day,addDays:()=> '2026-10-20',rerender:()=>{},toast:()=>{},
@@ -621,7 +621,7 @@ test('Arabic PDF export action downloads the selected daily data without writing
  await widget.load();
  // Restore the PDF button after the precise accounting mappings are implemented.
  assert.match(widget.page(),/data-action="cafe-export-arabic-pdf"/);
- await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});
+ {const oldOpen=globalThis.open;try{globalThis.open=()=>({opener:null,close(){}});await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});}finally{globalThis.open=oldOpen;}}
  assert.equal(seen.length,1);
  assert.equal(seen[0].date,day);
  assert.equal(seen[0].closingCash,5000);
@@ -741,7 +741,7 @@ test('Day closing locks forms, requires saved cash count, and admin can approve 
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
    return [];
   },
-  rpc:async(name,args)=>{
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];
    rpcCalls.push({name,args});
    if(name==='cafeteria_change_day_status'){
     if(args.p_action==='close')currentStatus='closed';
@@ -816,7 +816,7 @@ test('Negative cash reconciliation prevents submitting a day for approval',async
     if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
     return [];
    },
-   rpc:async(...args)=>writes.push(args)
+   rpc:async(...args)=>{if(args[0]==='cafeteria_pending_private_sessions')return [];return writes.push(args)}
   },
   heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
   today:()=>day,addDays:()=> '2026-10-21',
@@ -839,6 +839,7 @@ test('Only the ordinary one-page Arabic PDF export button is visible, with no Wh
    api:{
     getSession:()=>({access_token:'token'}),
     listAll:async table=>table==='whish_wallet_settings'?[{opening_balance_cents:60}]:[],
+    rpc:async name=>{if(name==='cafeteria_pending_private_sessions')return [];throw Error('Unexpected RPC '+name)},
     functionCall:async()=>{statusChecks.push('Called');return {configured:true};}
    },
    heading:()=>'',icon:()=>'',amount:n=>String(n),today:()=>day,addDays:()=> '2026-10-21',
@@ -851,7 +852,7 @@ test('Only the ordinary one-page Arabic PDF export button is visible, with no Wh
   assert.match(html,/View Arabic Daily Sheet \(PDF\)/);
   assert.doesNotMatch(html,/WhatsApp|cafe-send-arabic-whatsapp|WhatsApp setup required/);
   assert.equal(await widget.action({dataset:{action:'cafe-send-arabic-whatsapp'}}),false);
-  await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});
+  {const oldOpen=globalThis.open;try{globalThis.open=()=>({opener:null,close(){}});await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});}finally{globalThis.open=oldOpen;}}
  }
  assert.equal(statusChecks.length,0);
  assert.equal(pdfCalls.length,2);
@@ -900,7 +901,7 @@ test('Staff court amount update writes only the selected amount and refreshes di
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async table=>table==='cafeteria_finance_entries'?[{...entry,checkmarks:[...entry.checkmarks]}]:[],
-  rpc:async(name,args)=>{calls.push({name,args});
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];calls.push({name,args});
    if(name==='cafeteria_finance_set_court_amount')entry.amount_cents=args.p_amount_cents;}
  };
  const widget=createCafeteriaFinances({
@@ -937,7 +938,7 @@ test('Invalid amounts, noncourt records and closed days never call amount edit R
   api:{getSession:()=>({access_token:'token'}),
    listAll:async table=>table==='cafeteria_finance_entries'?[entry]:
     table==='cafeteria_day_closings'?(status==='open'?[]:[{day_date:day,status}]):[],
-   rpc:async(...args)=>calls.push(args)},
+   rpc:async(...args)=>{if(args[0]==='cafeteria_pending_private_sessions')return [];return calls.push(args)}},
   heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),today:()=>day,
   addDays:()=> '2026-10-21',rerender:()=>{},toast:()=>{},isAdmin:()=>false
  });
@@ -968,7 +969,7 @@ test('Invalid amounts, noncourt records and closed days never call amount edit R
 test('Cashbook date header contains no NaN after removing WhatsApp button',async()=>{
  const selected='2026-10-22',notifications=[];
  const widget=createCafeteriaFinances({
-  api:{getSession:()=>({access_token:'token'}),
+  api:{getSession:()=>({access_token:'token'}),rpc:async name=>{if(name==='cafeteria_pending_private_sessions')return [];throw Error('Unexpected RPC '+name)},
    listAll:async table=>table==='whish_wallet_settings'?[{opening_balance_cents:60}]:[]},
   heading:()=>'',icon:()=>'',amount:value=>'$'+(value/100).toFixed(2),
   today:()=>selected,addDays:()=> '2026-10-21',
@@ -990,7 +991,7 @@ test('Cashbook date header contains no NaN after removing WhatsApp button',async
  assert.match(html,/data-action="cafe-reload"/);
  assert.match(html,/data-action="cafe-export-arabic-pdf"/);
  assert.doesNotMatch(html,/WhatsApp/);
- await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});
+ {const oldOpen=globalThis.open;try{globalThis.open=()=>({opener:null,close(){}});await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});}finally{globalThis.open=oldOpen;}}
  assert.match(notifications[0],/opened in a new tab/);
 });
 
@@ -1050,7 +1051,7 @@ test('Stale court forms cannot record income while noncourt entries still save',
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async()=>[],
-  rpc:async(name,args)=>{calls.push({name,args});}
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];calls.push({name,args});}
  };
  const widget=createCafeteriaFinances({
   api,heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
@@ -1080,7 +1081,7 @@ test('Court notes are shown safely and can be edited independently of prices and
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async table=>table==='cafeteria_finance_entries'?[{...row,checkmarks:[...row.checkmarks]}]:[],
-  rpc:async(name,args)=>{
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];
    calls.push({name,args});
    if(name==='cafeteria_finance_set_court_notes'){
     assert.equal(args.p_expected_notes,row.court_notes);
@@ -1123,7 +1124,7 @@ test('Editing court notes is unavailable on closed days or noncourt entries',asy
   api:{getSession:()=>({access_token:'token'}),
    listAll:async table=>table==='cafeteria_finance_entries'?[court,{id:'other',entry_date:day,category:'shoes',name:'Shoes',amount_cents:2500}]:
     table==='cafeteria_day_closings'&&closed?[{day_date:day,status:'approved'}]:[],
-   rpc:async(...args)=>calls.push(args)},
+   rpc:async(...args)=>{if(args[0]==='cafeteria_pending_private_sessions')return [];return calls.push(args)}},
   heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
   today:()=>day,addDays:()=>day,rerender:()=>{},toast:()=>{},isAdmin:()=>false
  });
@@ -1148,7 +1149,7 @@ test('Older court bookings created before notes existed can save their first not
  const api={
   getSession:()=>({access_token:'token'}),
   listAll:async table=>table==='cafeteria_finance_entries'?[{...saved}]:[],
-  rpc:async(name,args)=>{
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];
    rpcCalls.push({name,args});
    assert.equal(name,'cafeteria_finance_set_court_notes');
    assert.equal(args.p_expected_notes,'');
@@ -1321,4 +1322,37 @@ test('historical retired gym and basketball academy income is still reconciled a
  assert.match(html,/Past basketball class/);
  assert.doesNotMatch(html,/data-category="gym_membership"|data-category="basketball_academy"/);
  assert.match(html,/\$41\.00/);
+});
+
+test('Unconfirmed private training blocks PDF and closing, including a fresh server recheck',async()=>{
+ const day='2026-11-30',writes=[],exports=[];
+ let pending=[{id:'booking',client:'Example Client',date:'2026-11-28',start:'12:00:00',end:'13:00:00',court:'C2'}];
+ const widget=createCafeteriaFinances({
+  api:{getSession:()=>({access_token:'token'}),listAll:async table=>table==='whish_wallet_settings'?[{opening_balance_cents:60}]:table==='cafeteria_finance_days'?[{closing_cash_cents:1000}]:[],
+   rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions'){assert.equal(args.p_day_date,day);return pending;}writes.push(name);}},
+  heading:()=>'',icon:()=>'',amount:n=>String(n),today:()=>day,addDays:()=>day,
+  rerender:()=>{},toast:()=>{},isAdmin:()=>true,exportArabicPdf:data=>{exports.push(data);return 1;}
+ });
+ await widget.load();
+ assert.match(widget.page(),/Unconfirmed private training \(1\)/);
+ assert.match(widget.page(),/Example Client/);
+ assert.match(widget.page(),/data-action="cafe-day-close" disabled/);
+ assert.match(widget.page(),/data-action="cafe-export-arabic-pdf" disabled/);
+ await assert.rejects(widget.action({dataset:{action:'cafe-day-close'}}),/Unconfirmed private training/);
+ const oldOpen=globalThis.open;let closed=false;
+ try{
+  globalThis.open=()=>({opener:null,close(){closed=true;}});
+  await assert.rejects(widget.action({dataset:{action:'cafe-export-arabic-pdf'}}),/Unconfirmed private training/);
+  assert.equal(closed,true);
+  assert.equal(exports.length,0);
+  assert.equal(writes.length,0);
+  pending=[];await widget.load(true);
+  assert.doesNotMatch(widget.page(),/data-action="cafe-export-arabic-pdf" disabled/);
+  pending=[{id:'late',client:'Late Client',date:day,start:'18:00:00',end:'19:00:00',court:'C1'}];
+  await assert.rejects(widget.action({dataset:{action:'cafe-export-arabic-pdf'}}),/Late Client/);
+  assert.equal(exports.length,0);
+  pending=[];await widget.load(true);
+  await widget.action({dataset:{action:'cafe-export-arabic-pdf'}});
+  assert.equal(exports.length,1);
+ }finally{globalThis.open=oldOpen;}
 });

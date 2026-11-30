@@ -120,7 +120,7 @@ test('Closing a day with a Whish court split no longer falsely reports negative 
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
    return [];
   },
-  rpc:async(name,args)=>calls.push({name,args})
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];return calls.push({name,args})}
  };
  const finance=createCafeteriaFinances({
   api,today:()=>day,addDays:()=>day,heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),

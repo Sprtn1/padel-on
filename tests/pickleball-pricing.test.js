@@ -44,7 +44,7 @@ const make=(records=[])=>{
    if(name==='cafeteria_finance_entries')return records;
    return [];
   },
-  async rpc(name,args){
+  async rpc(name,args){if(name==='cafeteria_pending_private_sessions')return [];
    calls.push({name,args});
    if(name==='cafeteria_finance_update_pickleball_booking'){
     const row=records.find(x=>x.id===args.p_entry_id);

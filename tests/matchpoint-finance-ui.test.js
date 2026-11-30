@@ -13,7 +13,7 @@ function setup({matchpointActive=true,allowWrites=false,issueRows=[],blockingCon
  const calls=[];
  const api={
   getSession:()=>({access_token:'token'}),
-  rpc:async(name,args)=>{calls.push({rpc:name,args});if(!allowWrites)throw Error('Unexpected write to '+name);return 'saved-booking-id'},
+  rpc:async(name,args)=>{if(name==='cafeteria_pending_private_sessions')return [];calls.push({rpc:name,args});if(!allowWrites)throw Error('Unexpected write to '+name);return 'saved-booking-id'},
   listAll:async(table,query='')=>{
    calls.push(table);
    if(table==='padel_court_reservations')return query.includes('external_alert=not.is.null')?issueRows:[imported,...issueRows.filter(row=>row.id!==imported.id)];
