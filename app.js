@@ -120,7 +120,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token)render()},
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
- exportArabicPdf:data=>arabicDailyPdf.previewArabicDailySheet(data),
+ exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  sendArabicPdf:async data=>{
