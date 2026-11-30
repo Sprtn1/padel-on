@@ -932,7 +932,7 @@ function privateDailySessionsPanel(){
  const historyTitle=mode==='all'?'All-time coaching history':mode==='month'?monthLabel(ym):niceDay(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
  const rangeLabel=mode==='all'?'All time':mode==='month'?monthLabel(ym):niceDay(day,{month:'short',day:'numeric',year:'numeric'});
  const dateCell=e=>wide?'<td>'+esc(niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'}))+'</td>':'';
- const filterClients=state.privateClients.filter(c=>state.privateEntries.some(e=>e.client_id===c.id&&!e.voided_at)).sort((a,b)=>comparePrivateClients(a,b,'name'));
+ const filterClients=state.privateClients.filter(c=>c.id===filterClient||state.privateEntries.some(e=>e.client_id===c.id&&!e.voided_at)).sort((a,b)=>comparePrivateClients(a,b,'name'));
  const periodControls=`<div class="private-daily-nav" role="group" aria-label="Session history period">${[['day','Daily'],['month','Monthly'],['all','All Time']].map(([value,label])=>`<button type="button" class="btn ${mode===value?'btn-primary':'btn-light'} btn-xs" data-action="private-history-period" data-period="${value}" aria-pressed="${mode===value}">${label}</button>`).join('')}</div>`;
  const clientFilter=`<label class="private-filter-label">History client<select id="private-history-client" class="select"><option value="">All clients</option>${filterClients.map(c=>`<option value="${esc(c.id)}" ${filterClient===c.id?'selected':''}>${esc(c.name)} · ${esc(c.client_code||'No ID')}</option>`).join('')}</select></label>`;
  const monthOptions=privateHistoryMonths(state.privateEntries,filterClient,ym,limit.slice(0,7));
