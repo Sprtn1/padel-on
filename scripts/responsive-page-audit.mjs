@@ -54,6 +54,10 @@ try{
     await page.evaluate(({key,theme})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;location.hash='#'+key;},{key,theme});
     try{await page.locator('.workspace[data-page="'+key+'"]').waitFor({timeout:4000});}
     catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
+    if(key==='private-clients'){
+     await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
+     await page.locator('.private-training-item').first().waitFor({state:'visible',timeout:10000});
+    }
     await page.waitForTimeout(90);
     const issues=await page.evaluate(key=>{
      const root=document.querySelector('.workspace[data-page="'+key+'"]'),problems=[];
@@ -72,6 +76,15 @@ try{
       const a=rect(description),b=rect(fee),c=rect(actions);
       if(a.right>b.left+2&&a.bottom>b.top&&b.bottom>a.top)problems.push('training details overlap fee');
       if(c.height>0&&c.top<Math.max(a.bottom,b.bottom)-2)problems.push('training actions overlap details');
+     }
+     if(key==='private-clients'){
+      const filters=root.querySelector('.private-history-filters'),panel=root.querySelector('.private-daily-panel');
+      const labels=[...filters.querySelectorAll(':scope > label')],fr=rect(filters),pr=rect(panel);
+      if(fr.left-pr.left<10||pr.right-fr.right<10)problems.push('history filters missing outer inset');
+      for(const label of labels){const lr=rect(label);if(lr.left-fr.left<10||fr.right-lr.right<10||lr.top-fr.top<10)problems.push('history filter missing inner padding');}
+      if(fr.width>=700&&labels.length===2&&(Math.abs(rect(labels[0]).top-rect(labels[1]).top)>2||rect(labels[1]).left-rect(labels[0]).right<10))problems.push('desktop history filters must be spaced side by side');
+      const calendar=root.querySelector('.private-calendar-days');
+      if(calendar&&parseFloat(getComputedStyle(calendar).columnGap)<5)problems.push('calendar cells missing border gap');
      }
      const weekdays=[...root.querySelectorAll('.private-calendar-weekday')];
      if(weekdays.length===7&&weekdays.some(e=>Math.abs(rect(e).top-rect(weekdays[0]).top)>2))problems.push('weekday headers misaligned');

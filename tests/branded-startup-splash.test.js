@@ -9,7 +9,7 @@ test('The branded splash renders before the application bootstrap with first-pai
  const css=read('styles/startup-splash.css');
  const stylesheet=html.indexOf('href="./styles/startup-splash.css"');
  const mount=html.indexOf('id="app"');
- const bootstrap=html.indexOf('src="./bootstrap.js"');
+ const bootstrap=html.indexOf('src="./bootstrap.js?');
  assert.ok(stylesheet>=0&&stylesheet<mount&&mount<bootstrap);
  assert.match(html,/<main class="startup"/);
  assert.match(html,/<img src="\.\/assets\/logo\.svg" alt=""/);
@@ -36,7 +36,7 @@ test('Existing CSP and authenticated app bootstrap remain unchanged',()=>{
  const html=read('index.html');
  const bootstrap=read('bootstrap.js');
  assert.match(html,/script-src 'self';/);
- assert.match(html,/src="\.\/bootstrap\.js"/);
+ assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);
  assert.match(bootstrap,/await import\(`\.\/app\.js\?v=/);
  assert.match(bootstrap,/const v = Date\.now\(\)\.toString\(36\)/);
 });

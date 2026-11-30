@@ -59,7 +59,7 @@ test('Neither periodic refresh nor navigation remount the startup splash',()=>{
  assert.equal((app.match(/class="startup"/g)||[]).length,0);
  assert.equal((html.match(/class="startup"/g)||[]).length,1);
  assert.match(app,/setInterval\(\(\)=>\{/);
- assert.match(html,/src="\.\/bootstrap\.js"/);
+ assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);
 });
 
 test('Navigation motion is gated by a changed page and respects reduced motion',()=>{
