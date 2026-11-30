@@ -986,7 +986,12 @@ function privateScheduledTrainingPanel(client){
     '<select aria-label="Coach for '+esc(client.name)+' training" data-private-training-coach="'+esc(b.id)+'">'+
       options(b.private_coach_id)+'</select>'+
     btn('Record completed session','private-complete-training','btn-primary btn-xs', 'data-id="'+esc(b.id)+'"'):
-    '<small>'+esc(status)+'</small>')+'</div></div>';
+    '<small>'+esc(status)+'</small>'+
+     (b.private_session_entry_id&&state.staff?.role==='admin'?
+      (entry?btn('Edit session','private-correct-training','btn-light btn-xs','data-id="'+esc(b.id)+'" data-mode="edit"'):'')+
+      btn('Undo confirmation','private-correct-training','btn-light btn-xs','data-id="'+esc(b.id)+'" data-mode="undo"')+
+      btn('Cancel reservation','private-correct-training','btn-danger btn-xs','data-id="'+esc(b.id)+'" data-mode="cancel"'):'')
+     )+'</div></div>';
  }).join('');
  return '<section class="private-scheduled-bookings"><div class="private-scheduled-head"><div>'+
   '<h3>Private training reservations</h3><p>'+bookings.length+
@@ -1344,7 +1349,22 @@ function privateClientModal(type,m){
   ${formActions('Record Session')}</form>`;
   return {title:'Record Private Session',subtitle:client?.name||'',content};
  }
- if(type==='private-deposit'){
+ if(type==='private-training-correction'){
+   const booking=state.privateBookings.find(b=>b.id===m.id&&b.status!=='cancelled'&&b.private_session_entry_id);
+   if(!booking)throw Error('Training reservation is unavailable. Refresh first.');
+   const entry=state.privateEntries.find(e=>e.id===booking.private_session_entry_id);
+   if(!entry)throw Error('Linked session is unavailable. Refresh first.');
+   const edit=m.mode==='edit',cancel=m.mode==='cancel';
+   const label=edit?'Edit completed session':cancel?'Cancel reservation':'Undo confirmation';
+   const coachOptions=state.privateCoaches.filter(c=>c.active).map(c=>[c.id,c.name+' · '+c.category]);
+   const content=`<form id="modal-form" data-save="correct-private-training">
+    <div class="notice ${edit?'':'warn'}">${edit?'Updates the linked session and timetable fee/coach together. The posting date and payment stay unchanged.':cancel?'Cancels the local court reservation and reverses the unpaid session charge. MatchPoint must be cancelled separately if necessary.':'Reverses the unpaid session charge and restores the booking to awaiting completion, so it can be edited or confirmed again.'} Closed financial days must be reopened first.</div>
+    ${edit?selectField('coach_id','Coach',coachOptions,entry.coach_id)+field('session_fee','Session fee ($)',(Number(entry.session_fee_cents)/100).toFixed(2),'number','required min="0" step="0.01"'):''}
+    ${textareaField('reason','Correction reason')}
+    ${formActions(label,!edit)}</form>`;
+   return {title:label,subtitle:state.privateClients.find(c=>c.id===booking.private_client_id)?.name||'',content,danger:!edit};
+  }
+  if(type==='private-deposit'){
   const content=`<form id="modal-form" data-save="save-private-deposit">
   ${field('entry_date','Payment date',today(),'date',`required max="${today()}"`)}
   ${field('deposit','Amount added to balance ($)','','number','required min="0.01" step="0.01" placeholder="100.00"')}
@@ -1364,7 +1384,7 @@ function privateClientModal(type,m){
   return {title:'Close Client Balance',subtitle:(client.name||'')+' · '+amount(credit),content,danger:true};
  }
  const entry=state.privateEntries.find(e=>e.id===m.id);
- const content=`<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history.</div>
+ const content=`<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
  <form id="modal-form" data-save="void-private-entry">${textareaField('reason','Correction reason')}${formActions('Void Entry',true)}</form>`;
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
 }
@@ -1390,7 +1410,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
   const dialog=debtModal(m.type,m);
   title=dialog.title;subtitle=dialog.subtitle;content=dialog.content;danger=Boolean(dialog.danger);break;
  }
- case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':{
+ case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':case 'private-training-correction':{
   const details=privateClientModal(m.type,m);
   title=details.title;subtitle=details.subtitle;content=details.content;danger=Boolean(details.danger);break;
  }
@@ -1723,7 +1743,16 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    await api.rpc('private_close_balance',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_date:data.entry_date,p_notes:data.notes?.trim()||'Account balance closed'});
    break;
  }
- case 'void-private-entry':{
+ case 'correct-private-training':{
+   if(state.staff?.role!=='admin')throw Error('Only administrators can correct recorded sessions.');
+   const booking=state.privateBookings.find(b=>b.id===m.id&&b.status!=='cancelled'&&b.private_session_entry_id);
+   if(!booking||booking.revision!==m.revision||booking.private_session_entry_id!==m.entryId)throw Error('Session changed. Refresh and reopen the correction.');
+   if((data.reason||'').trim().length<4)throw Error('Include a correction reason.');
+   await api.rpc('club_private_training_correct',{p_booking_id:booking.id,p_expected_revision:m.revision,p_expected_entry_id:m.entryId,p_action:m.mode,p_reason:data.reason.trim(),p_coach_id:m.mode==='edit'?data.coach_id:null,p_session_fee_cents:m.mode==='edit'?parseUSD(data.session_fee):null});
+   await loadPrivateClients();
+   break;
+  }
+  case 'void-private-entry':{
    if(state.staff?.role!=='admin')throw Error('Only admins can correct ledger entries.');
    if((data.reason||'').trim().length<4)throw Error('Include a correction reason.');
    await api.rpc('private_void_entry',{p_entry_id:m.id,p_reason:data.reason.trim()});
@@ -1973,7 +2002,15 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   await loadPrivateClients();toast('Private training recorded in the client account.');
   break;
  }
- case 'private-record-session':if(!state.privateSelected)throw Error('Select a client.');if(!state.privateCoaches.some(c=>c.active))throw Error('Coaches are not set up. Run the private coach setup script.');openModal('private-session',null,{clientId:state.privateSelected});break;
+ case 'private-correct-training':{
+   if(state.staff?.role!=='admin')throw Error('Only administrators can correct recorded sessions.');
+   const booking=state.privateBookings.find(b=>b.id===id&&b.status!=='cancelled'&&b.private_session_entry_id);
+   if(!booking)throw Error('Training reservation changed. Refresh first.');
+   const mode=target.dataset.mode;
+   if(!['edit','undo','cancel'].includes(mode))throw Error('Invalid correction.');
+   openModal('private-training-correction',id,{mode,revision:booking.revision,entryId:booking.private_session_entry_id});break;
+  }
+  case 'private-record-session':if(!state.privateSelected)throw Error('Select a client.');if(!state.privateCoaches.some(c=>c.active))throw Error('Coaches are not set up. Run the private coach setup script.');openModal('private-session',null,{clientId:state.privateSelected});break;
  case 'private-add-balance':if(!state.privateSelected)throw Error('Select a client.');openModal('private-deposit',null,{clientId:state.privateSelected});break;
  case 'private-close-balance':{
   if(state.staff?.role!=='admin')throw Error('Only an administrator can close a client balance.');
