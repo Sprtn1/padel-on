@@ -1173,17 +1173,46 @@ function enhanceResponsiveTables(root){
   }
  }
 }
-// One-shot compositor animations: only navigation, never background data refreshes.
+// Lively UI: stagger real components on navigation, not polling. Keep values and court geometry intact.
+let lastAnimatedContentReady=false,dashboardChartAnimated=false,dashboardChartObserver=null;
+function playMotion(node,frames,duration,delay=0){
+ if(!node||typeof node.animate!=='function')return;
+ return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+}
 function animateWorkspaceEntry(){
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const workspace=app.querySelector('.workspace');
  if(!workspace)return;
- const targets=[...workspace.children].filter(node=>node.matches('.heading-row,.summary,.finance-grid,.panel,.two-col,.cafe-datebar,.cafe-scheduler-toolbar')).slice(0,6);
- targets.forEach((node,index)=>{
-  if(typeof node.animate!=='function')return;
-  node.animate([{opacity:.72,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],
-   {duration:220,delay:index*22,easing:'cubic-bezier(.2,.7,.2,1)',fill:'none'});
+ const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
+ // Never apply a transform to booking lanes, drag targets, fixed actions or payment tables.
+ const selectors=operational?'.heading-row,.cafe-datebar,.cafe-scheduler-toolbar,.cafe-summary>article':
+  '.heading-row,.management-section-label,.po-frost-quick,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.member-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel';
+ const nodes=[...workspace.querySelectorAll(selectors)].filter(node=>!node.closest('.cafe-timeboard,.cafe-scheduler-overlay,.modal,.global-search-dialog')&&node.getBoundingClientRect().top<window.innerHeight+160).slice(0,22);
+ nodes.forEach((node,index)=>{
+  const heading=node.matches('.heading-row');
+  playMotion(node,[{opacity:heading?.38:.24,transform:heading?'translateY(20px) scale(.985)':'translateY(26px) scale(.965)'},{opacity:1,transform:'none'}],heading?480:530,Math.min(index*44,280));
  });
+ const activeIcon=app.querySelector('.sidebar .nav-item.active svg');
+ playMotion(activeIcon,[{transform:'scale(.6) rotate(-12deg)',opacity:.55},{transform:'scale(1.16) rotate(3deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],490);
+}
+function observeDashboardChart(){
+ dashboardChartObserver?.disconnect();dashboardChartObserver=null;
+ if(dashboardChartAnimated||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const chart=app.querySelector('.workspace[data-page="dashboard"] .po-activity-panel');
+ if(!chart)return;
+ const reveal=()=>{
+  if(dashboardChartAnimated||!chart.isConnected)return;
+  dashboardChartAnimated=true;dashboardChartObserver?.disconnect();dashboardChartObserver=null;
+  [...chart.querySelectorAll('.po-chart-bar')].forEach((bar,index)=>{
+   playMotion(bar,[{scale:'1 0',opacity:.4},{scale:'1 1',opacity:1}],740,index*75);
+  });
+  [...chart.querySelectorAll('.po-chart-count')].forEach((count,index)=>{
+   playMotion(count,[{opacity:.2,transform:'translateY(10px)'},{opacity:1,transform:'none'}],420,180+index*75);
+  });
+ };
+ if(typeof IntersectionObserver!=='function'){reveal();return;}
+ dashboardChartObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))reveal();},{threshold:.2});
+ dashboardChartObserver.observe(chart);
 }
 function render(){
  if(state.staff&&!canAccessTab(state.tab,state.staff.role))state.tab='dashboard';
@@ -1210,7 +1239,12 @@ function render(){
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;
+ if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;}
  if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry();
+ // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
+ if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
+ if(initialSharedDataReady)lastAnimatedContentReady=true;
+ observeDashboardChart();
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
  if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
  else if(overlayFocus>=0){
@@ -1428,6 +1462,7 @@ function closeModal(){state.modal=null;document.getElementById('modal-root').inn
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
+ dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;
  lastRenderedMarkup=null;lastRenderedTab=null;
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
