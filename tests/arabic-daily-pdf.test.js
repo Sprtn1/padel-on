@@ -635,3 +635,34 @@ test('retired PDF categories never take dedicated rows and still reconcile old r
  assert.ok(sheet.details.some(r=>r.name==='Historic Academy'&&r.section==='إيرادات أخرى'));
  assert.ok(sheet.details.some(r=>r.name==='Old Gym Subscription'&&r.section==='صف جم'));
 });
+
+test('Training header total sums all daily session fees, not payments or previous dates',()=>{
+ const x=sample();
+ x.privateSessions.push(
+  {entry_date:DAY,clientName:'Extra',sessionFeeCents:1525,paidAtSessionCents:1000},
+  {entry_date:DAY,clientName:'Voided',sessionFeeCents:99999,voided_at:'x'},
+  {entry_date:'2026-10-20',clientName:'Yesterday',sessionFeeCents:99999}
+ );
+ const before=prepareArabicDailySheet(sample());
+ const sheet=prepareArabicDailySheet(x);
+ assert.equal(sheet.trainingTotalCents,7025);
+ assert.equal(sheet.receipts,before.receipts);
+ assert.equal(sheet.expenses,before.expenses);
+ for(let i=0;i<10;i++)x.privateSessions.push({entry_date:DAY,clientName:'Training '+i,sessionFeeCents:1000});
+ assert.equal(prepareArabicDailySheet(x).trainingTotalCents,17025);
+ assert.equal(prepareArabicDailySheet({...x,privateSessions:[]}).trainingTotalCents,0);
+});
+test('Training total is bold and highlighted in the header amount column without adding a page',()=>{
+ const previousDocument=globalThis.document,paints=[],fills=[];
+ const ctx={save(){},restore(){},scale(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
+  fillRect(x,y,w,h){fills.push({x,y,w,h,color:this.fillStyle});},
+  fillText(value,x,y){paints.push({value:String(value),x,y,font:this.font,align:this.textAlign});}};
+ try{
+  globalThis.document={createElement:()=>({getContext:()=>ctx,toDataURL:()=>'data:image/jpeg;base64,/9j/2Q==',width:1346,height:1742})};
+  const {pages}=makeArabicDailySheetPdf(sample());
+  assert.equal(pages,1);
+  assert.ok(fills.some(f=>f.x===222&&f.y===303&&f.w===76&&f.h===31&&f.color==='#e5e9e6'));
+  assert.ok(paints.some(p=>p.value==='55'&&p.x===260&&p.y===319&&p.align==='center'&&p.font.startsWith('bold ')));
+  assert.ok(paints.some(p=>p.value==='ساعات تدريب'&&p.x===214&&p.y===319));
+ }finally{globalThis.document=previousDocument;}
+});
