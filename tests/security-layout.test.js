@@ -11,7 +11,7 @@ test('CSP disallows inline scripts and permits only the specific Supabase API',(
  assert.match(html,/connect-src 'self' https:\/\/qonscbdbawmvhcdfcvlo\.supabase\.co;/);
  assert.doesNotMatch(html,/script-src[^;]*unsafe-inline/);
  assert.doesNotMatch(html,/<script\s+type="module">/);
- assert.match(html,/src="\.\/bootstrap\.js"/);
+ assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);
 });
 test('Bootstrap version-loads both stylesheets and the app from same origin',()=>{
  const boot=read('../bootstrap.js');

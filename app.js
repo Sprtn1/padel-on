@@ -32,7 +32,7 @@ const [
  import(`./lib/other-benefits.js?v=${assetVersion}`),
  import(`./lib/private-history.js?v=${assetVersion}`)
 ]);
-const {readTheme,writeTheme,nextTheme,themeActionLabel} = themePreference;
+const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
 const {icon} = iconsModule;
 const {tabs,renderNavigation,navSectionForTab} = navigationModule;
@@ -57,28 +57,48 @@ let mobileMenuOpen=false;
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 let themeStorage=null;
 try{themeStorage=window.localStorage;}catch{}
-let currentTheme=readTheme(themeStorage);
+let themeOverride=readOverride(themeStorage),currentTheme=readTheme(themeStorage),themeTimer=null;
 // The theme changes in place: do not rerender forms, scroll positions or open dialogs.
 let routeInitialized=false;
 try{sidebarCollapsed=readSidebarCollapsed(window.localStorage)}catch{}
 function themeButton(){
  const label=themeActionLabel(currentTheme);
  return btn(icon(currentTheme==='dark'?'sun':'moon'),'theme-toggle','btn-light btn-icon po-theme-toggle',
-  'aria-label="'+label+'" title="'+label+'" aria-pressed="'+(currentTheme==='dark')+'"');
+  'aria-label="'+label+'" title="'+label+' · '+themeStatusLabel(themeOverride)+'" aria-pressed="'+(currentTheme==='dark')+'"');
 }
 function applyTheme(theme){
- currentTheme=writeTheme(themeStorage,theme);
+ currentTheme=theme==='dark'?'dark':'light';
  document.documentElement.dataset.theme=currentTheme;
  document.documentElement.style.colorScheme=currentTheme;
  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',currentTheme==='dark'?'#101922':'#f8f9fc');
  for(const control of document.querySelectorAll('[data-action="theme-toggle"]')){
   const label=themeActionLabel(currentTheme);
   control.setAttribute('aria-label',label);
-  control.setAttribute('title',label);
+  control.setAttribute('title',label+' · '+themeStatusLabel(themeOverride));
   control.setAttribute('aria-pressed',String(currentTheme==='dark'));
   control.innerHTML=icon(currentTheme==='dark'?'sun':'moon');
  }
 }
+function syncSolarTheme(){
+ const now=Date.now();
+ if(!validOverride(themeOverride,now))themeOverride=null;
+ const wanted=resolveTheme(themeOverride,now);
+ if(wanted!==currentTheme||document.documentElement.dataset.theme!==wanted)applyTheme(wanted);
+ else for(const control of document.querySelectorAll('[data-action="theme-toggle"]'))
+  control.setAttribute('title',themeActionLabel(currentTheme)+' · '+themeStatusLabel(themeOverride,now));
+ clearTimeout(themeTimer);
+ themeTimer=setTimeout(syncSolarTheme,Math.max(100,solarTheme(now).nextChange-now+50));
+}
+function toggleManualTheme(){
+ themeOverride=writeTheme(themeStorage,nextTheme(currentTheme));
+ syncSolarTheme();
+ toast(themeOverride?'Manual theme selected. Automatic mode resumes at the next sunrise or sunset.':'Automatic sunrise/sunset theme restored.');
+}
+window.addEventListener('storage',event=>{
+ if(event.key===THEME_KEY||event.key===null){themeOverride=readOverride(themeStorage);syncSolarTheme();}
+});
+window.addEventListener('focus',syncSolarTheme);
+syncSolarTheme();
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function initials(name){return String(name).split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}
 function tag(label,color='green'){return `<span class="tag tag-${color}">${esc(label)}</span>`}
@@ -1871,7 +1891,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    }
  }
  switch(act){
- case 'theme-toggle':applyTheme(nextTheme(currentTheme));break;
+ case 'theme-toggle':toggleManualTheme();break;
  case 'sidebar-toggle':toggleDesktopSidebar();break;
  case 'mobile-menu-toggle':setMobileMenuOpen(!mobileMenuOpen);break;
  case 'mobile-menu-close':setMobileMenuOpen(false);break;
@@ -2489,6 +2509,7 @@ async function refreshAllPagesWhenDue(){
  return true;
 }
 setInterval(()=>{
+ syncSolarTheme();
  checkStaffInactivity();
  const currentWeek=weekStart(today()),currentMonth=monthKey(today());
  if(lastKnownWeek!==currentWeek){
@@ -2505,6 +2526,7 @@ setInterval(()=>{
 },30000);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)return;
+ syncSolarTheme();
  checkStaffInactivity();
  // Returning after a missed refresh window updates all page feeds immediately.
  void refreshAllPagesWhenDue().catch(err=>console.warn('Visible data refresh failed',err));
