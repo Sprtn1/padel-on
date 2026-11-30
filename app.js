@@ -252,6 +252,37 @@ function personFinancials(ym,person){
  return getMatchmakingFinance(personMatchmakingRows(person),ym);
 }
 function personStreak(person){return getMatchmakingCurrentStreak(personMatchmakingRows(person),today(),person)}
+function commissionSettlement(ym,person=selectedMatchmaker()){
+ const id=person?.id||LEGACY_MATCHMAKER_ID;
+ const games=person?.id?personMatchmakingRows(person):state.finance.filter(g=>(g.matchmaker_id||LEGACY_MATCHMAKER_ID)===id);
+ const earnedByMonth=new Map(),paymentsByMonth=new Map();
+ for(const game of getMatchmakingStreakLedger(games)){
+  const month=monthKey(game.played_on);
+  if(month<=ym)earnedByMonth.set(month,(earnedByMonth.get(month)||0)+Number(game.commission_cents||0));
+ }
+ for(const payment of state.settlements){
+  const month=monthKey(payment.month_key);
+  if((payment.matchmaker_id||LEGACY_MATCHMAKER_ID)===id&&month<=ym)paymentsByMonth.set(month,payment);
+ }
+ const months=[...new Set([...earnedByMonth.keys(),...paymentsByMonth.keys(),ym])].sort();
+ let carry=0;
+ for(const month of months){
+  const earned=earnedByMonth.get(month)||0,carryIn=carry,totalDue=carryIn+earned;
+  const settlement=paymentsByMonth.get(month),closed=settlement?.status==='paid';
+  const paid=closed?Number(settlement.amount_paid_cents||0):0;
+  carry=Math.max(0,totalDue-paid);
+  if(month===ym){
+   const past=ym<monthKey(today()),deferred=closed||past;
+   return {earned,carryIn,totalDue,paid,carryOut:carry,closed,settlement,collectible:deferred?0:carry,
+    status:carry>0?(deferred?'Carried forward':'Unpaid'):(closed?'Paid':'No balance')};
+  }
+ }
+}
+function commissionSettlementPanel(ym,person=selectedMatchmaker()){
+ const b=commissionSettlement(ym,person),next=monthLabel(shiftMonth(ym,1));
+ const canEdit=state.staff?.role==='admin'&&(b.closed||ym===monthKey(today()));
+ return `<div class="settlement"><div><strong>Monthly settlement · ${person?esc(person.name):monthLabel(ym)}</strong><small>${monthLabel(ym)} · ${b.closed?'Payment recorded on '+niceDay(b.settlement.paid_on||b.settlement.month_key):'No payment recorded'}</small><small>Carried in: ${amount(b.carryIn)} · Earned: ${amount(b.earned)} · Paid: ${amount(b.paid)}</small><small>${b.collectible>0?'Payable this month: '+amount(b.collectible):b.carryOut>0?'Carried forward to '+next+': '+amount(b.carryOut):'No outstanding commission'}</small></div><div class="inline-info">${tag(b.status,b.status==='Paid'||b.status==='No balance'?'green':'amber')}${canEdit?btn(icon('edit')+' '+(b.closed?'Edit Settlement':'Record Payment'),'settlement','btn-light'):''}</div></div>`;
+}
 function commissionModeLabel(person){return person?.commission_mode==='fixed'?`Fixed ${Number(person.commission_bps??2000)/100}%`:'Streak'}
 function commissionPeriodLabel(rows){const fixed=[...new Set(rows.filter(r=>r.commission_mode==='fixed').map(r=>r.commissionBps/100))];const streak=rows.some(r=>r.commission_mode!=='fixed');return [...(streak?['Streak']:[]),...fixed.map(r=>`Fixed ${r}%`)].join(' + ')||'—';}
 function financials(ym=state.month){
@@ -484,10 +515,9 @@ function overviewExtra(){
  const commissionAccounts=state.matchmakers.length?state.matchmakers:[{id:LEGACY_MATCHMAKER_ID,name:'Matchmaking',commission_bps:1500}];
  const month=monthKey(todayDate);
  const dueRows=commissionAccounts.map(person=>{
-  const total=personFinancials(month,person);
-  const settlement=state.settlements.find(e=>e.month_key===month+'-01'&&(e.matchmaker_id||LEGACY_MATCHMAKER_ID)===person.id);
-  return {name:person.name,fee:settlement?.status==='paid'?Math.max(0,total.fee-Number(settlement.amount_paid_cents||0)):total.fee,settled:settlement?.status==='paid'&&Number(settlement.amount_paid_cents||0)>=total.fee};
- }).filter(row=>row.fee>0&&!row.settled);
+  const balance=commissionSettlement(month,person);
+  return {name:person.name,fee:balance.carryOut,deferred:balance.closed};
+ }).filter(row=>row.fee>0);
  const pending=dueRows.reduce((n,x)=>n+x.fee,0);
  const overviewMetrics=`<section class="summary management-summary">
   ${summaryCard('Private sessions today',snapshot.sessions??'—','Completed sessions · today','calendar',true)}
@@ -502,9 +532,9 @@ function overviewExtra(){
  const todayPanel=`<article class="panel"><div class="panel-head"><div><h2>Today's private sessions</h2><p>${niceDay(todayDate,{weekday:'long',month:'short',day:'numeric'})} · session fees and amounts received</p></div><button class="link" data-tab="private-clients">View daily log ${icon('arrow')}</button></div>
  <div class="data-table-wrap"><table class="data-table po-overview-sessions"><thead><tr><th>Client</th><th>Coach</th><th>Charge</th><th>Paid</th></tr></thead>
  <tbody>${!state.privateLoaded?'<tr><td colspan="4" class="panel-empty">'+(state.privateError?'Private sessions unavailable':'Loading private sessions…')+'</td></tr>':rows||'<tr><td colspan="4" class="panel-empty">No private sessions recorded today.</td></tr>'}</tbody></table></div></article>`;
- const commissions=`<article class="panel"><div class="panel-head"><div><h2>Pending matchmaking commissions</h2><p>${monthLabel(month)} · not marked as paid</p></div><button class="link" data-tab="finance">Matchmaking ${icon('arrow')}</button></div><div class="panel-body">
+ const commissions=`<article class="panel"><div class="panel-head"><div><h2>Pending matchmaking commissions</h2><p>${monthLabel(month)} · includes carried balances</p></div><button class="link" data-tab="finance">Matchmaking ${icon('arrow')}</button></div><div class="panel-body">
  <div class="management-commission-total">${amount(pending)}<small>${dueRows.length} unsettled person${dueRows.length===1?'':'s'}</small></div>
- ${dueRows.length?dueRows.slice(0,5).map(x=>`<div class="management-commission-row"><span>${esc(x.name)}</span><strong>${amount(x.fee)}</strong></div>`).join(''):'<div class="panel-empty">No unpaid commissions recorded this month.</div>'}
+ ${dueRows.length?dueRows.slice(0,5).map(x=>`<div class="management-commission-row"><span>${esc(x.name)}${x.deferred?' · next month':''}</span><strong>${amount(x.fee)}</strong></div>`).join(''):'<div class="panel-empty">No unpaid commissions recorded this month.</div>'}
  
  </div></article>`;
  return `<div class="management-section-label"><h2>Today's club operations</h2><span>${niceDay(todayDate,{weekday:'long',month:'long',day:'numeric'})} · Asia/Beirut</span></div>
@@ -668,8 +698,8 @@ function reportMetrics(){return buildReportMetrics(state.reportData,state.report
 function reportCompareMetrics(){return state.reportCompare?buildReportMetrics(state.reportCompareData,state.reportMode,reportPeriodValue(true)):null}
 function matchmakingBreakdownHTML(rows){
  return `<article class="panel matchmaking-breakdown"><div class="panel-head"><div><h2>Matchmaking by person</h2><p>Independent monthly revenue, commissions, and payments</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Matchmaker</th><th>Games</th><th>Revenue</th><th>Rate</th><th>Commission</th><th>Settlement</th></tr></thead><tbody>${rows.map(r=>{
- const settlement=state.settlements.find(x=>(x.matchmaker_id||LEGACY_MATCHMAKER_ID)===(r.person.id||LEGACY_MATCHMAKER_ID)&&x.month_key===state.reportMonth+'-01');
- return `<tr><td><strong>${esc(r.person.name)}</strong></td><td>${r.games}</td><td>${amount(r.total)}</td><td>${esc(commissionPeriodLabel(r.rows))}</td><td><strong>${amount(r.fee)}</strong></td><td>${tag(settlement?.status==='paid'?'Paid':'Unpaid',settlement?.status==='paid'?'green':'amber')}</td></tr>`;
+ const balance=commissionSettlement(state.reportMonth,r.person);
+ return `<tr><td><strong>${esc(r.person.name)}</strong></td><td>${r.games}</td><td>${amount(r.total)}</td><td>${esc(commissionPeriodLabel(r.rows))}</td><td><strong>${amount(r.fee)}</strong></td><td>${tag(balance.status,balance.status==='Paid'||balance.status==='No balance'?'green':'amber')}${balance.carryOut?'<br/><small>Outstanding: '+amount(balance.carryOut)+'</small>':''}</td></tr>`;
  }).join('')}</tbody></table></div></article>`;
 }
 function consolidatedFinancePanel(ym){
@@ -761,7 +791,7 @@ rows.push([],['CURRENT BALANCES (LIVE SNAPSHOT, NOT MONTH-END)'],
  ['Current cafeteria outstanding USD',currentBalances.cafeteriaOwed===null?'Not loaded':(currentBalances.cafeteriaOwed/100).toFixed(2)],
  ['Current prepaid private client credit USD',currentBalances.privateCredit===null?'Not loaded':(currentBalances.privateCredit/100).toFixed(2)],
  ['Current prepaid cafeteria credit USD',currentBalances.cafeteriaCredit===null?'Not loaded':(currentBalances.cafeteriaCredit/100).toFixed(2)]);
-rows.push(['Total matchmaking revenue USD',(m.monthFinance.total/100).toFixed(2)],['Total commissions USD',(m.monthFinance.fee/100).toFixed(2)]);rows.push([],['Matchmaker','Games','Revenue USD','Commission Rule','Commission USD','Payment status']);for(const x of m.breakdown){const settlement=state.settlements.find(t=>(t.matchmaker_id||LEGACY_MATCHMAKER_ID)===(x.person.id||LEGACY_MATCHMAKER_ID)&&t.month_key===state.reportMonth+'-01');rows.push([x.person.name,x.games,(x.total/100).toFixed(2),commissionPeriodLabel(x.rows),(x.fee/100).toFixed(2),settlement?.status||'unpaid']);}}
+rows.push(['Total matchmaking revenue USD',(m.monthFinance.total/100).toFixed(2)],['Total commissions USD',(m.monthFinance.fee/100).toFixed(2)]);rows.push([],['Matchmaker','Games','Revenue USD','Commission Rule','Commission USD','Payment status']);for(const x of m.breakdown){const balance=commissionSettlement(state.reportMonth,x.person);rows.push([x.person.name,x.games,(x.total/100).toFixed(2),commissionPeriodLabel(x.rows),(x.fee/100).toFixed(2),balance.status]);}}
  rows.push([],['Member','Team category','Logged games','Free','Half-price',weekly?'Week used':daily?'Daily total':'Monthly total',...(weekly?['Remaining*']:[])]);
  for(const r of m.rows)rows.push([r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]);
  rows.push([],['Date','Team members','Match benefit','Non-team players']);
@@ -1122,8 +1152,7 @@ function exportPrivateClientCSV(){
 function financePage(){
  if(!state.matchmakers.length)return legacyFinancePage();
  const person=selectedMatchmaker();if(!person)return '<div class="panel-empty">No matchmaking personnel configured.</div>';
- const f=financials(),sel=state.settlements.find(s=>s.matchmaker_id===person.id&&s.month_key===state.month+'-01');
- const paid=sel?.status==='paid',diff=Number(sel?.amount_paid_cents||0)-f.fee;
+ const f=financials();
  const streak=personStreak(person),currentRate=streak.currentCommissionBps/100,fixed=person.commission_mode==='fixed';
  const tabs=state.matchmakers.filter(p=>p.active||p.id===person.id).map(p=>`<button type="button" class="matchmaker-tab ${p.id===person.id?'selected':''}" data-action="select-matchmaker" data-id="${esc(p.id)}" aria-pressed="${p.id===person.id}">${esc(p.name)}</button>`).join('');
  const incomplete=person.name.startsWith('Legacy matchmaker')?`<div class="notice warn">${icon('alert')} Ask an administrator to update this matchmaker’s name.</div>`:'';
@@ -1133,14 +1162,14 @@ function financePage(){
  <div class="toolbar"><div class="inline-info">${tag(commissionModeLabel(person),'gray')}${state.staff?.role==='admin'?btn('Edit Commission','edit-matchmaker-commission','btn-light',`data-id="${esc(person.id)}"`):''}</div></div>
  <div class="toolbar"><div class="money-note">Matchmaking game amounts · full court total, Cash + Whish combined · ${esc(person.name)}</div><div class="month-control"><button data-action="prev-month" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(state.month)}</strong><button data-action="next-month" ${state.month>=monthKey(today())?'disabled':''} title="Next month" aria-label="Next month">${icon('chevronRight')}</button></div></div>
  <section class="finance-grid four-up matchmaking-streak-grid">${summaryCard('Revenue collected',amount(f.total),esc(person.name)+' · this month','wallet',true)}${summaryCard('Commission this month',amount(f.fee),'Sum of each game’s applicable rate','coins')}${fixed?summaryCard('Commission type','Fixed','No streak required','activity'):summaryCard('Current streak',streak.currentStreak+' day'+(streak.currentStreak===1?'':'s'),streak.continuesToday?(streak.lastActiveDay===today()?'Active today':'Can continue today'):'Starts again on next game','activity')}${summaryCard('Current commission',currentRate+'%','Rate applicable today · per matchmaker','spark')}</section>
- <div class="settlement"><div><strong>Monthly settlement · ${esc(person.name)}</strong><small>${monthLabel(state.month)} · ${paid?`Marked paid on ${niceDay(sel.paid_on||sel.month_key)}`:'Not marked as paid'}${paid&&diff!==0?' · ⚠ Paid amount differs from current commission':''}</small></div><div class="inline-info">${tag(paid?'Paid':'Unpaid',paid?'green':'amber')}${state.staff?.role==='admin'?btn(`${icon('edit')} ${paid?'Edit Settlement':'Record Payment'}`,'settlement','btn-light'):''}</div></div>
+ ${commissionSettlementPanel(state.month,person)}
  <article class="panel"><div class="panel-head"><div><h2>Matchmaking history</h2><p>${esc(person.name)} · ${monthLabel(state.month)} · ${f.rows.length} games · ${f.rows.filter(row=>row.source_reservation_id).length} from the court timetable</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Players / Notes</th><th>Revenue</th><th>Streak day</th><th>Rate</th><th>Commission</th><th>Actions</th></tr></thead><tbody>${f.rows.length?f.rows.map(row=>`<tr><td>${niceDay(row.played_on)}</td><td><strong>${esc(row.players||'Matchmaking game')}</strong><br/><small>${esc(row.notes||'—')}${row.source_reservation_id?' · Timetable (full court amount)':''}${row.source_reservation_id&&row.played_on>today()?' · Scheduled':''}</small></td><td><strong class="num">${amount(row.amount_cents)}</strong></td><td class="num">${row.commission_mode==='fixed'?'Fixed':'Day '+row.streakDay}</td><td class="num">${row.commissionBps/100}%</td><td class="num">${amount(row.commission_cents)}</td><td>${row.source_reservation_id?'<small class="hint">Edit in Court Timetable</small>':btn(icon('edit'),'edit-nazih','btn-light btn-icon btn-xs',`data-id="${row.id}" title="Edit"`)+' '+btn(icon('trash'),'delete-nazih','btn-danger btn-icon btn-xs',`data-id="${row.id}" title="Remove"`)}</td></tr>`).join(''):'<tr><td colspan="7"><div class="empty-prompt"><strong>No matchmaking records</strong><span>Add a game for this person to track the monthly revenue.</span></div></td></tr>'}</tbody></table></div></article>
  <div class="archive-note">${fixed?`New games use the fixed ${currentRate}% rate.`:"Rolling seven-day schedule: 15%, 15%, 20%, 20%, 25%, 25%, 30%. Multiple matches on one day share one rate; a missed day or completed cycle resets it."} Previous games retain their assigned commission policy.</div>`;
 }
-function legacyFinancePage(){const f=getMatchmakingFinance(state.finance,state.month),streak=getMatchmakingCurrentStreak(state.finance,today()),sel=state.settlements.find(s=>s.month_key===state.month+'-01');const paid=sel?.status==='paid';const diff=Number(sel?.amount_paid_cents||0)-f.fee;return `${heading('Matchmaking / Nazih Sonbol','Revenue & Commission','Record and review matchmaking revenue by month.',btn(`${icon('plus')} Add Matchmaking Game`,'add-nazih','btn-primary'))}
+function legacyFinancePage(){const f=getMatchmakingFinance(state.finance,state.month),streak=getMatchmakingCurrentStreak(state.finance,today());return `${heading('Matchmaking / Nazih Sonbol','Revenue & Commission','Record and review matchmaking revenue by month.',btn(`${icon('plus')} Add Matchmaking Game`,'add-nazih','btn-primary'))}
 <div class="toolbar"><div class="money-note">Revenue collected from other players · all figures USD</div><div class="month-control"><button data-action="prev-month" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(state.month)}</strong><button data-action="next-month" ${state.month>=monthKey(today())?'disabled':''} title="Next month" aria-label="Next month">${icon('chevronRight')}</button></div></div>
 <section class="finance-grid four-up matchmaking-streak-grid">${summaryCard('Revenue collected',amount(f.total),'From other players','wallet',true)}${summaryCard('Commission this month',amount(f.fee),'Daily streak rates','coins')}${summaryCard('Current streak',streak.currentStreak+' day'+(streak.currentStreak===1?'':'s'),'Per active day','activity')}${summaryCard('Current commission',streak.currentCommissionBps/100+'%','Rate applicable today','spark')}</section>
-<div class="settlement"><div><strong>Monthly settlement · ${monthLabel(state.month)}</strong><small>${paid?`Marked paid on ${niceDay(sel.paid_on||sel.month_key)}`:'Not marked as paid'}${paid&&diff!==0?' · ⚠ Paid amount differs from current commission':''}</small></div><div class="inline-info">${tag(paid?'Paid':'Unpaid',paid?'green':'amber')}${state.staff?.role==='admin'?btn(`${icon('edit')} ${paid?'Edit Settlement':'Record Payment'}`,'settlement','btn-light'):''}</div></div>
+${commissionSettlementPanel(state.month,null)}
 <article class="panel"><div class="panel-head"><div><h2>Matchmaking history</h2><p>${monthLabel(state.month)} · ${f.rows.length} records</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Players / Notes</th><th>Revenue collected</th><th>Commission</th><th>Actions</th></tr></thead><tbody>${f.rows.length?f.rows.map(r=>`<tr><td>${niceDay(r.played_on)}</td><td><strong>${esc(r.players||'Matchmaking game')}</strong><br/><small>${esc(r.notes||'—')}</small></td><td><strong class="num">${amount(r.amount_cents)}</strong></td><td class="num">${amount(r.commission_cents)}</td><td>${btn(icon('edit'),'edit-nazih','btn-light btn-icon btn-xs',`data-id="${r.id}" title="Edit"`)} ${btn(icon('trash'),'delete-nazih','btn-danger btn-icon btn-xs',`data-id="${r.id}" title="Delete"`)}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty-prompt">${icon('wallet')}<strong>No matchmaking records</strong><span>Add a game to start tracking revenue for this month.</span></div></td></tr>`}</tbody></table></div></article><div class="archive-note">Commission uses each game's assigned rate.</div>`}
 function activityPage(){const recent=recentActivity(10000,state.activitySearch),showReference=state.staff?.role==='admin';return `${heading('History','Game Activity','Review recent games and benefit usage.',btn(`${icon('refresh')} Refresh`,'refresh','btn-light'))}<div class="toolbar"><label class="search">${icon('search')}<input id="activity-search" placeholder="Search player…" value="${esc(state.activitySearch)}"/></label><span class="tiny">${recent.length} entries</span></div><article class="panel"><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Player(s)</th><th>Benefit type</th>${showReference?'<th>Reference</th>':''}<th>Action</th></tr></thead><tbody>${recent.length?recent.map(r=>`<tr><td>${niceDay(r.date)}</td><td><strong>${esc(r.names)}</strong></td><td>${tag(r.type,r.type==='Paid Game'?'gray':'green')}</td>${showReference?`<td><small>${esc(r.ref.slice(0,8))}…</small></td>`:''}<td>${r.kind==='team'?btn('Void match','void-match','btn-danger btn-xs',`data-id="${r.key}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):`<tr><td colspan="${showReference?5:4}" class="panel-empty">No activity found.</td></tr>`}</tbody></table></div></article>`}
 function adminAccountManagementCards(section='all'){
@@ -1508,7 +1537,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
    ${selectField('active','Player status',[['true','Active'],['false','Inactive']],p?.active===false?'false':'true')}
    ${formActions('Save Player')}</form>`;break;
  }
- case 'settlement':{const person=selectedMatchmaker();const s=state.settlements.find(x=>x.month_key===state.month+'-01'&&(!person||x.matchmaker_id===person.id));title='Monthly Settlement';subtitle=(person?person.name+' · ':'')+monthLabel(state.month);const suggested=Number(s?.amount_paid_cents??financials().fee)/100;content=`<form id="modal-form" data-save="save-settlement">${selectField('status','Payment status',[['unpaid','Unpaid'],['paid','Paid']],s?.status||'unpaid')}<div class="form-cols">${field('amount_paid','Amount paid (USD)',suggested.toFixed(2),'number','required min="0" step="0.01"')}${field('paid_on','Payment date',s?.paid_on||today(),'date')}</div>${textareaField('notes','Notes',s?.notes||'')}${formActions('Save Settlement')}</form>`;break;}
+ case 'settlement':{const person=selectedMatchmaker();const balance=commissionSettlement(state.month,person),s=balance.settlement;if(!balance.closed&&state.month!==monthKey(today()))throw Error('Unpaid commissions have moved to the current month.');title='Monthly Settlement';subtitle=(person?person.name+' · ':'')+monthLabel(state.month);const suggested=(balance.closed?balance.paid:balance.totalDue)/100;content=`<form id="modal-form" data-save="save-settlement"><div class="notice">Carried in: ${amount(balance.carryIn)} · Earned this month: ${amount(balance.earned)} · Total: ${amount(balance.totalDue)}. Marking paid closes this month; any remaining commission moves to the next month.</div>${selectField('status','Payment status',[['unpaid','Unpaid'],['paid','Paid']],s?.status||'unpaid')}<div class="form-cols">${field('amount_paid','Amount paid (USD)',suggested.toFixed(2),'number','required min="0" step="0.01"')}${field('paid_on','Payment date',s?.paid_on||today(),'date')}</div>${textareaField('notes','Notes',s?.notes||'')}${formActions('Save Settlement')}</form>`;break;}
  case 'reset':{title=m.id?'Reset Member Counter':'Reset All Counters';subtitle='Administrator authorization required.';danger=true;content=`<div class="notice warn">${icon('alert')} Reset this week's benefit counters.</div><form id="modal-form" data-save="submit-reset">${field('code','Management reset code','','password','required autocomplete="off"')}${formActions('Authorize Reset',true)}</form>`;break;}
  case 'confirm-delete':{title=m.entity==='finance'?'Remove Financial Record':'Void Team Match';subtitle='This change will be recorded in the history.';danger=true;content=`<p class="hint">${m.entity==='finance'?'The record will stop contributing to monthly revenue.':'The game will stop counting against team members’ weekly allowances.'} Are you sure?</p><form id="modal-form" data-save="confirm-delete">${formActions('Confirm',true)}</form>`;break;}
  case 'member-history':{const p=state.members.find(x=>x.id===m.id);const d=state.historyWeek;title=p?.name||'History';subtitle=`Week: ${weekLabel(d)}`;const gamesForWeek=state.historyWeek!==weekStart(today())?state.historyData?.games||[]:state.games;const logs=gamesForWeek.filter(x=>x.member_id===m.id&&!x.voided_at&&x.played_on>=d&&x.played_on<=addDays(d,6)).sort((a,b)=>b.played_on.localeCompare(a.played_on));const init=state.balances.find(x=>x.member_id===m.id&&x.week_start===d);content=`<div class="notice">${icon('info')} ${status(p,d).used} game(s) counted this week${init?.used?` · includes ${init.used} starting game(s)`:''}.</div>${logs.length?logs.map(g=>`<div class="activity-line"><div class="activity-avatar">${icon('calendar')}</div><div class="activity-copy"><strong>${niceDay(g.played_on)}</strong><small>${g.benefit_type==='free'?'Free game':'Half-price game'}</small></div></div>`).join(''):'<div class="panel-empty">No game entries during this week.</div>'}<div class="modal-actions">${btn('Close','close-modal','btn-light')}</div>`;break;}
@@ -1844,7 +1873,8 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   break;
  }
  case 'save-settlement':{
-  const person=selectedMatchmaker();if(person&&m.personId!==person.id)throw Error('Selection changed. Reopen settlement form.');
+  const person=selectedMatchmaker();if(state.staff?.role!=='admin')throw Error('Administrator access required.');if(person&&m.personId!==person.id)throw Error('Selection changed. Reopen settlement form.');
+  const balance=commissionSettlement(state.month,person);if(!balance.closed&&state.month!==monthKey(today()))throw Error('Unpaid commissions have moved to the current month.');
   const payload={month_key:state.month+'-01',status:data.status,amount_paid_cents:parseUSD(data.amount_paid),paid_on:data.status==='paid'?(data.paid_on||today()):null,notes:data.notes||'',updated_at:new Date().toISOString(),...(person?{matchmaker_id:person.id}:{})};
   const onConflict=person?'matchmaker_id,month_key':'month_key';
   await api.request('POST','nazih_settlements?on_conflict='+onConflict,payload,{headers:{Prefer:'resolution=merge-duplicates,return=representation'}});break;}
@@ -1862,6 +1892,7 @@ function exportFinance(){
  const rows=[['PADEL ON','Monthly Matchmaking Ledger'],['Matchmaker',name],['Month',monthLabel(state.month)],['Commission rule',commissionPeriodLabel(f.rows)],[],['Date','Other players','Notes','Matchmaking value USD','Streak day','Rate','Commission USD']];
  for(const entry of f.rows)rows.push([entry.played_on,entry.players||'',entry.notes||'',(Number(entry.amount_cents)/100).toFixed(2),entry.commission_mode==='fixed'?'Fixed':entry.streakDay,(entry.commissionBps/100)+'%',(entry.commission_cents/100).toFixed(2)]);
  rows.push([],['TOTAL','','',(f.total/100).toFixed(2),'','',(f.fee/100).toFixed(2)]);
+ const b=commissionSettlement(state.month,person);rows.push([],['Carried in USD',(b.carryIn/100).toFixed(2)],['Paid USD',(b.paid/100).toFixed(2)],['Payable this month USD',(b.collectible/100).toFixed(2)],['Outstanding / carry forward USD',(b.carryOut/100).toFixed(2)]);
  const slug=person?.name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'nazih';
  downloadCSV(rows,`padel-on-matchmaking-${slug}-${state.month}.csv`);
 }
