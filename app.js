@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -29,7 +29,8 @@ const [
  import(`./lib/arabic-daily-pdf.js?v=${assetVersion}`),
  import(`./lib/logic.js?v=${assetVersion}`),
  import(`./lib/date.js?v=${assetVersion}`),
- import(`./lib/other-benefits.js?v=${assetVersion}`)
+ import(`./lib/other-benefits.js?v=${assetVersion}`),
+ import(`./lib/private-history.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -40,6 +41,7 @@ const {hashForTab,canAccessTab,resolveTabFromHash} = routeModule;
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
 const {visiblePrivateClientSelection} = privateSelectionModule;
+const {privateHistoryEntries,privateHistoryMonths}=privateHistoryModule;
 const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFinance,getMatchmakingStreakLedger,getMatchmakingCurrentStreak} = logicModule;
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
 const {OTHER_RULES,otherBenefitsView,normalizeOtherPlayerInput} = otherBenefitsModule;
@@ -103,7 +105,7 @@ function canAutoRender(){
 const TEAM_GROUPS=[['top_team','Top Team'],['team','Team'],['rising_stars','Rising Stars Team'],['ladies_team','Ladies Team']];
 function groupLabel(value){return TEAM_GROUPS.find(([id])=>id===value)?.[1]||'Team';}
 const LEGACY_MATCHMAKER_ID='75b8dc1b-0529-489f-8aa1-9a464d9d61a1';
-const state={tab:'dashboard',members:[],balances:[],matches:[],games:[],resets:[],special:[],specialGames:[],finance:[],settlements:[],matchmakers:[],matchmakerId:LEGACY_MATCHMAKER_ID,audit:[],staff:null,month:monthKey(todayBeirut()),teamSearch:'',teamSort:'name',teamFilter:'all',teamCategoryFilter:'all',activitySearch:'',loading:false,modal:null,historyWeek:weekStart(todayBeirut()),historyData:null,historyLoading:false,reportMode:'week',reportWeek:weekStart(todayBeirut()),reportMonth:monthKey(todayBeirut()),reportDay:todayBeirut(),reportData:null,reportKey:'',reportLoading:false,reportCompare:false,reportCompareDay:addDays(todayBeirut(),-1),reportCompareWeek:addDays(weekStart(todayBeirut()),-7),reportCompareMonth:shiftMonth(monthKey(todayBeirut()),-1),reportCompareData:null,reportCompareKey:'',privateClients:[],privateCoaches:[],privateEntries:[],privateBookings:[],privateLoaded:false,privateLoading:false,privateError:null,privateSearch:'',privateSelected:null,privateNotesOpen:false,privateShowArchived:false,privateListFilter:'all',privateSort:'name',privateDay:todayBeirut(),debtPeople:[],debtEntries:[],debtLoaded:false,debtLoading:false,debtError:null,debtSearch:'',debtSelected:null,debtFilter:'all',debtDay:todayBeirut(),settingsPrivateAccountId:'',settingsCafeteriaAccountId:'',globalSearchOpen:false,globalSearchQuery:'',alertExpanded:false,otherSearch:'',otherFilter:'active',otherSort:'name',otherHistoryRows:[],otherHistoryId:null,otherHistoryLoading:false,otherHistoryError:''};
+const state={tab:'dashboard',members:[],balances:[],matches:[],games:[],resets:[],special:[],specialGames:[],finance:[],settlements:[],matchmakers:[],matchmakerId:LEGACY_MATCHMAKER_ID,audit:[],staff:null,month:monthKey(todayBeirut()),teamSearch:'',teamSort:'name',teamFilter:'all',teamCategoryFilter:'all',activitySearch:'',loading:false,modal:null,historyWeek:weekStart(todayBeirut()),historyData:null,historyLoading:false,reportMode:'week',reportWeek:weekStart(todayBeirut()),reportMonth:monthKey(todayBeirut()),reportDay:todayBeirut(),reportData:null,reportKey:'',reportLoading:false,reportCompare:false,reportCompareDay:addDays(todayBeirut(),-1),reportCompareWeek:addDays(weekStart(todayBeirut()),-7),reportCompareMonth:shiftMonth(monthKey(todayBeirut()),-1),reportCompareData:null,reportCompareKey:'',privateClients:[],privateCoaches:[],privateEntries:[],privateBookings:[],privateLoaded:false,privateLoading:false,privateError:null,privateSearch:'',privateSelected:null,privateNotesOpen:false,privateShowArchived:false,privateListFilter:'all',privateSort:'name',privateDay:todayBeirut(),privateHistoryMode:'day',privateHistoryClient:'',debtPeople:[],debtEntries:[],debtLoaded:false,debtLoading:false,debtError:null,debtSearch:'',debtSelected:null,debtFilter:'all',debtDay:todayBeirut(),settingsPrivateAccountId:'',settingsCafeteriaAccountId:'',globalSearchOpen:false,globalSearchQuery:'',alertExpanded:false,otherSearch:'',otherFilter:'active',otherSort:'name',otherHistoryRows:[],otherHistoryId:null,otherHistoryLoading:false,otherHistoryError:''};
 // The daily cashbook owns its own dated Supabase query and does not mix with other ledgers.
 const consignmentInventory=consignmentModule.createConsignmentInventory({
  api,heading,icon,toast,
@@ -922,8 +924,19 @@ function privateDateInMonth(ym,preferredDay){
 function privateDailySessionsPanel(){
  const day=state.privateDay,ym=monthKey(day),limit=today();
  const end=addDays(shiftMonth(ym,1)+'-01',-1),days=Number(end.slice(-2));
- const dailySessions=privateDayEntries(day,'session'),dailyDeposits=privateDayEntries(day,'deposit');
- const monthlySessions=state.privateEntries.filter(e=>!e.voided_at&&e.entry_type==='session'&&monthKey(e.entry_date)===ym);
+ const mode=state.privateHistoryMode,filterClient=state.privateHistoryClient,wide=mode!=='day';
+ const historyOptions={mode,day,clientId:filterClient};
+ const dailySessions=privateHistoryEntries(state.privateEntries,{...historyOptions,type:'session'});
+ const dailyDeposits=privateHistoryEntries(state.privateEntries,{...historyOptions,type:'deposit'});
+ const monthlySessions=privateHistoryEntries(state.privateEntries,{mode:'month',day,clientId:filterClient,type:'session'});
+ const historyTitle=mode==='all'?'All-time coaching history':mode==='month'?monthLabel(ym):niceDay(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ const rangeLabel=mode==='all'?'All time':mode==='month'?monthLabel(ym):niceDay(day,{month:'short',day:'numeric',year:'numeric'});
+ const dateCell=e=>wide?'<td>'+esc(niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'}))+'</td>':'';
+ const filterClients=state.privateClients.filter(c=>state.privateEntries.some(e=>e.client_id===c.id&&!e.voided_at)).sort((a,b)=>comparePrivateClients(a,b,'name'));
+ const periodControls=`<div class="private-daily-nav" role="group" aria-label="Session history period">${[['day','Daily'],['month','Monthly'],['all','All Time']].map(([value,label])=>`<button type="button" class="btn ${mode===value?'btn-primary':'btn-light'} btn-xs" data-action="private-history-period" data-period="${value}" aria-pressed="${mode===value}">${label}</button>`).join('')}</div>`;
+ const clientFilter=`<label class="private-filter-label">History client<select id="private-history-client" class="select"><option value="">All clients</option>${filterClients.map(c=>`<option value="${esc(c.id)}" ${filterClient===c.id?'selected':''}>${esc(c.name)} · ${esc(c.client_code||'No ID')}</option>`).join('')}</select></label>`;
+ const monthOptions=privateHistoryMonths(state.privateEntries,filterClient,ym,limit.slice(0,7));
+ const monthJump=`<label class="private-filter-label">Month<select id="private-history-month" class="select">${monthOptions.map(value=>`<option value="${value}" ${value===ym?'selected':''}>${esc(monthLabel(value))}</option>`).join('')}</select></label>`;
  const counts=Object.create(null);
  for(const session of monthlySessions)counts[session.entry_date]=(counts[session.entry_date]||0)+1;
  const fee=dailySessions.reduce((sum,e)=>sum+Number(e.session_fee_cents||0),0);
@@ -944,20 +957,22 @@ function privateDailySessionsPanel(){
  const summary=`<div class="private-day-summary"><div><span>Sessions</span><strong>${dailySessions.length}</strong></div><div><span>Session charges</span><strong>${amount(fee)}</strong></div><div><span>Paid at sessions</span><strong>${amount(paid)}</strong></div><div><span>Balance top-ups</span><strong>${amount(deposits)}</strong></div></div>`;
  const sessionRows=dailySessions.map(e=>{
   const client=state.privateClients.find(c=>c.id===e.client_id);
-  return `<tr><td><strong>${esc(client?.name||'Unknown client')}</strong><br/><small>${esc(client?.client_code||'No client ID')}</small></td><td>${esc(privateCoachName(e.coach_id))}</td><td class="num">${amount(e.session_fee_cents)}</td><td class="num">${amount(e.paid_cents)}</td><td>${client&&!client.deleted_at?btn('View Client','private-open-from-day','btn-light btn-xs',`data-id="${client.id}"`):'—'}</td></tr>`;
+  return `<tr>${dateCell(e)}<td><strong>${esc(client?.name||'Unknown client')}</strong><br/><small>${esc(client?.client_code||'No client ID')}</small></td><td>${esc(privateCoachName(e.coach_id))}</td><td class="num">${amount(e.session_fee_cents)}</td><td class="num">${amount(e.paid_cents)}</td><td>${client&&!client.deleted_at?btn('View Client','private-open-from-day','btn-light btn-xs',`data-id="${client.id}"`):'—'}</td></tr>`;
  }).join('');
  const depositRows=dailyDeposits.map(e=>{
   const client=state.privateClients.find(c=>c.id===e.client_id);
-  return `<tr><td><strong>${esc(client?.name||'Unknown client')}</strong><br/><small>${esc(client?.client_code||'No client ID')}</small></td><td class="num">${amount(e.deposit_cents)}</td><td>${esc(e.notes||'—')}</td><td>${client&&!client.deleted_at?btn('View Client','private-open-from-day','btn-light btn-xs',`data-id="${client.id}"`):'—'}</td></tr>`;
+  return `<tr>${dateCell(e)}<td><strong>${esc(client?.name||'Unknown client')}</strong><br/><small>${esc(client?.client_code||'No client ID')}</small></td><td class="num">${amount(e.deposit_cents)}</td><td>${esc(e.notes||'—')}</td><td>${client&&!client.deleted_at?btn('View Client','private-open-from-day','btn-light btn-xs',`data-id="${client.id}"`):'—'}</td></tr>`;
  }).join('');
  return `<article class="panel private-daily-panel">
- <div class="private-daily-heading"><div><div class="eyebrow">Daily coaching activity</div><h2>${esc(niceDay(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h2><p>Browse each day to review all private sessions, coaches, charges and payments.</p></div>${dayControls}</div>
+ <div class="private-daily-heading"><div><div class="eyebrow">Coaching activity</div><h2>${esc(historyTitle)}</h2><p>Browse recorded sessions, coaches, charges and payments across any period.</p></div>${periodControls}</div>
+ <div class="private-daily-nav" style="flex-wrap:wrap">${clientFilter}${mode==='all'?'':monthJump}${mode==='day'?dayControls:''}</div>
+ ${mode!=='all'?`
  <div class="private-month-nav"><button type="button" class="btn btn-light btn-icon" data-action="private-month-prev" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(ym)}</strong><small>${monthlySessions.length} sessions this month</small><button type="button" class="btn btn-light btn-icon" data-action="private-month-next" title="Next month" aria-label="Next month" ${ym>=monthKey(limit)?'disabled':''}>${icon('chevronRight')}</button></div>
- <div class="private-calendar-days" role="group" aria-label="Choose day in ${monthLabel(ym)}">${calendarHeader}${calendarOffset}${dayButtons}</div>
+  ${mode==='day'?`<div class="private-calendar-days" role="group" aria-label="Choose day in ${monthLabel(ym)}">${calendarHeader}${calendarOffset}${dayButtons}</div>`:''}`:''}
  ${summary}
- <div class="panel-head private-daily-table-title"><div><h2>Sessions on ${niceDay(day,{month:'short',day:'numeric'})}</h2><p>${dailySessions.length} session${dailySessions.length===1?'':'s'} · payments shown are amounts paid at each session</p></div></div>
- <div class="data-table-wrap"><table class="data-table private-daily-table"><thead><tr><th>Client / ID</th><th>Coach</th><th>Session fee</th><th>Paid at session</th><th>Account</th></tr></thead><tbody>${sessionRows||'<tr><td colspan="5" class="panel-empty">No private sessions recorded for this date.</td></tr>'}</tbody></table></div>
- ${dailyDeposits.length?`<div class="panel-head private-daily-table-title"><div><h2>Balance top-ups</h2><p>Deposits recorded this day, separate from session payments</p></div></div><div class="data-table-wrap"><table class="data-table private-daily-table"><thead><tr><th>Client / ID</th><th>Amount added</th><th>Notes</th><th>Account</th></tr></thead><tbody>${depositRows}</tbody></table></div>`:''}
+ <div class="panel-head private-daily-table-title"><div><h2>Sessions · ${esc(rangeLabel)}</h2><p>${dailySessions.length} session${dailySessions.length===1?'':'s'} · payments shown are amounts paid at each session</p></div></div>
+ <div class="data-table-wrap"><table class="data-table private-daily-table"><thead><tr>${wide?'<th>Date</th>':''}<th>Client / ID</th><th>Coach</th><th>Session fee</th><th>Paid at session</th><th>Account</th></tr></thead><tbody>${sessionRows||'<tr><td colspan="'+(wide?6:5)+'" class="panel-empty">No private sessions recorded for this selection.</td></tr>'}</tbody></table></div>
+ ${dailyDeposits.length?`<div class="panel-head private-daily-table-title"><div><h2>Balance top-ups</h2><p>Deposits recorded in this period, separate from session payments</p></div></div><div class="data-table-wrap"><table class="data-table private-daily-table"><thead><tr>${wide?'<th>Date</th>':''}<th>Client / ID</th><th>Amount added</th><th>Notes</th><th>Account</th></tr></thead><tbody>${depositRows}</tbody></table></div>`:''}
  </article>`;
 }
 function privateScheduledTrainingPanel(client){
@@ -1059,9 +1074,10 @@ function privateClientsPage(){
  <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
  <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded.</div>
  ${privateScheduledTrainingPanel(selected)}
- <div class="panel-head private-ledger-head"><div><h2>Session & payment history</h2><p>${entries.length} session and payment entries</p></div></div>
+ <div class="panel-head private-ledger-head"><div><h2>Session & payment history · All Time</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
+ ${Number(selected.opening_balance_cents||0)!==0?`<div class="notice"><strong>Opening balance: ${privateBalanceLabel(Number(selected.opening_balance_cents))}</strong><p>Carried-over balance; individual historical sessions are only listed if they were recorded in this system.</p></div>`:''}
  <div class="data-table-wrap"><table class="data-table private-ledger-table"><thead><tr><th>Date</th><th>Type / coach</th><th>Charge</th><th>Paid / top-up</th><th>Balance</th><th>Action</th></tr></thead><tbody>
- ${history.length?history.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date)}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
+ ${history.length?history.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
  return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}<div class="private-layout">${panel}<article class="panel">${details}</article></div>`;
@@ -1955,6 +1971,16 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(!state.debtEntries.some(e=>e.id===id&&!e.voided_at))throw Error('Entry not found.');
   openModal('debt-void',id);break;
  case 'debt-export':debtExport();break;
+ case 'private-history-period':{
+  const mode=target.dataset.period;
+  if(['day','month','all'].includes(mode))state.privateHistoryMode=mode;
+  render();break;
+ }
+ case 'private-client-history':{
+  if(!state.privateClients.some(c=>c.id===id))throw Error('Client not found.');
+  state.privateHistoryMode='all';state.privateHistoryClient=id;render();
+  setTimeout(()=>document.querySelector('.private-daily-panel')?.scrollIntoView({behavior:'smooth',block:'start'}),0);break;
+ }
  case 'private-day-prev':
   state.privateDay=addDays(state.privateDay,-1);render();break;
  case 'private-day-next':
@@ -2360,6 +2386,14 @@ document.addEventListener('change',e=>{
  if(e.target.id==='debt-day-date'){
   const value=e.target.value;
   if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=today())state.debtDay=value;
+  render();return;
+ }
+ if(e.target.id==='private-history-client'){
+  state.privateHistoryClient=e.target.value;render();return;
+ }
+ if(e.target.id==='private-history-month'){
+  const value=e.target.value;
+  if(/^\d{4}-\d{2}$/.test(value)&&value<=monthKey(today()))state.privateDay=privateDateInMonth(value,state.privateDay.slice(-2));
   render();return;
  }
  if(e.target.id==='private-day-date'){
