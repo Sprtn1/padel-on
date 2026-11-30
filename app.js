@@ -925,6 +925,10 @@ function privateCoachName(id){
 
 function comparePrivateClients(a,b,sort=state.privateSort){
  const nameOrder=a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});
+ if(sort==='balance-asc'||sort==='balance-desc'){
+  const amountOrder=Math.abs(privateClientBalance(a))-Math.abs(privateClientBalance(b));
+  return (sort==='balance-desc'?-amountOrder:amountOrder)||nameOrder;
+ }
  if(sort!=='id')return nameOrder;
  const idA=String(a.client_code||'').trim(),idB=String(b.client_code||'').trim();
  if(!idA)return idB?1:nameOrder;
@@ -1055,7 +1059,7 @@ function upcomingPrivateTrainingsPanel(){
 }
 function privateClientsPage(){
  const ready=state.privateLoaded&&!state.privateError;
- const rows=state.privateClients.filter(c=>!c.deleted_at&&(state.privateShowArchived||c.active)&&(state.privateListFilter!=='owing'||privateClientBalance(c)<0)&&(!state.privateSearch||[c.name,c.client_code,c.contact].some(v=>String(v||'').toLowerCase().includes(state.privateSearch.toLowerCase())))).sort((a,b)=>comparePrivateClients(a,b));
+ const rows=state.privateClients.filter(c=>!c.deleted_at&&(state.privateShowArchived||c.active)&&(state.privateListFilter!=='owing'||privateClientBalance(c)<0)&&(state.privateListFilter!=='credit'||privateClientBalance(c)>0)&&(!state.privateSearch||[c.name,c.client_code,c.contact].some(v=>String(v||'').toLowerCase().includes(state.privateSearch.toLowerCase())))).sort((a,b)=>comparePrivateClients(a,b));
  const selectedId=visiblePrivateClientSelection(rows,state.privateSelected);
  if(selectedId!==state.privateSelected){state.privateSelected=selectedId;state.privateNotesOpen=false;}
  const selected=rows.find(c=>c.id===selectedId)||null;
@@ -1071,8 +1075,8 @@ function privateClientsPage(){
  const search=`<div class="private-directory-head">
  <label class="search">${icon('search')}<input id="private-client-search" placeholder="Search by name or client ID…" autocomplete="off" value="${esc(state.privateSearch)}"/></label>
  <div class="private-directory-selects">
-  <label class="private-filter-label">Show<select id="private-client-filter" class="select" aria-label="Filter clients by balance"><option value="all" ${state.privateListFilter==='all'?'selected':''}>All clients</option><option value="owing" ${state.privateListFilter==='owing'?'selected':''}>Owes us only</option></select></label>
-  <label class="private-filter-label">Sort<select id="private-client-sort" class="select" aria-label="Sort clients"><option value="name" ${state.privateSort==='name'?'selected':''}>Name (A–Z)</option><option value="id" ${state.privateSort==='id'?'selected':''}>Client ID (numeric)</option></select></label>
+  <label class="private-filter-label">Show<select id="private-client-filter" class="select" aria-label="Filter clients by balance"><option value="all" ${state.privateListFilter==='all'?'selected':''}>All clients</option><option value="owing" ${state.privateListFilter==='owing'?'selected':''}>Owes us only</option><option value="credit" ${state.privateListFilter==='credit'?'selected':''}>Has credit only</option></select></label>
+  <label class="private-filter-label">Sort<select id="private-client-sort" class="select" aria-label="Sort clients"><option value="name" ${state.privateSort==='name'?'selected':''}>Name (A–Z)</option><option value="id" ${state.privateSort==='id'?'selected':''}>Client ID (numeric)</option><option value="balance-asc" ${state.privateSort==='balance-asc'?'selected':''}>Balance amount (low to high)</option><option value="balance-desc" ${state.privateSort==='balance-desc'?'selected':''}>Balance amount (high to low)</option></select></label>
  </div>
  <label class="private-archive-check"><input type="checkbox" id="private-show-archived" ${state.privateShowArchived?'checked':''}/> Include inactive clients</label>
  </div>`;
@@ -1081,7 +1085,7 @@ function privateClientsPage(){
   const balance=privateClientBalance(c);
   return `<button type="button" class="private-client-row ${selected?.id===c.id?'selected':''}" data-action="private-select-client" data-id="${c.id}"><div class="private-client-heading"><strong>${esc(c.name)}</strong>${c.active?'':tag('Inactive','gray')}</div><small>${esc(c.client_code||'No ID assigned')}</small><span class="private-client-balance ${balance<0?'negative':''}">${privateBalanceLabel(balance)}</span></button>`;
  }).join('')||'<div class="panel-empty">No matching clients.</div>';
- const panel=`<article class="panel private-directory"><div class="panel-head"><div><h2>Clients</h2><p>${rows.length} shown · ${active.length} active${state.privateListFilter==='owing'?' · outstanding balances only':''}</p></div></div>${search}<div class="private-client-list">${clientButtons}</div></article>`;
+ const panel=`<article class="panel private-directory"><div class="panel-head"><div><h2>Clients</h2><p>${rows.length} shown · ${active.length} active${state.privateListFilter==='owing'?' · outstanding balances only':state.privateListFilter==='credit'?' · credit balances only':''}</p></div></div>${search}<div class="private-client-list">${clientButtons}</div></article>`;
  if(!selected){
   return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Try All clients or clear the search to see the full list.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
  }
@@ -2400,8 +2404,8 @@ document.addEventListener('change',e=>{
   setReportPeriodValue(true,value);void loadReport();return;
  }
 
- if(e.target.id==='private-client-filter'){state.privateListFilter=e.target.value==='owing'?'owing':'all';render();return}
- if(e.target.id==='private-client-sort'){state.privateSort=e.target.value==='id'?'id':'name';render();return}
+ if(e.target.id==='private-client-filter'){state.privateListFilter=['owing','credit'].includes(e.target.value)?e.target.value:'all';render();return}
+ if(e.target.id==='private-client-sort'){state.privateSort=['id','balance-asc','balance-desc'].includes(e.target.value)?e.target.value:'name';render();return}
  if(e.target.id==='debt-day-date'){
   const value=e.target.value;
   if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&value<=today())state.debtDay=value;
