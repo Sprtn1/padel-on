@@ -8,7 +8,8 @@ const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
 
 test('Matchmaking page shows independent current streak, rate and per-entry commission details',()=>{
  assert.match(app,/getMatchmakingCurrentStreak/);
- assert.match(app,/Current streak/);
+ assert.match(app,/'Streak: '\+streak\.currentStreak/);
+ assert.match(app,/fixed\?'Rate applicable today · per matchmaker'/);
  assert.match(app,/Current commission/);
  assert.match(app,/<th>Streak day<\/th><th>Rate<\/th><th>Commission<\/th>/);
  assert.match(app,/Rolling seven-day schedule: 15%, 15%, 20%, 20%, 25%, 25%, 30%/);
@@ -43,4 +44,26 @@ test('Historical fixed commissions retain their recorded rate when a matchmaker 
  assert.equal(ledger.rows.find(r=>r.id==='next').streakDay,2);
  assert.equal(getMatchmakingCurrentStreak(rows,'2026-11-29',person).currentCommissionBps,2000);
  assert.equal(getMatchmakingCurrentStreak(rows,'2026-11-29',{...person,commission_mode:'fixed',commission_bps:2500}).currentCommissionBps,2500);
+});
+
+test('Rendered matchmaking commission cards and rows distinguish fixed rates from streak rates',()=>{
+ const start=app.indexOf('function financePage(){'),end=app.indexOf('function legacyFinancePage(){',start);
+ assert.ok(start>=0&&end>start);
+ const render=(person,rows)=>{
+  const finance=getMatchmakingFinance(rows,'2026-11');
+  const date='2026-11-29';
+  const names=['state','selectedMatchmaker','financials','personStreak','esc','heading','btn','icon','tag','commissionModeLabel','monthLabel','monthKey','today','summaryCard','amount','payableCommissionCard','commissionSettlementPanel','niceDay'];
+  const args=[{matchmakers:[person],staff:{role:'admin'},month:'2026-11'},()=>person,()=>finance,()=>getMatchmakingCurrentStreak(rows,date,person),String,()=>'',()=>'',()=>'',v=>v,p=>p.commission_mode==='fixed'?'Fixed '+p.commission_bps/100+'%':'Streak',String,d=>d.slice(0,7),()=>date,(label,value,detail)=>'<div class="card">'+label+' | '+value+' | '+detail+'</div>',c=>'$'+(c/100).toFixed(2),()=>'',()=>'',String];
+  return new Function(...names,app.slice(start,end)+'\nreturn financePage();')(...args);
+ };
+ const person={id:'p',name:'Test matchmaker',active:true,commission_mode:'fixed',commission_bps:2000};
+ const base={id:'one',matchmaker_id:'p',amount_cents:3000,played_on:'2026-11-28'};
+ const fixed=render(person,[{...base,commission_mode:'fixed',commission_rate_bps:2000}]);
+ assert.match(fixed,/Current commission \| 20% \| Rate applicable today/);
+ assert.match(fixed,/<td class="num">Fixed<\/td><td class="num">20%<\/td><td class="num">\$6\.00<\/td>/);
+ assert.doesNotMatch(fixed,/Streak: \d+ day/);
+ const streak=render({...person,commission_mode:'streak'},[{...base,commission_mode:'streak'}]);
+ assert.match(streak,/Current commission \| 15% \| Streak: 1 day/);
+ assert.match(streak,/<td class="num">Day 1<\/td><td class="num">15%<\/td><td class="num">\$4\.50<\/td>/);
+ assert.match(streak,/Rolling seven-day schedule/);
 });

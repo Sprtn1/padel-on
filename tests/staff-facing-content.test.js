@@ -48,7 +48,8 @@ test('Reports and account help text avoid backend and migration jargon',()=>{
  assert.doesNotMatch(app,/Financial totals use permanent saved matchmaking records/);
  assert.doesNotMatch(app,/Historical financial records are not cleared by weekly resets/);
  assert.match(app,/Rolling seven-day schedule: 15%, 15%, 20%, 20%, 25%, 25%, 30%/);
- assert.match(app,/Current streak/);
+ assert.match(app,/'Streak: '\+streak\.currentStreak/);
+ assert.match(app,/fixed\?'Rate applicable today · per matchmaker'/);
  assert.match(app,/Current commission/);
 });
 test('Operational warnings remain meaningful after shortening visible content',()=>{

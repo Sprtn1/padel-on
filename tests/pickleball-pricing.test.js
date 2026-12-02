@@ -119,10 +119,14 @@ test('New 2-player Pickleball booking uses the shared timetable RPC and exact ma
   }};
   await x.widget.submit(form);
   assert.equal(x.calls.length,1);
-  assert.equal(x.calls[0].name,'club_court_reservation_rental_save');
+  assert.equal(x.calls[0].name,'club_court_reservation_extras_save');
   assert.equal(x.calls[0].args.p_pickleball_player_count,2);
   assert.equal(x.calls[0].args.p_racket_rental_quantity,0);
   assert.equal(x.calls[0].args.p_expected_racket_rental_quantity,null);
+   assert.equal(x.calls[0].args.p_ball_can_quantity,0);
+   assert.equal(x.calls[0].args.p_ball_can_unit_price_cents,0);
+   assert.equal(x.calls[0].args.p_expected_ball_can_quantity,null);
+   assert.equal(x.calls[0].args.p_expected_ball_can_unit_price_cents,null);
   assert.equal(x.calls[0].args.p_payment_total_cents,2250);
   assert.equal(x.calls[0].args.p_cash_cents,2250);
   assert.equal(x.calls[0].args.p_whish_cents,0);
