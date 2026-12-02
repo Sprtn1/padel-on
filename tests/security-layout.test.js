@@ -8,7 +8,7 @@ test('CSP disallows inline scripts and permits only the specific Supabase API',(
  const html=read('../index.html');
  assert.match(html,/http-equiv="Content-Security-Policy"/);
  assert.match(html,/script-src 'self';/);
- assert.match(html,/connect-src 'self' https:\/\/qonscbdbawmvhcdfcvlo\.supabase\.co;/);
+ assert.match(html,/connect-src 'self' https:\/\/qonscbdbawmvhcdfcvlo\.supabase\.co wss:\/\/qonscbdbawmvhcdfcvlo\.supabase\.co;/);
  assert.doesNotMatch(html,/script-src[^;]*unsafe-inline/);
  assert.doesNotMatch(html,/<script\s+type="module">/);
  assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);

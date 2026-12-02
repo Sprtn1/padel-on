@@ -160,3 +160,21 @@ test('Parallel refresh starts other page reads even when shared data is slow',as
  assert.equal(await work,true);
  assert.equal(m.seen.filter(([name])=>name==='render').length,1);
 });
+
+test('Database invalidation bypasses the 30-second interval, but does not paint hidden tabs',async()=>{
+ const m=mockAllPageClock();m.clock.value=1000;m.document.hidden=true;
+ assert.equal(await m.controller.run(true),true);
+ assert.equal(m.seen.filter(x=>x[0]==='shared').length,1);
+ assert.equal(m.seen.filter(x=>x[0]==='render').length,0);
+ m.document.hidden=false;m.setEditing(true);
+ assert.equal(await m.controller.run(true),true);
+ assert.equal(m.seen.filter(x=>x[0]==='render').length,0);
+});
+test('Realtime repaint prioritizes the visible feed instead of waiting for unrelated slow data',async()=>{
+ const m=mockAllPageClock();m.state.tab='debts';m.clock.value=1000;
+ let release;m.setSlowLoad(new Promise(resolve=>{release=resolve}));
+ const work=m.controller.run(true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(m.seen.some(([name])=>name==='render'),'Visible debts should repaint while shared data is still loading');
+ release();assert.equal(await work,true);
+});

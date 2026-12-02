@@ -43,5 +43,7 @@ test('Supabase client uses session-isolated in-flight deduplication, not persist
  assert.match(src,/session\?\.access_token/);
  assert.match(src,/Range:/);
  assert.match(src,/page>100/);
- assert.doesNotMatch(src,/setInterval|setTimeout/);
+ const listAll=src.slice(src.indexOf('export function listAll'),src.indexOf('export const insert'));
+ assert.doesNotMatch(listAll,/setInterval|setTimeout/);
+ assert.match(src,/controller\.abort\(\),15000/);
 });
