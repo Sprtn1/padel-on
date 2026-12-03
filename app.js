@@ -1265,11 +1265,14 @@ function animateWorkspaceEntry(){
  const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
  // Never apply a transform to booking lanes, drag targets, fixed actions or payment tables.
  const selectors=operational?'.heading-row,.cafe-datebar,.cafe-scheduler-toolbar,.cafe-summary>article':
-  '.heading-row,.management-section-label,.po-frost-quick,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.member-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel';
- const nodes=[...workspace.querySelectorAll(selectors)].filter(node=>!node.closest('.cafe-timeboard,.cafe-scheduler-overlay,.modal,.global-search-dialog')&&node.getBoundingClientRect().top<window.innerHeight+160).slice(0,22);
+  '.heading-row,.management-section-label,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.member-card,.other-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel,.private-directory,.private-detail,.private-daily-panel,.debt-directory,.debt-details,.debt-daily-panel,.cpay-card,.cpay-form,.inv-editor,.inv-table-panel,.tm-browser-card,.tm-workspace-panel,.order-lists-box,.report-comparison-panel,.consolidated-finance-panel';
+ const candidates=[...workspace.querySelectorAll(selectors)].filter(node=>!node.closest('.cafe-timeboard,.cafe-scheduler-overlay,.modal,.global-search-dialog')&&!node.matches('.po-frost-quick')&&node.getBoundingClientRect().top<window.innerHeight+160);
+ // Animate the outer surface only when a selected component contains another selected component.
+ const selected=new Set(candidates);
+ const nodes=candidates.filter(node=>{for(let parent=node.parentElement;parent&&parent!==workspace;parent=parent.parentElement){if(selected.has(parent))return false;}return true;}).slice(0,26);
  nodes.forEach((node,index)=>{
   const heading=node.matches('.heading-row');
-  playMotion(node,[{opacity:heading?.38:.24,transform:heading?'translateY(20px) scale(.985)':'translateY(26px) scale(.965)'},{opacity:1,transform:'none'}],heading?480:530,Math.min(index*44,280));
+  playMotion(node,[{opacity:heading?.38:.24,transform:heading?'translateY(20px) scale(.985)':'translateY(26px) scale(.965)'},{opacity:1,transform:'none'}],heading?540:620,Math.min(index*48,320));
  });
  const activeIcon=app.querySelector('.sidebar .nav-item.active svg');
  playMotion(activeIcon,[{transform:'scale(.6) rotate(-12deg)',opacity:.55},{transform:'scale(1.16) rotate(3deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],490);

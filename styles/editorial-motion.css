@@ -1,0 +1,69 @@
+/* Editorial Motion: final, screen-only visual layer. No booking geometry or status colors. */
+@media screen {
+ html[data-theme="light"] {--po-editorial-line:#d5e2da;--po-editorial-hover:#e5f1e9;--po-editorial-bg:#f5f8f5;--po-editorial-shadow:0 8px 24px #244c3210}
+ html[data-theme="dark"] {--po-editorial-line:#3a504b;--po-editorial-hover:#284039;--po-editorial-bg:#172827;--po-editorial-shadow:0 8px 24px #0003}
+ html[data-theme] .workspace[data-page] {--po-motion-ease:cubic-bezier(.22,1,.36,1)}
+ html[data-theme] .app-layout :is(.workspace[data-page] .panel,.workspace[data-page] .member-card,.workspace[data-page] .settings-box,.workspace[data-page] .other-card) {box-shadow:none;border-radius:14px}
+ html[data-theme] .workspace[data-page] .panel-head h2 {font-size:clamp(16px,1.4vw,19px);letter-spacing:-.035em}
+ html[data-theme] .workspace[data-page]:not([data-page="dashboard"]) > .heading-row {background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--po-editorial-line);border-radius:0;padding:8px 2px 18px}
+ html[data-theme] .workspace[data-page]:not([data-page="dashboard"]) > .heading-row h1 {font-size:clamp(26px,3vw,38px);letter-spacing:-.045em}
+ html[data-theme] .workspace[data-page="dashboard"] .management-section-label:first-of-type {background:transparent;border:0;box-shadow:none;border-radius:0}
+ html[data-theme] .workspace[data-page="dashboard"] .panel.po-frost-quick {background:transparent;border:0;box-shadow:none;overflow:visible}
+ html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick>.panel-head {padding:0 2px 12px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick>.panel-body {padding:0}
+ html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid {gap:8px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-frost-quick-grid .quick-link {box-shadow:none;border-radius:12px}
+ html[data-theme] .workspace[data-page="dashboard"] .panel .club-insight-metrics article,
+ html[data-theme] .workspace[data-page="reports"] .panel .club-insight-metrics article {background:transparent;border:0;border-inline-start:2px solid var(--po-editorial-line);border-radius:0;box-shadow:none}
+ html[data-theme] .workspace[data-page] .summary-card:not(.feature) {box-shadow:none;border-radius:12px}
+ html[data-theme] .workspace[data-page] .summary-card .metric {font-variant-numeric:tabular-nums;font-size:clamp(24px,2.5vw,34px);letter-spacing:-.045em}
+ html[data-theme] .workspace[data-page] .summary-card .card-top {margin-bottom:16px}
+ html[data-theme] .workspace[data-page] .data-table-wrap {border-radius:0}
+ html[data-theme] .workspace[data-page] .data-table th {letter-spacing:.055em}
+ html[data-theme] .workspace[data-page] .data-table td {border-bottom-color:var(--po-editorial-line)}
+ html[data-theme] .workspace[data-page] .data-table tr:last-child td {border-bottom-color:transparent}
+ html[data-theme] .workspace[data-page] :is(.toolbar,.period-control,.report-compare-toolbar,.matchmaker-tabs,.inv-toolbar,.tm-workspace-tabs) {box-shadow:none}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] :is(.cafe-fold,.cafe-datebar) {box-shadow:none}
+ html[data-theme] .workspace[data-page="private-clients"] :is(.private-directory,.private-detail,.private-daily-panel),
+ html[data-theme] .workspace[data-page="debts"] :is(.debt-directory,.debt-details,.debt-daily-panel),
+ html[data-theme] .workspace[data-page="cafeteria-payments"] :is(.cpay-card,.cpay-form),
+ html[data-theme] .workspace[data-page="consignment"] :is(.inv-editor,.inv-table-panel),
+ html[data-theme] .workspace[data-page="tournament"] :is(.tm-browser-card,.tm-workspace-panel),
+ html[data-theme] .workspace[data-page] :is(.order-metric,.ob-mobile-card) {box-shadow:none;border-radius:14px}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-amounts>div {box-shadow:none}
+ html[data-theme] .workspace[data-page] :is(.panel,.private-detail,.debt-details) :is(.data-table-wrap,.activity-line) {box-shadow:none}
+ @media(max-width:560px) {
+  html[data-theme] .workspace[data-page]:not([data-page="dashboard"]) > .heading-row {padding:4px 0 13px}
+  html[data-theme] .workspace[data-page] .summary-card .metric {font-size:clamp(21px,5.8vw,28px)}
+  html[data-theme] .workspace[data-page] .summary-card .card-top {margin-bottom:10px}
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ @keyframes po-editorial-dialog {from{opacity:.35;translate:0 12px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+ @keyframes po-editorial-icon {0%{scale:1}40%{scale:1.18;rotate:-7deg}100%{scale:1;rotate:0deg}}
+ @keyframes po-editorial-glow {0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+ html[data-theme] :is(.workspace[data-page],.topbar,.mobile-bar,.po-frost-auth) :is(.btn,.btn-icon,.quick-link,.link,.matchmaker-tab,.order-filter,.private-calendar-day) {
+  transition:translate 220ms cubic-bezier(.22,1,.36,1),scale 220ms cubic-bezier(.22,1,.36,1),background-color 180ms ease,border-color 180ms ease,box-shadow 220ms ease,color 180ms ease;
+ }
+ html[data-theme] :is(.workspace[data-page],.topbar,.mobile-bar,.po-frost-auth) :is(.btn,.btn-icon,.quick-link,.link,.matchmaker-tab,.order-filter,.private-calendar-day):active:not(:disabled):not([aria-disabled="true"]) {scale:.965}
+ html[data-theme] :is(.sidebar,.mobile-drawer-links,.mobile-bar) .nav-item svg {transition:scale 240ms cubic-bezier(.22,1,.36,1),translate 240ms cubic-bezier(.22,1,.36,1),color 180ms ease}
+ html[data-theme] :is(.sidebar,.mobile-drawer-links,.mobile-bar) .nav-item:active svg {scale:.86}
+ html[data-theme] .workspace[data-page] :is(.form-input,.select,.search) {transition:border-color 180ms ease,box-shadow 220ms ease,background-color 180ms ease}
+ html[data-theme] .workspace[data-page] .data-table td {transition:background-color 160ms ease}
+ html[data-theme] .workspace[data-page] .progress-bar {transition:width 500ms cubic-bezier(.22,1,.36,1)}
+ html[data-theme] :is(.modal,.global-search-dialog) {animation:po-editorial-dialog 330ms cubic-bezier(.22,1,.36,1) both}
+ html[data-theme] .po-frost-auth {background-size:160% 160%;animation:po-editorial-glow 15s ease-in-out infinite}
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row {background-size:150% 150%;animation:po-editorial-glow 13s ease-in-out infinite}
+ @media(hover:hover) and (pointer:fine) {
+  html[data-theme] .workspace[data-page] :is(.member-card,.other-card,.settings-box,.tm-browser-card,.ob-mobile-card,.order-metric,.summary-card,.quick-link) {transition:translate 260ms cubic-bezier(.22,1,.36,1),scale 260ms cubic-bezier(.22,1,.36,1),box-shadow 260ms ease,border-color 200ms ease,background-color 200ms ease}
+  html[data-theme] .workspace[data-page] :is(.member-card,.other-card,.settings-box,.tm-browser-card,.ob-mobile-card,.order-metric,.summary-card,.quick-link):hover {translate:0 -3px;transform:none;box-shadow:var(--po-editorial-shadow);border-color:var(--frost-accent)}
+  html[data-theme] .workspace[data-page] :is(.btn,.btn-icon,.link):hover:not(:disabled) {translate:0 -2px}
+  html[data-theme] :is(.sidebar,.mobile-drawer-links) .nav-item:hover svg {translate:2px 0;scale:1.09}
+  html[data-theme] .workspace[data-page] :is(.btn,.quick-link):hover:not(:disabled)>svg {animation:po-editorial-icon 420ms cubic-bezier(.22,1,.36,1)}
+  html[data-theme] .workspace[data-page] :is(.private-client-row,.debt-person-item,.global-search-result) {transition:background-color 180ms ease,border-color 180ms ease}
+ }
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ html[data-theme] :is(.workspace[data-page],.topbar,.mobile-bar,.sidebar,.mobile-drawer-links,.po-frost-auth,.modal,.global-search-dialog) *,
+ html[data-theme] :is(.modal,.global-search-dialog,.po-frost-auth) {animation:none!important;transition:none!important}
+}
