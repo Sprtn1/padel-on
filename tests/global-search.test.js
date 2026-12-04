@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeSearch,rankSearch,searchScore,rememberSearch,dateSearch,expandSearch,historicalSearchRequests,HISTORY_PAGE_SIZE} from '../lib/global-search.js';
+import {normalizeSearch,rankSearch,searchScore,rememberSearch,dateSearch,expandSearch,historicalSearchRequests,historicalSearchScope,HISTORY_PAGE_SIZE,HISTORY_DEBOUNCE_MS,HISTORY_CACHE_TTL} from '../lib/global-search.js';
 const records=[{kind:'private',title:'Ahmad Ali',id:'a',sub:'Private session unpaid',phone:'+961 71 234 567'},{kind:'debt',title:'أحمد حسن',id:'b',sub:'Cafeteria debts'},{kind:'page',title:'Reports',id:'c'}];
 test('rank exact, typo, partial and category',()=>{
  assert.equal(rankSearch(records,'Ahmad')[0].id,'a');
@@ -35,10 +35,25 @@ test('historical internet search is server filtered with no date limit',()=>{
 test('historical search limits scope, handles dates and pages, guards short and special inputs',()=>{
  const add=(d,n)=>'2026-12-03';
  assert.deepEqual(historicalSearchRequests('a','all','2026-12-04',add),[]);
- const [r]=historicalSearchRequests('reservations yesterday','reservation','2026-12-04',add,{offset:25});
+ const [r]=historicalSearchRequests('reservations yesterday','reservation','2026-12-04',add,{offset:HISTORY_PAGE_SIZE});
  const p=new URL('https://example.test/'+r.path).searchParams;
- assert.equal(p.get('business_date'),'eq.2026-12-03');assert.equal(p.get('offset'),'25');
+ assert.equal(p.get('business_date'),'eq.2026-12-03');assert.equal(p.get('offset'),String(HISTORY_PAGE_SIZE));
  const admin=historicalSearchRequests('Internet','transaction','2026-12-04',add,{role:'admin'});
  assert.ok(admin.some(r=>r.table==='cafeteria_payables'));
  assert.ok(!historicalSearchRequests('x),&','all','2026-12-04',add).length);
+});
+
+test('intelligent scopes reduce requests and preserve full historical fallback',()=>{
+ const opts={role:'admin'},add=()=>'',day='2026-12-04';
+ const plan=(q,k='all',extra={})=>historicalSearchRequests(q,k,day,add,{...opts,...extra}).map(s=>s.table);
+ assert.deepEqual(plan('Internet payment'),['cafeteria_finance_entries','whish_ledger_entries','cafeteria_payables']);
+ assert.deepEqual(plan('Ahmad reservation'),['padel_court_reservations']);
+ assert.deepEqual(plan('matchmaking commissions'),['nazih_games','nazih_settlements']);
+ assert.deepEqual(historicalSearchScope('unpaid clients'),['private','debt']);
+ assert.deepEqual(historicalSearchScope('Ahmad'),['all']);
+ assert.ok(plan('Internet payment','all',{everywhere:true}).includes('padel_court_reservations'));
+ assert.ok(plan('Ahmad').includes('private_clients'));
+ assert.deepEqual(plan('Internet','reservation'),['padel_court_reservations']);
+ assert.deepEqual(plan('Internet','all',{onlyTables:['whish_ledger_entries']}),['whish_ledger_entries']);
+ assert.equal(HISTORY_PAGE_SIZE,20);assert.equal(HISTORY_DEBOUNCE_MS,1000);assert.equal(HISTORY_CACHE_TTL,300000);
 });
