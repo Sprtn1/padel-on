@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {tabs,NAV_SECTIONS,renderNavigation} from '../lib/navigation.js';
 import {PAGE_HASHES,tabFromHash,canAccessTab,resolveTabFromHash} from '../lib/hash-routing.js';
-import {PAGE_REFRESH_INTERVALS_MS} from '../lib/refresh-policy.js';
 
 const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const icon=()=>'<svg></svg>';
@@ -12,7 +11,6 @@ test('Rising Stars monthly training is removed from navigation, roles and deep l
  const keys=tabs.map(([key])=>key);
  assert.ok(!keys.includes('training'));
  assert.equal(Object.hasOwn(PAGE_HASHES,'training'),false);
- assert.equal(Object.hasOwn(PAGE_REFRESH_INTERVALS_MS,'training'),false);
  for(const hash of ['#monthly-training','#training']){
   assert.equal(tabFromHash(hash),null);
   assert.equal(resolveTabFromHash(hash,'admin'),'dashboard');
@@ -31,7 +29,7 @@ test('Rising Stars monthly training is removed from navigation, roles and deep l
  assert.deepEqual(NAV_SECTIONS.find(section=>section.id==='people').tabs,['team','other']);
  assert.equal(NAV_SECTIONS.find(section=>section.id==='people').label,'People & Benefits');
 });
-test('Monthly training page, alerts, RPCs, exports and both polling feeds are removed',()=>{
+test('Monthly training page, alerts, RPCs, exports and both sync feeds are removed',()=>{
  const app=source('app.js');
  for(const old of [
   'training_sessions','training_attendance','record_training_session','void_training_session',
@@ -44,7 +42,7 @@ test('Monthly training page, alerts, RPCs, exports and both polling feeds are re
  assert.match(app,/private_ledger_entries/);
  assert.match(app,/team_category/);
  assert.match(app,/rising_stars/,'Rising Stars team classification itself must remain');
- assert.match(app,/loadPrivateClients\(\{background:true\}\)/,'Private Clients polling remains');
+ assert.match(app,/loadPrivateClients\(\{background:true\}\)/,'Private Clients sync remains');
  assert.match(app,/clubInsights\.loadOverview\(true\)/);
  assert.doesNotMatch(source('styles.css'),/\.training-panel\{|\.training-member\{|\.training-solo-check\{/);
 });

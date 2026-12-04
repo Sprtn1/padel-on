@@ -1,38 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AUTO_REFRESH_INTERVAL_MS,PAGE_REFRESH_INTERVALS_MS,
- pageRefreshIntervalMs,isPageRefreshDue} from '../lib/refresh-policy.js';
+import {STAFF_SYNC_IDLE_MS,isStaffSyncActive} from '../lib/refresh-policy.js';
 
-const everyPage=['dashboard','cafeteria-finances','cafeteria-payments','debts','consignment','private-clients',
- 'team','other','finance','tournament','activity','reports',
- 'settings','order-counter','reem-items'];
-
-test('All real navigation pages have exactly the same 30-second auto refresh cadence',()=>{
- assert.equal(AUTO_REFRESH_INTERVAL_MS,30_000);
- assert.deepEqual(Object.keys(PAGE_REFRESH_INTERVALS_MS).sort(),everyPage.slice().sort());
- for(const tab of everyPage){
-  assert.equal(pageRefreshIntervalMs(tab),30_000,tab);
-  assert.equal(isPageRefreshDue(tab,1000,30_999),false,tab);
-  assert.equal(isPageRefreshDue(tab,1000,31_000),true,tab);
- }
-});
-
-test('Unknown or additional pages use the same 30-second interval, not a slower fallback',()=>{
- assert.equal(pageRefreshIntervalMs('new-feature'),30_000);
- assert.equal(isPageRefreshDue('new-feature',100,30_100),true);
-});
-
-test('Invalid clock or backwards time does not accidentally cause a refresh',()=>{
- assert.equal(isPageRefreshDue('dashboard',1000,900),false);
- assert.equal(isPageRefreshDue('dashboard',NaN,9000),false);
- assert.equal(isPageRefreshDue('dashboard',1000,Infinity),false);
- assert.equal(Object.isFrozen(PAGE_REFRESH_INTERVALS_MS),true);
+test('Only a visible, focused, online tab with recent input can sync',()=>{
+ const active={visible:true,focused:true,online:true,lastActivityAt:1000,now:1001};
+ assert.equal(isStaffSyncActive(active),true);
+ for(const key of ['visible','focused','online'])
+  assert.equal(isStaffSyncActive({...active,[key]:false}),false,key);
+ assert.equal(isStaffSyncActive({...active,now:1000+STAFF_SYNC_IDLE_MS-1}),true);
+ for(const now of [999,1000+STAFF_SYNC_IDLE_MS,Infinity,NaN])
+  assert.equal(isStaffSyncActive({...active,now}),false,String(now));
 });
 
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 function mockAllPageClock(){
- const from=source.indexOf('// All authenticated page datasets share one 30-second sync interval.');
+ const from=source.indexOf('// Refresh on database changes or when staff return to the app');
  const to=source.indexOf('setInterval(()=>{',from);
  assert.ok(from>=0&&to>from,'Find live all-page refresh implementation');
  const snippet=source.slice(from,to);
@@ -44,11 +27,11 @@ function mockAllPageClock(){
  const args={
   api:{configured:true,getSession:()=>token?{access_token:'staff-session'}:null},
   state,document,Date:{now:()=>clock.value},
-  refreshPolicy:{isPageRefreshDue:(tab,from,to)=>to-from>=30_000},
+  staffSyncIsActive:()=>!document.hidden,
   idleExpired:()=>false,
   canAutoRender:()=>canPaint&&!editing,
   loadData:record('shared'),
-  cafeteriaFinances:{load:record('cafeteria'),getDate:()=> '2026-10-25'},
+  cafeteriaFinances:{schedulerLoad:record('timetable'),load:record('cafeteria'),getDate:()=> '2026-10-25'},
   shiftHandover:{load:record('shift-cash')},
   cafeteriaPayments:{load:record('payables')},
   cafeteriaTodo:{load:record('todo')},
@@ -71,7 +54,7 @@ function mockAllPageClock(){
  const build=new Function(...names,`
   let idleLogoutStarted=false,working=false,historySeq=0,autoRefreshRunning=false;
   ${snippet}
-  return {run:refreshAllPagesWhenDue,busy:()=>allDataRefreshBusy};
+  return {run:refreshStaffData,busy:()=>allDataRefreshBusy};
  `);
  const controller=build(...names.map(name=>args[name]));
  return {clock,state,document,seen,warnings,controller,
@@ -82,12 +65,8 @@ function mockAllPageClock(){
  };
 }
 
-test('Every 30-second sync fetches ALL independent page data, not only the open tab',async()=>{
+test('A requested sync fetches the existing page feeds',async()=>{
  const m=mockAllPageClock();
- m.clock.value=29_999;
- assert.equal(await m.controller.run(),false);
- assert.equal(m.seen.length,0);
- m.clock.value=30_000;
  assert.equal(await m.controller.run(),true);
  const names=m.seen.map(x=>x[0]);
  for(const category of ['shared','cafeteria','tournament','private','debts',
@@ -101,12 +80,8 @@ test('Every 30-second sync fetches ALL independent page data, not only the open 
  assert.deepEqual(m.seen.find(x=>x[0]==='shift-cash').slice(1),['2026-10-25',true]);
  assert.deepEqual(m.seen.find(x=>x[0]==='tournament').slice(1),[true,true]);
  assert.deepEqual(m.seen.find(x=>x[0]==='reports').slice(1),[{background:true}]);
- assert.equal(names.filter(x=>x==='render').length,1,'Exactly one final page repaint');
+ assert.ok(names.includes('render'),'Active view is repainted');
  assert.equal(m.controller.busy(),false);
- assert.equal(await m.controller.run(),false,'No duplicate poll in same window');
- m.clock.value=60_000;
- assert.equal(await m.controller.run(),true,'Next 30-second window starts another full sync');
- assert.equal(m.seen.filter(x=>x[0]==='shared').length,2);
  assert.equal(m.warnings.length,0);
 });
 
@@ -124,14 +99,14 @@ test('All-page sync preserves focused forms, skips hidden tabs, and respects aut
  m.document.hidden=false;
  m.setEditing(false);
  assert.equal(await m.controller.run(),true,'Refresh promptly upon tab becoming visible');
- assert.equal(m.seen.filter(x=>x[0]==='render').length,1);
+ assert.ok(m.seen.some(([name])=>name==='render'));
  m.setToken(false);
  m.clock.value=90_000;
  assert.equal(await m.controller.run(),false);
  assert.equal(m.seen.filter(x=>x[0]==='shared').length,2);
 });
 
-test('The 30-second timer does not start overlapping network refreshes',async()=>{
+test('Repeated sync requests do not start overlapping network refreshes',async()=>{
  const m=mockAllPageClock();
  let release;
  m.setSlowLoad(new Promise(resolve=>{release=resolve}));
@@ -139,7 +114,7 @@ test('The 30-second timer does not start overlapping network refreshes',async()=
  const first=m.controller.run();
  assert.equal(m.controller.busy(),true);
  m.clock.value=60_000;
- assert.equal(await m.controller.run(),false,'Skip overlapping polling while one sync is running');
+ assert.equal(await m.controller.run(),false,'Skip overlaps while one sync is running');
  release();
  assert.equal(await first,true);
  assert.equal(m.controller.busy(),false);
@@ -158,23 +133,85 @@ test('Parallel refresh starts other page reads even when shared data is slow',as
  assert.ok(m.seen.some(([name])=>name==='tournament'));
  release();
  assert.equal(await work,true);
- assert.equal(m.seen.filter(([name])=>name==='render').length,1);
+ assert.ok(m.seen.some(([name])=>name==='render'));
 });
 
-test('Database invalidation bypasses the 30-second interval, but does not paint hidden tabs',async()=>{
+test('Even a database invalidation cannot start hidden-tab reads or overwrite an active edit',async()=>{
  const m=mockAllPageClock();m.clock.value=1000;m.document.hidden=true;
- assert.equal(await m.controller.run(true),true);
- assert.equal(m.seen.filter(x=>x[0]==='shared').length,1);
+ assert.equal(await m.controller.run(),false);
+ assert.equal(m.seen.filter(x=>x[0]==='shared').length,0);
  assert.equal(m.seen.filter(x=>x[0]==='render').length,0);
  m.document.hidden=false;m.setEditing(true);
- assert.equal(await m.controller.run(true),true);
+ assert.equal(await m.controller.run(),true);
  assert.equal(m.seen.filter(x=>x[0]==='render').length,0);
 });
 test('Realtime repaint prioritizes the visible feed instead of waiting for unrelated slow data',async()=>{
  const m=mockAllPageClock();m.state.tab='debts';m.clock.value=1000;
  let release;m.setSlowLoad(new Promise(resolve=>{release=resolve}));
- const work=m.controller.run(true);
+ const work=m.controller.run();
  await new Promise(resolve=>setImmediate(resolve));
  assert.ok(m.seen.some(([name])=>name==='render'),'Visible debts should repaint while shared data is still loading');
  release();assert.equal(await work,true);
+});
+
+test('The app only fetches on changes or return from inactivity, not elapsed time',async()=>{
+ const from=source.indexOf('// These are tab-local signals.');
+ const end=source.indexOf("window.addEventListener('offline',pauseStaffSync);",from);
+ assert.ok(from>=0&&end>from);
+ const snippet=source.slice(from,end)+"window.addEventListener('offline',pauseStaffSync);";
+ const tickers=[],listeners=new Map(),calls=[];
+ let now=1,focused=true,invalidate;
+ const listen=(name,fn)=>listeners.set(name,fn);
+ const win={addEventListener:listen};
+ const doc={hidden:false,hasFocus:()=>focused,addEventListener:listen};
+ const args={
+  Date:{now:()=>now},window:win,document:doc,navigator:{onLine:true},
+  setInterval:fn=>tickers.push(fn),refreshPolicy:{isStaffSyncActive},
+  staffRealtimeModule:{createStaffRealtime:options=>{
+   invalidate=options.onInvalidate;
+   return {tick(){},resume(){calls.push('connect');},stop(){calls.push('disconnect');}};
+  }},
+  api:{getSession:()=>({access_token:'staff'})},state:{staff:{},modal:null,loading:false},
+  canAutoRender:()=>false,idleExpired:()=>false,checkStaffInactivity(){},syncSolarTheme(){},
+  refreshStaffData:async()=>{calls.push('read');return true;}
+ };
+ new Function(...Object.keys(args),`
+  let idleLogoutStarted=false,refreshPaintPending=false,allDataRefreshBusy=false,working=false;
+  ${snippet}
+ `)(...Object.values(args));
+ const tick=async time=>{now=time;tickers.forEach(run=>run());await Promise.resolve();};
+ const reads=()=>calls.filter(v=>v==='read').length;
+ await tick(1);
+ await tick(30_001);
+ await tick(60_001);
+ assert.equal(reads(),0,'Elapsed time is not a refresh trigger');
+ invalidate();
+ await tick(60_501);
+ assert.equal(reads(),1,'Active tab receives changes promptly');
+ focused=false;listeners.get('blur')();
+ invalidate();
+ await tick(90_001);
+ assert.equal(reads(),1,'An unfocused tab cannot fetch');
+ focused=true;listeners.get('focus')();
+ listeners.get('visibilitychange')();
+ await tick(90_501);
+ assert.equal(reads(),2,'Repeated return signals produce one catch-up');
+ await tick(90_001+STAFF_SYNC_IDLE_MS);
+ assert.equal(calls.at(-1),'disconnect','A visible but idle tab stops listening');
+ invalidate();
+ await tick(90_501+STAFF_SYNC_IDLE_MS);
+ assert.equal(reads(),2,'Even a pending change cannot fetch while idle');
+ listeners.get('online')();
+ await tick(90_901+STAFF_SYNC_IDLE_MS);
+ assert.equal(reads(),2,'A network change is not staff activity');
+ listeners.get('keydown')({isTrusted:false});
+ await tick(91_001+STAFF_SYNC_IDLE_MS);
+ assert.equal(reads(),2,'Synthetic input does not wake the tab');
+ listeners.get('keydown')({isTrusted:true});
+ await tick(91_501+STAFF_SYNC_IDLE_MS);
+ assert.equal(reads(),3,'Genuine input catches up immediately after idle');
+ doc.hidden=true;listeners.get('visibilitychange')();
+ invalidate();
+ await tick(92_001+STAFF_SYNC_IDLE_MS);
+ assert.equal(reads(),3,'A hidden tab cannot fetch');
 });

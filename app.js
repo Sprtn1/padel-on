@@ -110,7 +110,7 @@ function toast(message,bad=false){
  requestAnimationFrame(()=>node.classList.add('is-visible'));
  setTimeout(()=>{node.classList.remove('is-visible');node.classList.add('is-leaving');setTimeout(()=>node.remove(),150)},3950);
 }
-// 30-second all-page sync updates data in memory without discarding active drafts.
+// Realtime sync updates data in memory without discarding active drafts.
 let autoRefreshRunning=false;
 // Sync the data but do not replace table elements while someone is scrolling.
 let lastScrollAt=0;
@@ -140,7 +140,7 @@ const shiftHandover=shiftHandoverModule.createCafeteriaShiftHandover({
 });
 const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  api,heading,icon,amount,today,addDays,
- rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token)render()},
+ rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
@@ -174,7 +174,7 @@ const cafeteriaPayments=cafeteriaPaymentsModule.createCafeteriaPayments({
 });
 const tournamentManagement=tournamentModule.createTournamentManagement({
  api,heading,icon,today,toast,
- rerender:()=>{if(state.tab==='tournament'&&api.getSession()?.access_token)render()},
+ rerender:()=>{if(state.tab==='tournament'&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
  isAdmin:()=>state.staff?.role==='admin'
 });
 const clubInsights=clubInsightsModule.createCashInsights({
@@ -2493,10 +2493,7 @@ document.addEventListener('keydown',e=>{
 });
 async function start(){if(!api.configured){renderAuth();return}if(api.getSession()?.access_token){if(idleExpired()){await autoSignOut();return}await loadData()}else renderAuth();}
 start();
-// All authenticated page datasets share one 30-second sync interval.
-// Background reads update app state even for pages that aren't currently open,
-// but do not redraw a staff member's partially completed form.
-let lastAllDataRefreshAt=Date.now();
+// Refresh on database changes or when staff return to the app, never on a polling schedule.
 let allDataRefreshBusy=false;
 let refreshPaintPending=false;
 async function refreshHistoricalWeekInBackground(){
@@ -2511,18 +2508,15 @@ async function refreshHistoricalWeekInBackground(){
   console.warn('Historical team data refresh failed',err);
  }
 }
-async function refreshAllPagesWhenDue(force=false){
+async function refreshStaffData(){
  if(!api.configured||!api.getSession()?.access_token||!state.staff||
   idleLogoutStarted||idleExpired()||state.modal||working||state.loading||
-  (!force&&document.hidden)||allDataRefreshBusy)return false;
- const now=Date.now();
- if(!force&&!refreshPolicy.isPageRefreshDue(state.tab,lastAllDataRefreshAt,now))return false;
- lastAllDataRefreshAt=now;
+  !staffSyncIsActive()||allDataRefreshBusy)return false;
  allDataRefreshBusy=true;autoRefreshRunning=true;
  try{
   // Run the shared tables and each independent page feed concurrently.
   // listAll's in-flight coalescer merges overlapping reads of the same table.
-  // Retain every page on the same 30-second cadence and paint only once.
+  // Keep each page feed up to date after a change while staff are active.
   // A failing feed must not prevent other pages from refreshing.
   const feeds=[
    ['Court Timetable',()=>state.tab==='court-timetable'?cafeteriaFinances.schedulerLoad(true):undefined],
@@ -2540,7 +2534,7 @@ async function refreshAllPagesWhenDue(force=false){
    ["Reem's Items List",()=>reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)]
   ];
   const requests=feeds.map(([,task])=>Promise.resolve().then(task));
-  if(force){
+  {
    const openTab=state.tab;
    const visibleFeeds={
     dashboard:[1,2,5,6,8], 'court-timetable':[0], 'cafeteria-finances':[2],
@@ -2549,7 +2543,7 @@ async function refreshAllPagesWhenDue(force=false){
     activity:[1], settings:[1,5,6], 'order-counter':[11], 'reem-items':[12]
    }[openTab]||[1];
    void Promise.allSettled(visibleFeeds.map(index=>requests[index])).then(()=>{
-    if(state.tab===openTab&&api.getSession()?.access_token&&!idleLogoutStarted&&!document.hidden&&canAutoRender())render();
+    if(state.tab===openTab&&api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender())render();
    }).catch(err=>console.warn('Visible feed repaint failed',err));
   }
   const results=await Promise.allSettled(requests);
@@ -2559,7 +2553,7 @@ async function refreshAllPagesWhenDue(force=false){
   }
   if(!api.getSession()?.access_token||idleLogoutStarted)return false;
   // Only repaint when no draft, search field, or input is being edited.
-  if(api.getSession()?.access_token&&!idleLogoutStarted&&!document.hidden&&canAutoRender()){render();refreshPaintPending=false;}
+  if(api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender()){render();refreshPaintPending=false;}
   else refreshPaintPending=true;
  }finally{
   autoRefreshRunning=false;
@@ -2581,51 +2575,86 @@ setInterval(()=>{
    if(state.month===lastKnownMonth)state.month=currentMonth;
    lastKnownMonth=currentMonth;
  }
- void refreshAllPagesWhenDue().catch(err=>console.warn('Automatic data refresh failed',err));
 },30000);
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden)return;
- syncSolarTheme();
+// These are tab-local signals. The shared six-hour sign-out clock is separate.
+let lastSyncActivity=Date.now(),staffSyncWasActive=false;
+let realtimePending=false,realtimeDue=0,realtimePumping=false;
+function staffSyncIsActive(){
+ return refreshPolicy.isStaffSyncActive({
+  visible:!document.hidden,focused:document.hasFocus(),online:navigator.onLine!==false,
+  lastActivityAt:lastSyncActivity,now:Date.now()
+ });
+}
+function queueStaffSync(){
+ if(!realtimePending)realtimeDue=Date.now()+350;
+ realtimePending=true;
+}
+const staffRealtime=staffRealtimeModule.createStaffRealtime({
+ getSession:api.getSession,
+ active:()=>Boolean(staffSyncIsActive()&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()),
+ onInvalidate:queueStaffSync
+});
+async function pumpStaffSync(){
+ if(!api.getSession()?.access_token||!state.staff||idleLogoutStarted||idleExpired()){
+  realtimePending=false;refreshPaintPending=false;return;
+ }
+ if(!staffSyncIsActive())return;
+ if(refreshPaintPending&&!allDataRefreshBusy&&!working&&!state.loading&&canAutoRender()){
+  autoRefreshRunning=true;
+  try{render();refreshPaintPending=false}finally{autoRefreshRunning=false}
+ }
+ if(!realtimePending||realtimePumping||Date.now()<realtimeDue||allDataRefreshBusy||working||state.loading||state.modal)return;
+ realtimePending=false;realtimePumping=true;
+ try{if(!await refreshStaffData())queueStaffSync()}
+ catch(err){console.warn('Realtime data refresh failed',err);queueStaffSync();realtimeDue=Date.now()+2000}
+ finally{realtimePumping=false}
+}
+function syncStaffPresence({catchUp=false}={}){
+ const active=staffSyncIsActive();
+ if(!active){
+  if(staffSyncWasActive)staffRealtime.stop();
+  staffSyncWasActive=false;
+  return;
+ }
+ if(!staffSyncWasActive){
+  staffSyncWasActive=true;
+  if(catchUp&&state.staff&&api.getSession()?.access_token&&!idleExpired())queueStaffSync();
+  staffRealtime.resume();
+ }
+}
+function resumeStaffSync(){
  checkStaffInactivity();
- // Force a catch-up even if the regular polling window has not elapsed.
+ if(!staffSyncIsActive())pauseStaffSync();
+ if(!document.hidden&&document.hasFocus())lastSyncActivity=Date.now();
+ syncStaffPresence({catchUp:true});
+}
+function pauseStaffSync(){
+ staffSyncWasActive=false;
+ staffRealtime.stop();
+}
+for(const eventName of ['pointerdown','pointermove','keydown','wheel','touchstart','scroll']){
+ window.addEventListener(eventName,event=>{
+  if(!event.isTrusted||document.hidden||!document.hasFocus())return;
+  const wasActive=staffSyncIsActive();
+  lastSyncActivity=Date.now();
+  // Input can arrive just after the deadline, before the next socket tick.
+  if(!wasActive||!staffSyncWasActive){pauseStaffSync();syncStaffPresence({catchUp:true});}
+ },{passive:true,capture:true});
+}
+setInterval(()=>{
+ syncStaffPresence();
+ if(!staffSyncWasActive)return;
+ staffRealtime.tick();
+ void pumpStaffSync().catch(err=>console.warn('Sync pump failed',err));
+},500);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){pauseStaffSync();return;}
+ syncSolarTheme();
  resumeStaffSync();
 });
-
-
- // Coalesce pushes; retain any push that arrives during a read or an open draft.
- let realtimePending=false,realtimeDue=0,realtimePumping=false;
- function queueStaffSync(){
-  if(!realtimePending)realtimeDue=Date.now()+350;
-  realtimePending=true;
- }
- const staffRealtime=staffRealtimeModule.createStaffRealtime({
-  getSession:api.getSession,
-  active:()=>Boolean(navigator.onLine!==false&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()),
-  onInvalidate:queueStaffSync
- });
- async function pumpStaffSync(){
-  if(!api.getSession()?.access_token||!state.staff||idleLogoutStarted||idleExpired()){
-   realtimePending=false;refreshPaintPending=false;return;
-  }
-  if(refreshPaintPending&&!allDataRefreshBusy&&!working&&!state.loading&&!document.hidden&&canAutoRender()){
-   autoRefreshRunning=true;
-   try{render();refreshPaintPending=false}finally{autoRefreshRunning=false}
-  }
-  if(!realtimePending||realtimePumping||Date.now()<realtimeDue||allDataRefreshBusy||working||state.loading||state.modal||navigator.onLine===false)return;
-  realtimePending=false;realtimePumping=true;
-  try{if(!await refreshAllPagesWhenDue(true))queueStaffSync()}
-  catch(err){console.warn('Realtime data refresh failed',err);queueStaffSync();realtimeDue=Date.now()+2000}
-  finally{realtimePumping=false}
- }
- function resumeStaffSync(){
-  checkStaffInactivity();
-  staffRealtime.resume();
-  if(api.getSession()?.access_token&&state.staff&&!idleExpired()){
-   queueStaffSync();realtimeDue=Date.now();void pumpStaffSync();
-  }
- }
- setInterval(()=>{staffRealtime.tick();void pumpStaffSync().catch(err=>console.warn('Sync pump failed',err))},500);
- window.addEventListener('online',resumeStaffSync);
- window.addEventListener('pageshow',resumeStaffSync);
- window.addEventListener('focus',resumeStaffSync);
- window.addEventListener('offline',()=>staffRealtime.stop());
+window.addEventListener('focus',resumeStaffSync);
+window.addEventListener('blur',pauseStaffSync);
+window.addEventListener('pageshow',resumeStaffSync);
+window.addEventListener('pagehide',pauseStaffSync);
+window.addEventListener('online',()=>syncStaffPresence({catchUp:true}));
+window.addEventListener('offline',pauseStaffSync);
