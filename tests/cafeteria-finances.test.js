@@ -5,7 +5,7 @@ import {
   cafeQuantity, cafeEntryFromForm, cafeCourtNotes, cafeTotals, cafeReconciliation,
   cafePlayerCount, cafeNonnegativeCents, cafePrivatePayments, cafePrivateSessions,
   whishSummary, whishFormEntry, WHISH_DESCRIPTION_PRESETS, groupWhishTransactions,
-  cafePrivatePaymentsTotal, createCafeteriaFinances
+  cafePrivatePaymentsTotal, createCafeteriaFinances, schedulerSearchRows
 } from '../lib/cafeteria-finances.js';
 
 test('all cashbook categories exist and fixed rental price is $2',()=>{
@@ -1356,3 +1356,11 @@ test('Unconfirmed private training blocks PDF and closing, including a fresh ser
   assert.equal(exports.length,1);
  }finally{globalThis.open=oldOpen;}
 });
+
+ test('global search tolerates a cached scheduler without the new snapshot API',()=>{
+  assert.deepEqual(schedulerSearchRows({}),[]);
+  assert.deepEqual(schedulerSearchRows({searchSnapshot:()=>undefined}),[]);
+  assert.deepEqual(schedulerSearchRows({searchSnapshot:()=>({})}),[]);
+  const rows=[{id:'reservation-1'}];
+  assert.deepEqual(schedulerSearchRows({searchSnapshot:()=>rows}),rows);
+ });

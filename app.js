@@ -430,14 +430,14 @@ function globalSearchCandidates(){
    out.push({kind:'debt',id:p.id,title:p.name,sub:'Cafeteria Debts · '+searchBalance(debtOutstanding(p.id))+(p.active?'':' · Inactive'),keywords:'debt account customer',phone:p.contact||p.phone});
   }
  }
- const cached=cafeteriaFinances.searchSnapshot();
- const reservations=new Map([...searchRemote,...(state.privateLoaded?state.privateBookings:[]),...cached.reservations].filter(r=>r.id&&r.status!=='cancelled').map(r=>[r.id,r]));
+ const cached=cafeteriaFinances.searchSnapshot?.()||{date:today(),transactions:[],reservations:[]};
+ const reservations=new Map([...searchRemote,...(state.privateLoaded?state.privateBookings:[]),...(Array.isArray(cached.reservations)?cached.reservations:[])].filter(r=>r.id&&r.status!=='cancelled').map(r=>[r.id,r]));
  for(const r of reservations.values()){
   const client=state.privateLoaded?state.privateClients.find(c=>c.id===r.private_client_id):null;
   const title=r.customer_name||client?.name||'Reservation',sport=r.sport||'padel',date=r.business_date;
   out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
  }
- for(const r of cached.transactions.filter(r=>r.id&&!r.voided_at)){
+ for(const r of (Array.isArray(cached.transactions)?cached.transactions:[]).filter(r=>r.id&&!r.voided_at)){
   out.push({kind:'transaction',id:r.id,title:r.name||'Transaction',sub:[cached.date,r.entry_type,r.payment_method||r.payment_channel,Number.isFinite(Number(r.amount_cents))?amount(Number(r.amount_cents)):''].filter(Boolean).join(' · '),date:cached.date,keywords:'cafeteria finance transaction '+(r.category_id||'')});
  }
  return out;
