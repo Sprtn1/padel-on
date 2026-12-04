@@ -307,6 +307,7 @@ function syncBrowserRoute(tab,{replace=false}={}){
 async function navigateToTab(tab){
  if(!api.getSession()?.access_token||!state.staff||!canAccessTab(tab,state.staff.role))return;
  const fromOverlay=mobileMenuOpen||state.globalSearchOpen;
+ if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
@@ -364,6 +365,7 @@ function updateNavigationInert(){
   background.inert=mobileMenuOpen;
 }
 function closeGlobalSearch(){
+ clearHistoricalSearch();
  state.globalSearchOpen=false;state.globalSearchQuery='';
  render();
  app.querySelector('[data-action="global-search-open"]')?.focus();
@@ -405,11 +407,60 @@ function toggleDesktopSidebar(){
  control.setAttribute('aria-expanded',String(!sidebarCollapsed));
  control.innerHTML=icon(sidebarCollapsed?'chevronRight':'chevronLeft');
 }
-let searchCategory='all',searchRecent=[],searchOpened=[],searchRemote=[],searchRemoteBusy=false,searchRemoteKey='',searchRemoteError='',searchGeneration=0,searchCursor=-1,searchOwner='';
+let searchCategory='all',searchRecent=[],searchOpened=[],searchRemote=[],searchRemoteBusy=false,searchRemoteKey='',searchRemoteError='',searchGeneration=0,searchCursor=-1,searchOwner='',searchTimer=null,searchOffset=0,searchHasMore=false;
+const searchHistoryCache=new Map();
 const SEARCH_ACTIONS=[['court-timetable','Open reservations','calendar','court booking reservation'],['private-clients','Add private client','plus','new client', 'private-add-client'],['debts','Add cafeteria account','plus','new debt customer','debt-new-person'],['reports','Open daily report','download','daily report'],['cafeteria-finances','Open daily finances','coins','transaction cash whish']];
+function clearHistoricalSearch({cache=false}={}){
+ clearTimeout(searchTimer);searchTimer=null;searchGeneration++;searchRemote=[];searchRemoteKey='';searchRemoteBusy=false;searchRemoteError='';searchOffset=0;searchHasMore=false;
+ if(cache)searchHistoryCache.clear();
+}
+function historyCandidate(source,r){
+ if(source.kind==='transaction'){
+  const whish=source.table==='whish_ledger_entries',category=String(r.category||r.entry_type||'').replace(/_/g,' ');
+  return {kind:'transaction',id:r.id,title:r.name||category||'Transaction',sub:[r.entry_date,whish?'Whish':category,amount(Number(r.amount_cents))].filter(Boolean).join(' · '),date:r.entry_date,keywords:category,source:whish?'whish':'cashbook'};
+ }
+ if(source.kind==='reservation')return {kind:'reservation',id:r.id,title:r.customer_name||'Reservation',sub:[r.business_date,r.sport||'padel','Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date:r.business_date,sport:r.sport||'padel'};
+ if(source.kind==='payable')return {kind:'payable',id:r.id,title:r.title,sub:[r.payee,'Payment obligation',amount(Number(r.total_cents))].join(' · '),date:String(r.created_at||'').slice(0,10)};
+ return {kind:source.kind,id:r.id,title:r.name,sub:(source.kind==='private'?'Private Sessions'+(r.client_code?' · ID '+r.client_code:''):'Cafeteria Debts')+(r.active?'':' · Inactive'),phone:r.contact,keywords:r.arabic_name};
+}
+function queueHistoricalSearch(){
+ clearHistoricalSearch();
+ const q=state.globalSearchQuery.trim(),kind=searchCategory;
+ if(!state.globalSearchOpen||!smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff?.role,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded}).length){updateGlobalSearchResults();return;}
+ searchRemoteBusy=true;updateGlobalSearchResults();
+ searchTimer=setTimeout(()=>{searchTimer=null;void runHistoricalSearch();},650);
+}
+async function runHistoricalSearch(more=false){
+ if(!state.globalSearchOpen||!state.staff||!api.getSession()?.access_token)return;
+ const q=state.globalSearchQuery.trim(),kind=searchCategory,owner=api.getSession()?.user?.id,generation=++searchGeneration;
+ const offset=more?searchOffset+smartSearch.HISTORY_PAGE_SIZE:0;
+ const sources=smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff.role,offset,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded});
+ if(!sources.length){searchRemoteBusy=false;updateGlobalSearchResults();return;}
+ const key=JSON.stringify([owner,q,kind,offset,sources.map(s=>s.table)]),cached=searchHistoryCache.get(key);
+ searchRemoteBusy=true;searchRemoteError='';updateGlobalSearchResults();
+ try{
+  let result;
+  if(cached&&Date.now()-cached.time<60000)result=cached.result;
+  else{
+   const responses=await Promise.allSettled(sources.map(s=>api.request('GET',s.path)));
+   if(generation!==searchGeneration||owner!==api.getSession()?.user?.id||!state.globalSearchOpen)return;
+   result={rows:[],hasMore:false,failed:0};
+   responses.forEach((response,i)=>{
+    if(response.status!=='fulfilled'||!Array.isArray(response.value)){result.failed++;return;}
+    if(response.value.length>smartSearch.HISTORY_PAGE_SIZE)result.hasMore=true;
+    result.rows.push(...response.value.slice(0,smartSearch.HISTORY_PAGE_SIZE).map(r=>historyCandidate(sources[i],r)));
+   });
+   if(!result.failed){searchHistoryCache.set(key,{time:Date.now(),result});while(searchHistoryCache.size>20)searchHistoryCache.delete(searchHistoryCache.keys().next().value);}
+  }
+  if(generation!==searchGeneration||owner!==api.getSession()?.user?.id||!state.globalSearchOpen)return;
+  searchRemote=more?[...searchRemote,...result.rows]:result.rows;searchOffset=offset;searchHasMore=result.hasMore;
+  searchRemoteKey=q;searchRemoteError=result.failed?'Some historical sources could not be searched. Retry to check them.':'';
+ }catch(err){if(generation===searchGeneration)searchRemoteError='Historical search failed. Retry.';}
+ finally{if(generation===searchGeneration){searchRemoteBusy=false;updateGlobalSearchResults();}}
+}
 function resetSearchSession(){
  const owner=String(api.getSession()?.user?.id||'');
- if(owner!==searchOwner){searchOwner=owner;searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;}
+ if(owner!==searchOwner){searchOwner=owner;searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});}
 }
 function searchBalance(n){return n>0?'unpaid owing '+amount(n):n<0?'credit '+amount(-n):'settled paid';}
 function globalSearchCandidates(){
@@ -431,26 +482,26 @@ function globalSearchCandidates(){
   }
  }
  const cached=cafeteriaFinances.searchSnapshot?.()||{date:today(),transactions:[],reservations:[]};
- const reservations=new Map([...searchRemote,...(state.privateLoaded?state.privateBookings:[]),...(Array.isArray(cached.reservations)?cached.reservations:[])].filter(r=>r.id&&r.status!=='cancelled').map(r=>[r.id,r]));
+ const reservations=new Map([...(state.privateLoaded?state.privateBookings:[]),...(Array.isArray(cached.reservations)?cached.reservations:[])].filter(r=>r.id&&r.status!=='cancelled').map(r=>[r.id,r]));
  for(const r of reservations.values()){
   const client=state.privateLoaded?state.privateClients.find(c=>c.id===r.private_client_id):null;
   const title=r.customer_name||client?.name||'Reservation',sport=r.sport||'padel',date=r.business_date;
   out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
  }
  for(const r of (Array.isArray(cached.transactions)?cached.transactions:[]).filter(r=>r.id&&!r.voided_at)){
-  out.push({kind:'transaction',id:r.id,title:r.name||'Transaction',sub:[cached.date,r.entry_type,r.payment_method||r.payment_channel,Number.isFinite(Number(r.amount_cents))?amount(Number(r.amount_cents)):''].filter(Boolean).join(' · '),date:cached.date,keywords:'cafeteria finance transaction '+(r.category_id||'')});
+  out.push(historyCandidate({kind:'transaction',table:'cafeteria_finance_entries'},{...r,entry_date:r.entry_date||cached.date}));
  }
- return out;
+ const unique=new Map(searchRemote.map(c=>[c.kind+':'+c.id,c]));for(const c of out)unique.set(c.kind+':'+c.id,c);return [...unique.values()];
 }
 function searchHighlight(value){
  const raw=String(value??''),terms=state.globalSearchQuery.trim().split(/\s+/).filter(t=>t.length>=2).slice(0,8);
  if(!terms.length)return esc(raw);
- const pattern=terms.map(t=>t.replace(/[.*+?^$(){}|[\]\\]/g,'\\function searchResultHTML(c,index=0){')).join('|');
+ const pattern=terms.map(t=>t.replace(/[.*+?^$(){}|[\]\\]/g,c=>'\\'+c)).join('|');
  const re=new RegExp('('+pattern+')','giu');
  return raw.split(re).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
 }
 function searchResultHTML(c,index=0){
- const icons={team:'users',other:'gift',private:'users',debt:'wallet',reservation:'calendar',transaction:'coins',page:'grid',action:'spark'};
+ const icons={team:'users',other:'gift',private:'users',debt:'wallet',reservation:'calendar',transaction:'coins',payable:'wallet',page:'grid',action:'spark'};
  return '<button type="button" class="global-search-result'+(searchCursor===index?' search-selected':'')+'" data-action="global-search-open-result" data-kind="'+esc(c.kind)+'" data-id="'+esc(c.id)+'"><span class="global-search-result-icon">'+icon(c.ico||icons[c.kind]||'search')+'</span><span><strong>'+searchHighlight(c.title)+'</strong><small>'+searchHighlight(c.sub)+'</small></span>'+icon('arrow')+'</button>';
 }
 function globalSearchResultsHTML(){
@@ -467,15 +518,20 @@ function globalSearchResultsHTML(){
   content+=title('Browse pages')+candidates.filter(c=>c.kind==='page').map(c=>searchResultHTML(c,index++)).join('');
  }else{
   const query=smartSearch.expandSearch(q,today(),addDays);
-  const results=smartSearch.rankSearch(candidates,query,searchCategory);
+  const local=smartSearch.rankSearch(candidates,query,searchCategory);
+  const historical=searchRemote.filter(c=>searchCategory==='all'||searchCategory===c.kind||(searchCategory==='transaction'&&c.kind==='payable'));
+  const results=[...new Map([...local,...historical].map(c=>[c.kind+':'+c.id,c])).values()].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||a.title.localeCompare(b.title));
   const kinds=[...new Set(results.map(c=>c.kind))];
-  content+=results.length?kinds.map(k=>title(smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k)+results.filter(c=>c.kind===k).map(c=>searchResultHTML(c,index++)).join('')) .join(''):'<div class="global-search-hint">No matches in the currently loaded records. Try another spelling, category or date.</div>';
+  content+=results.length?kinds.map(k=>title(smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k)+results.filter(c=>c.kind===k).map(c=>searchResultHTML(c,index++)).join('')) .join(''):'<div class="global-search-hint">No matching records found. Try another name, description or date.</div>';
  }
  const missing=!state.privateLoaded||!state.debtLoaded;
  if(missing||state.privateLoading||state.debtLoading)content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'Some account directories are not loaded. <button type="button" class="smart-search-link" data-action="global-search-load">Load account directories</button>')+'</div>';
- if(q&&['all','reservation'].includes(searchCategory)){
-  const day=smartSearch.dateSearch(q,today(),addDays);
-  if(day)content+='<div class="global-search-hint"><button type="button" class="smart-search-link" data-action="global-search-date" '+(searchRemoteBusy?'disabled':'')+'>'+ (searchRemoteBusy?'Searching reservations…':'Search reservations for '+esc(day))+'</button>'+(searchRemoteError?' · '+esc(searchRemoteError):'')+'</div>';
+ if(q){
+  if(searchRemoteBusy)content+='<div class="global-search-hint" role="status">Searching historical records…</div>';
+  else if(searchRemoteError)content+='<div class="global-search-hint">'+esc(searchRemoteError)+' <button class="smart-search-link" data-action="global-search-retry">Retry historical search</button></div>';
+  else if(searchRemoteKey===q)content+='<div class="global-search-hint" role="status">Historical search complete'+(searchHasMore?' · More results available':'')+'</div>';
+  else if(q.length<3)content+='<div class="global-search-hint">Type at least 3 characters to search historical records.</div>';
+  if(searchHasMore&&!searchRemoteBusy&&!searchRemoteError)content+='<button class="smart-search-link" data-action="global-search-more">Load more historical results</button>';
  }
  return filters+'<div class="smart-search-content">'+content+'</div>';
 }
@@ -487,7 +543,7 @@ function updateGlobalSearchResults(){
 }
 function globalSearchOverlay(){
  if(!state.globalSearchOpen)return '';
- return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Search pages, people, reservations…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
+ return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Search historical records, people, expenses…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
@@ -1626,7 +1682,7 @@ function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- searchOwner='';searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;
+ searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;
@@ -2082,31 +2138,21 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'global-search-open':
   if(!state.staff||!api.getSession()?.access_token)throw Error('Sign in before searching.');
-  resetSearchSession();searchCategory='all';searchCursor=-1;
+  resetSearchSession();clearHistoricalSearch();searchCategory='all';searchCursor=-1;
   if(state.modal)throw Error('Close the current dialog before searching.');
   state.globalSearchOpen=true;state.globalSearchQuery='';
   render();
   document.getElementById('global-search-input')?.focus();break;
  case 'global-search-filter':
-  searchCategory=smartSearch.SEARCH_GROUPS.some(g=>g[0]===target.dataset.kind)?target.dataset.kind:'all';searchCursor=-1;updateGlobalSearchResults();document.getElementById('global-search-input')?.focus();break;
+  searchCategory=smartSearch.SEARCH_GROUPS.some(g=>g[0]===target.dataset.kind)?target.dataset.kind:'all';searchCursor=-1;queueHistoricalSearch();document.getElementById('global-search-input')?.focus();break;
  case 'global-search-recent':
-  state.globalSearchQuery=target.dataset.query||'';searchCategory='all';document.getElementById('global-search-input').value=state.globalSearchQuery;updateGlobalSearchResults();document.getElementById('global-search-input')?.focus();break;
+  state.globalSearchQuery=target.dataset.query||'';searchCategory='all';document.getElementById('global-search-input').value=state.globalSearchQuery;queueHistoricalSearch();document.getElementById('global-search-input')?.focus();break;
  case 'global-search-pin':toggleSearchPin();render();break;
  case 'global-search-load':
   if(!state.staff||!api.getSession()?.access_token)break;
   await Promise.all([!state.privateLoaded?loadPrivateClients():null,!state.debtLoaded?loadDebtData():null]);updateGlobalSearchResults();break;
- case 'global-search-date':{
-  const day=smartSearch.dateSearch(state.globalSearchQuery,today(),addDays);
-  if(!day||searchRemoteBusy||!state.staff||!api.getSession()?.access_token)break;
-  if(searchRemoteKey===day){updateGlobalSearchResults();break;}
-  const generation=++searchGeneration,owner=searchOwner;
-  searchRemoteBusy=true;searchRemoteError='';updateGlobalSearchResults();
-  try{
-   const rows=await api.request('GET','padel_court_reservations?select=id,customer_name,private_client_id,business_date,sport,court_number,booking_start_time,status,booking_type&business_date=eq.'+encodeURIComponent(day)+'&status=neq.cancelled&order=booking_start_time.asc&limit=200');
-   if(generation===searchGeneration&&owner===api.getSession()?.user?.id){searchRemote=rows;searchRemoteKey=day;}
-  }catch(err){if(generation===searchGeneration)searchRemoteError='Unable to load reservations. Try again.';}
-  finally{if(generation===searchGeneration){searchRemoteBusy=false;updateGlobalSearchResults();}}break;
- }
+ case 'global-search-retry':queueHistoricalSearch();break;
+ case 'global-search-more':if(!searchRemoteBusy&&searchHasMore)await runHistoricalSearch(true);break;
  case 'global-search-close':closeGlobalSearch();break;
  case 'global-search-open-result':{
   const kind=target.dataset.kind;
@@ -2120,21 +2166,30 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(candidate.action&&state.tab===tab)await handleAction({dataset:{action:candidate.action}});
    break;
   }
-  state.globalSearchOpen=false;state.globalSearchQuery='';state.modal=null;
+  clearHistoricalSearch();state.globalSearchOpen=false;state.globalSearchQuery='';state.modal=null;
+  if(kind==='payable'){
+   if(state.staff?.role!=='admin')throw Error('Administrator access required.');
+   await navigateToTab('cafeteria-payments');cafeteriaPayments.setSearch(candidate.title);cafeteriaPayments.setFilter('all');
+   await handleAction({dataset:{action:'cpay-history',id}});break;
+  }
   if(kind==='reservation'){
    state.tab='court-timetable';render();window.scrollTo({top:0,behavior:'instant'});await cafeteriaFinances.openSearchReservation(id,candidate.sport,candidate.date);break;
   }
   if(kind==='transaction'){
-   state.tab='cafeteria-finances';render();await cafeteriaFinances.openSearchTransaction(id,candidate.date);break;
+   state.tab='cafeteria-finances';render();await cafeteriaFinances.openSearchTransaction(id,candidate.date,candidate.source);break;
   }
   if(kind==='team'){
    state.tab='team';state.teamSearch=candidate.title;state.teamCategoryFilter='all';state.teamFilter='all';
    state.historyWeek=weekStart(today());
   }else if(kind==='private'){
+   if(!state.privateLoaded)await loadPrivateClients();
    const client=state.privateClients.find(x=>x.id===id);
+   if(!client)throw Error('Client could not be loaded.');
    state.tab='private-clients';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
    state.privateListFilter='all';state.privateShowArchived=Boolean(!client?.active);
   }else if(kind==='debt'){
+   if(!state.debtLoaded)await loadDebtData();
+   if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account could not be loaded.');
    state.tab='debts';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
   }else if(kind==='other'){
    state.tab='other';state.otherSearch=candidate.title;state.otherFilter='all';
@@ -2469,7 +2524,7 @@ document.addEventListener('input',e=>{
  }
  if(e.target.id==='global-search-input'){
   state.globalSearchQuery=e.target.value;searchCursor=-1;
-  updateGlobalSearchResults();return;
+  queueHistoricalSearch();return;
  }
  if(e.target.name==='client_code'&&e.target.closest('form[data-save="save-private-client"]'))validatePrivateClientIdInput();
  const id=e.target.id;if(id==='team-search'||id==='activity-search'||id==='private-client-search'||id==='debt-search'){
@@ -2683,7 +2738,7 @@ async function refreshStaffData(tables=null){
   ];
   const openTab=state.tab;
   const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,false);
-  if(state.globalSearchOpen&&(!tables||tables.includes('padel_court_reservations'))){searchRemote=[];searchRemoteKey='';searchGeneration++;searchRemoteBusy=false;}
+  if(state.globalSearchOpen&&(!tables||tables.some(t=>['padel_court_reservations','cafeteria_finance_entries','whish_ledger_entries','cafeteria_payables','private_clients','cafeteria_debt_people'].includes(t)))){searchHistoryCache.clear();}
   if(!selected.length)return true;
   const requests=selected.map(index=>Promise.resolve().then(feeds[index][1]));
   const visibleRequests=requests.filter((_,i)=>selected[i]!==1);
