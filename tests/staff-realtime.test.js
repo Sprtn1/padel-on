@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createStaffRealtime} from '../lib/staff-realtime.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function mockSDK(){
@@ -34,11 +36,13 @@ test('closed subscriptions back off and stale asynchronous SDK startup is ignore
 });
 
 test('vendored SDK exposes the supported client and token callback without opening a network connection',async()=>{
- await import('../vendor/supabase-2.117.1.js');
- assert.equal(typeof globalThis.supabase?.createClient,'function');
- const client=globalThis.supabase.createClient('https://example.supabase.co','test-public-key',{accessToken:async()=> 'test-token'});
+ const sandbox={URL,URLSearchParams,Headers,Request,Response,AbortController,TextEncoder,TextDecoder,WebSocket:globalThis.WebSocket,console,setTimeout,clearTimeout,setInterval,clearInterval,atob,btoa,crypto:globalThis.crypto,fetch:()=>{throw Error('Unexpected network request')}};
+ runInNewContext(readFileSync(new URL('../vendor/supabase-2.117.1.js',import.meta.url),'utf8'),sandbox);
+ assert.equal(typeof sandbox.supabase?.createClient,'function');
+ const jwt='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYXV0aGVudGljYXRlZCIsImV4cCI6NDEwMjQ0NDgwMH0.signature';
+ const client=sandbox.supabase.createClient('https://example.supabase.co','test-public-key',{accessToken:async()=>jwt});
  assert.equal(typeof client.realtime.setAuth,'function');
- await client.realtime.setAuth('test-token');
+ await client.realtime.setAuth(jwt);
  const channel=client.channel('test');
  assert.equal(typeof channel.on,'function');
  assert.equal(typeof channel.subscribe,'function');

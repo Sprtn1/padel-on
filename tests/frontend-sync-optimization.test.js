@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createNetworkMetrics} from '../lib/network-metrics.js';
 import {shouldReadDataset,ALL,needsMatchmakingHistory,affectsMatchmakingHistory} from '../lib/refresh-policy.js';
 test('known table events read only the affected dataset and dependencies',()=>{
@@ -24,4 +25,24 @@ test('commission history is deferred on unrelated pages without truncating histo
  assert.equal(affectsMatchmakingHistory('padel_court_reservations'),true);
  assert.equal(affectsMatchmakingHistory('private_clients'),false);
  assert.equal(affectsMatchmakingHistory(null),true);
+});
+
+test('lazy commission history ignores stale reads and clears records between staff sessions',async()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const begin=app.indexOf('function markMatchHistoryDirty('),end=app.indexOf('async function loadData(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const state={staff:{id:'u'},finance:[],settlements:[]};let session={user:{id:'u'}},release;
+ const calls=[];
+ let blocked=new Promise(resolve=>release=resolve);
+ const reader=async(table)=>{calls.push(table);await blocked;return [{id:table}]};
+ const controller=new Function('state','api','readDataset',`
+  let matchHistoryReady=false,matchHistoryError='',matchHistoryEpoch=0,matchHistoryPending=null,idleLogoutStarted=false;
+  ${app.slice(begin,end)}
+  return {load:loadMatchmakingHistory,dirty:markMatchHistoryDirty,ready:()=>matchHistoryReady};
+ `)(state,{getSession:()=>session},reader);
+ const stale=controller.load();assert.equal(controller.load(),stale);
+ controller.dirty(true,true);release();assert.equal(await stale,false);assert.deepEqual(state.finance,[]);
+ assert.equal(await controller.load(),true);assert.equal(controller.ready(),true);assert.deepEqual(state.finance,[{id:'nazih_games'}]);assert.deepEqual(state.settlements,[{id:'nazih_settlements'}]);
+ controller.dirty(true,true);session={user:{id:'v'}};assert.deepEqual(state.finance,[]);assert.equal(controller.ready(),false);
+ assert.deepEqual(calls,['nazih_games','nazih_settlements','nazih_games','nazih_settlements']);
 });

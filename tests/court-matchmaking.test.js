@@ -203,7 +203,9 @@ test('Database links matchmaking bookings exactly once and protects linked entri
  assert.match(sql,/WHERE matchmaker_id IS NOT NULL[\s\S]*status <> 'cancelled'/);
  assert.match(app,/source_reservation_id\)\.length\} from the court timetable/);
  assert.match(app,/Edit in Court Timetable/);
- assert.match(app,/state\.finance=await api\.listAll\('nazih_games'\)/);
+ assert.match(app,/await loadMatchmakingHistory\(\)/);
+ assert.match(app,/readDataset\('nazih_games','finance','',options,\['padel_court_reservations'\]\)/);
+ assert.match(app,/Object\.assign\(state,\{finance,settlements\}\)/);
 });
 
 test('Reservation extras preserve full court payment and separately save racket and ball quantities and prices',async()=>{
