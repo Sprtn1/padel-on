@@ -1505,12 +1505,28 @@ function debtModal(type,m){
  return {title:'Correct Cafeteria Entry',subtitle:entry?.entry_type==='charge'?'Void a debt charge':'Void a recorded payment',content,danger:true};
 }
 function normalizePrivateClientId(value){return String(value??'').trim().toUpperCase();}
+function numericPrivateClientId(value){const code=normalizePrivateClientId(value);return /^[0-9]+$/.test(code)&&code.length<=40?code.replace(/^0+(?=[0-9])/,''):null;}
+function nextPrivateClientId(clients=state.privateClients){
+ const ordered=clients.filter(c=>numericPrivateClientId(c.client_code)!==null).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))||String(b.id).localeCompare(String(a.id)));
+ const used=new Set(ordered.map(c=>numericPrivateClientId(c.client_code)));
+ let next=BigInt(ordered.length?numericPrivateClientId(ordered[0].client_code):'0')+1n;
+ while(used.has(String(next)))next++;
+ return String(next);
+}
+function privateClientIdIssue(value,editingId=null){
+ const original=state.privateClients.find(c=>c.id===editingId);
+ const code=normalizePrivateClientId(value);
+ if(original&&code===normalizePrivateClientId(original.client_code))return '';
+ if(numericPrivateClientId(code)===null||numericPrivateClientId(code)==='0')return 'Enter a positive numerical client ID using digits only.';
+ if(privateClientIdOwner(code,editingId))return 'This client ID is already assigned.';
+ return '';
+}
 function privateClientIdOwner(value,editingId=null){
  const id=normalizePrivateClientId(value);
  if(!id)return null;
  // Includes inactive clients: archived IDs remain reserved.
  return state.privateClients.find(client=>
-  client.id!==editingId&&normalizePrivateClientId(client.client_code)===id
+  client.id!==editingId&&(normalizePrivateClientId(client.client_code)===id||(numericPrivateClientId(id)!==null&&numericPrivateClientId(client.client_code)===numericPrivateClientId(id)))
  )||null;
 }
 function validatePrivateClientIdInput(){
@@ -1521,28 +1537,28 @@ function validatePrivateClientIdInput(){
  const submit=form.querySelector('#save-button');
  if(!input||!feedback||!submit)return true;
  const normalized=normalizePrivateClientId(input.value);
- const owner=privateClientIdOwner(normalized,state.modal?.clientId||null);
- input.setCustomValidity(owner?'This client ID is already assigned.':'');
- feedback.textContent=owner?
-  'Already assigned to '+owner.name+'. Please choose another ID.':
-  normalized?'This client ID is available.':'Optional. Enter an ID only if the client has one.';
- feedback.classList.toggle('duplicate',Boolean(owner));
- feedback.classList.toggle('available',Boolean(normalized)&&!owner);
- input.setAttribute('aria-invalid',owner?'true':'false');
- submit.disabled=Boolean(owner);
- return !owner;
+ const editingId=state.modal?.clientId||null;
+ const issue=privateClientIdIssue(normalized,editingId);
+ const owner=privateClientIdOwner(normalized,editingId);
+ input.setCustomValidity(issue);
+ feedback.textContent=issue?(owner?'Already assigned to '+owner.name+'. Please choose another ID.':issue):'This client ID is available.';
+ feedback.classList.toggle('duplicate',Boolean(issue));
+ feedback.classList.toggle('available',Boolean(normalized)&&!issue);
+ input.setAttribute('aria-invalid',issue?'true':'false');
+ submit.disabled=Boolean(issue);
+ return !issue;
 }
 function privateClientModal(type,m){
  const client=state.privateClients.find(c=>c.id===m.clientId);
  if(type==='private-client'){
   const edit=Boolean(client);
   const title=edit?'Edit Client':'Add Private Client';
-  const subtitle=edit?'Update client information.':'Client IDs are optional if no ID has been assigned yet.';
+  const subtitle=edit?'Update client information.':'A unique numerical client ID is required. The next number is suggested automatically.';
   const content=`<form id="modal-form" data-save="save-private-client">
    ${field('name','Client name',client?.name||'','text','required maxlength="120"')}
    ${field('arabic_name','Arabic spelling for daily PDF (optional)',client?.arabic_name||'','text',`maxlength="120" dir="rtl" placeholder="${esc(client?.name?arabicDailyPdf.arabicClientName(client.name):'الاسم بالعربية')}"`)}
    <small class="form-hint">Optional: enter the Arabic spelling to use on exported PDFs.</small>
-   ${field('client_code','Existing client ID (optional)',client?.client_code||'','text','maxlength="40" placeholder="Example: C1024" aria-describedby="private-id-feedback"')}<div class="private-id-feedback" id="private-id-feedback" aria-live="polite">IDs must be unique across all clients.</div>
+   ${field('client_code',edit?'Client ID':'Client ID (required)',edit?(client?.client_code||''):nextPrivateClientId(),'text',edit?'maxlength="40" inputmode="numeric" aria-describedby="private-id-feedback"':'required maxlength="40" inputmode="numeric" pattern="[0-9]+" autocomplete="off" aria-describedby="private-id-feedback"')}<div class="private-id-feedback" id="private-id-feedback" aria-live="polite">IDs must be unique across all clients.</div>
    ${field('contact','Contact information (optional)',client?.contact||'','text','maxlength="120"')}
    ${edit?selectField('active','Account status',[['true','Active'],['false','Inactive']],client.active?'true':'false'):''}
    ${textareaField('notes','Internal notes (optional)',client?.notes||'')}
@@ -1946,7 +1962,11 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    const arabicName=(data.arabic_name||'').trim();
    if(!arabicDailyPdf.isValidArabicClientName(arabicName))
      throw Error('Use an Arabic spelling without English letters (maximum 120 characters).');
-   const clientCode=normalizePrivateClientId(data.client_code);
+   const enteredCode=normalizePrivateClientId(data.client_code);
+   const issue=privateClientIdIssue(enteredCode,m.clientId||null);
+   if(issue)throw Error(issue);
+   const original=state.privateClients.find(c=>c.id===m.clientId);
+   const clientCode=original&&enteredCode===normalizePrivateClientId(original.client_code)?enteredCode:numericPrivateClientId(enteredCode);
    const conflict=privateClientIdOwner(clientCode,m.clientId||null);
    if(conflict)throw Error('Client ID '+clientCode+' is already assigned to '+conflict.name+'. Please enter another ID.');
    try{
