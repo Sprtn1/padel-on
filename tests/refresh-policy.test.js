@@ -168,7 +168,7 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  const args={
   Date:{now:()=>now},window:win,document:doc,navigator:{onLine:true},
   setInterval:fn=>tickers.push(fn),refreshPolicy:{isStaffSyncActive,affectsMatchmakingHistory:()=>false,needsMatchmakingHistory:()=>false},
-  markMatchHistoryDirty(){} ,
+  markMatchHistoryDirty(){} ,updateSyncIndicator(){} ,
   revisionModule:{createRevisionTracker:()=>{let initial=true;return {reset(){initial=true},reconcile(){const changed=initial;initial=false;return {changed,tables:null}},event:table=>({changed:true,tables:[table]})}}},
   staffRealtimeModule:{createStaffRealtime:options=>{
    invalidate=options.onInvalidate;connected=options.onConnected;

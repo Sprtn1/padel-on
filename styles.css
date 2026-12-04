@@ -849,3 +849,11 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .toast.is-visible{opacity:1;transform:translateY(0)}
 .toast.is-leaving{opacity:0;transform:translateY(2px);transition-duration:.1s;transition-timing-function:cubic-bezier(.7,0,.84,0)}
 @media(prefers-reduced-motion:reduce){.toast{transform:none!important;transition:opacity .1s linear}}
+
+/* Compact connection health, updated in place without re-rendering staff forms. */
+.po-sync-indicator{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;white-space:nowrap;font-size:11px;font-weight:650;line-height:1.2;color:inherit}
+.po-sync-indicator>i{display:block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#87929a}
+.po-sync-indicator[data-sync-status="live"]>i{background:#22945c}
+.po-sync-indicator[data-sync-status="warning"]>i{background:#e0a027}
+.po-sync-indicator[data-sync-status="offline"]>i{background:#c65d5d}
+@media(max-width:767px){.po-sync-indicator>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.po-sync-indicator{gap:0}}
