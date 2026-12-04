@@ -414,3 +414,15 @@
   .po-frost-auth .po-auth-court {animation:none!important}
  }
 }
+
+/* Shared desktop header stays visible while staff scroll. Mobile keeps its existing sticky header. */
+@media screen and (min-width:831px) {
+  html[data-theme] .app-layout > .main > .topbar {
+    position:sticky;
+    top:12px;
+    z-index:30;
+    background:var(--frost-surface);
+  }
+  /* Keep keyboard-focused controls from scrolling behind the pinned header. */
+  html[data-theme] {scroll-padding-top:100px}
+}
