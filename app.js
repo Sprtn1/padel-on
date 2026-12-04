@@ -316,7 +316,8 @@ async function navigateToTab(tab){
   if(state.tab===tab&&api.getSession()?.access_token)render();
  }
  if(tab==='reports'){void loadClubSources();await loadReport();}
- if(tab==='dashboard'){loadClubSources();void clubInsights.loadOverview(true);}
+ if(tab==='dashboard'){loadClubSources();void clubInsights.loadOverview(true);void cafeteriaFinances.load(true);}
+ if(tab==='team'){await refreshHistoricalWeekInBackground();if(state.tab===tab&&canAutoRender())render();}
  if(tab==='debts')await loadDebtData();
  if(tab==='consignment')await consignmentInventory.load();
  if(tab==='private-clients')await loadPrivateClients();
@@ -2508,7 +2509,7 @@ async function refreshHistoricalWeekInBackground(){
   console.warn('Historical team data refresh failed',err);
  }
 }
-async function refreshStaffData(){
+async function refreshStaffData(tables=null){
  if(!api.configured||!api.getSession()?.access_token||!state.staff||
   idleLogoutStarted||idleExpired()||state.modal||working||state.loading||
   !staffSyncIsActive()||allDataRefreshBusy)return false;
@@ -2533,23 +2534,18 @@ async function refreshStaffData(){
    ['Order Counter',()=>orderCounter.orderRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)],
    ["Reem's Items List",()=>reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)]
   ];
-  const requests=feeds.map(([,task])=>Promise.resolve().then(task));
-  {
-   const openTab=state.tab;
-   const visibleFeeds={
-    dashboard:[1,2,5,6,8], 'court-timetable':[0], 'cafeteria-finances':[2],
-    'cafeteria-payments':[3], tournament:[4], 'private-clients':[5], debts:[6],
-    consignment:[7], reports:[9], team:[1,10], other:[1], finance:[1],
-    activity:[1], settings:[1,5,6], 'order-counter':[11], 'reem-items':[12]
-   }[openTab]||[1];
-   void Promise.allSettled(visibleFeeds.map(index=>requests[index])).then(()=>{
-    if(state.tab===openTab&&api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender())render();
-   }).catch(err=>console.warn('Visible feed repaint failed',err));
-  }
+  const openTab=state.tab;
+  const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,state.globalSearchOpen);
+  if(!selected.length)return true;
+  const requests=selected.map(index=>Promise.resolve().then(feeds[index][1]));
+  const visibleRequests=requests.filter((_,i)=>selected[i]!==1);
+  if(visibleRequests.length)void Promise.allSettled(visibleRequests).then(()=>{
+   if(state.tab===openTab&&api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender())render();
+  }).catch(err=>console.warn('Visible feed repaint failed',err));
   const results=await Promise.allSettled(requests);
   for(let i=0;i<results.length;i++){
    if(results[i].status==='rejected')
-    console.warn('Auto-refresh failed: '+feeds[i][0],results[i].reason);
+    console.warn('Auto-refresh failed: '+feeds[selected[i]][0],results[i].reason);
   }
   if(!api.getSession()?.access_token||idleLogoutStarted)return false;
   // Only repaint when no draft, search field, or input is being edited.
@@ -2579,15 +2575,18 @@ setInterval(()=>{
 // These are tab-local signals. The shared six-hour sign-out clock is separate.
 let lastSyncActivity=Date.now(),staffSyncWasActive=false;
 let realtimePending=false,realtimeDue=0,realtimePumping=false;
+let pendingTables=new Set(),pendingCatchUp=false;
 function staffSyncIsActive(){
  return refreshPolicy.isStaffSyncActive({
   visible:!document.hidden,focused:document.hasFocus(),online:navigator.onLine!==false,
-  lastActivityAt:lastSyncActivity,now:Date.now()
+  lastActivityAt:lastSyncActivity,now:Date.now(),passiveDisplay:state.tab==='court-timetable'
  });
 }
-function queueStaffSync(){
+function queueStaffSync(table){
  if(!realtimePending)realtimeDue=Date.now()+350;
  realtimePending=true;
+ if(typeof table==='string'&&table)pendingTables.add(table);
+ else pendingCatchUp=true;
 }
 const staffRealtime=staffRealtimeModule.createStaffRealtime({
  getSession:api.getSession,
@@ -2596,7 +2595,7 @@ const staffRealtime=staffRealtimeModule.createStaffRealtime({
 });
 async function pumpStaffSync(){
  if(!api.getSession()?.access_token||!state.staff||idleLogoutStarted||idleExpired()){
-  realtimePending=false;refreshPaintPending=false;return;
+  realtimePending=false;pendingTables.clear();pendingCatchUp=false;refreshPaintPending=false;return;
  }
  if(!staffSyncIsActive())return;
  if(refreshPaintPending&&!allDataRefreshBusy&&!working&&!state.loading&&canAutoRender()){
@@ -2604,9 +2603,11 @@ async function pumpStaffSync(){
   try{render();refreshPaintPending=false}finally{autoRefreshRunning=false}
  }
  if(!realtimePending||realtimePumping||Date.now()<realtimeDue||allDataRefreshBusy||working||state.loading||state.modal)return;
- realtimePending=false;realtimePumping=true;
- try{if(!await refreshStaffData())queueStaffSync()}
- catch(err){console.warn('Realtime data refresh failed',err);queueStaffSync();realtimeDue=Date.now()+2000}
+ const tables=pendingCatchUp?null:[...pendingTables];
+ realtimePending=false;pendingTables.clear();pendingCatchUp=false;realtimePumping=true;
+ const restore=()=>{if(tables)for(const table of tables)queueStaffSync(table);else queueStaffSync()};
+ try{if(!await refreshStaffData(tables))restore()}
+ catch(err){console.warn('Realtime data refresh failed',err);restore();realtimeDue=Date.now()+2000}
  finally{realtimePumping=false}
 }
 function syncStaffPresence({catchUp=false}={}){
@@ -2653,7 +2654,7 @@ document.addEventListener('visibilitychange',()=>{
  resumeStaffSync();
 });
 window.addEventListener('focus',resumeStaffSync);
-window.addEventListener('blur',pauseStaffSync);
+window.addEventListener('blur',()=>{if(state.tab!=='court-timetable')pauseStaffSync()});
 window.addEventListener('pageshow',resumeStaffSync);
 window.addEventListener('pagehide',pauseStaffSync);
 window.addEventListener('online',()=>syncStaffPresence({catchUp:true}));
