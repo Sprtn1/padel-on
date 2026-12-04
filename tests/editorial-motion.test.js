@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
-test('editorial motion is loaded last and is screen-only',()=>{
+test('editorial motion follows workspace styles, precedes the brand color lock and is screen-only',()=>{
  const boot=read('bootstrap.js'),css=read('styles/editorial-motion.css');
- assert.ok(boot.indexOf('styles/editorial-motion.css')>boot.indexOf('styles/sidebar-forest-fixed.css'));
+ assert.ok(boot.indexOf('styles/editorial-motion.css')>boot.indexOf('styles/responsive-audit.css'));
+ assert.ok(boot.indexOf('styles/global-search.css')>boot.indexOf('styles/editorial-motion.css'));
+ assert.match(boot, /'\.\/styles\/sidebar-forest-fixed\.css'\]\)/);
  assert.match(css,/@media screen and \(prefers-reduced-motion:no-preference\)/);
  assert.match(css,/@media screen and \(prefers-reduced-motion:reduce\)/);
  assert.doesNotMatch(css,/\.cafe-timeboard|\.cafe-booking|\.cafe-scheduler-lane/);
