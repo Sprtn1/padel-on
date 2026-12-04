@@ -415,14 +415,54 @@
  }
 }
 
-/* Shared desktop header stays visible while staff scroll. Mobile keeps its existing sticky header. */
+/* Shared sticky header: blur the entire top band, not only the rounded card. */
 @media screen and (min-width:831px) {
   html[data-theme] .app-layout > .main > .topbar {
     position:sticky;
-    top:12px;
+    top:0;
     z-index:30;
-    background:var(--frost-surface);
+    margin:0;
+    min-height:92px;
+    height:auto;
+    padding:24px 58px;
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+    background:var(--frost-page);
   }
-  /* Keep keyboard-focused controls from scrolling behind the pinned header. */
-  html[data-theme] {scroll-padding-top:100px}
+  html[data-theme] .app-layout > .main > .topbar::before {
+    content:'';
+    position:absolute;
+    inset:12px 16px;
+    z-index:-1;
+    pointer-events:none;
+    border:1px solid var(--frost-line);
+    border-radius:18px;
+    background:var(--frost-surface);
+    box-shadow:var(--frost-shadow);
+  }
+  @supports ((backdrop-filter:blur(16px)) or (-webkit-backdrop-filter:blur(16px))) {
+    html[data-theme] .app-layout > .main > .topbar {
+      background:color-mix(in srgb,var(--frost-page) 68%,transparent);
+      -webkit-backdrop-filter:blur(16px) saturate(125%);
+      backdrop-filter:blur(16px) saturate(125%);
+    }
+    html[data-theme] .app-layout > .main > .topbar::before {
+      background:color-mix(in srgb,var(--frost-surface) 78%,transparent);
+    }
+  }
+  /* Keep keyboard-focused controls from scrolling behind the pinned band. */
+  html[data-theme] {scroll-padding-top:112px}
+}
+@media screen and (min-width:831px) and (max-width:1150px) {
+  html[data-theme] .app-layout > .main > .topbar {padding-inline:41px}
+}
+@media screen and (max-width:830px) {
+  @supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))) {
+    html[data-theme] .app-layout > .main > .topbar {
+      background:color-mix(in srgb,var(--frost-surface) 88%,transparent);
+      -webkit-backdrop-filter:blur(10px);
+      backdrop-filter:blur(10px);
+    }
+  }
 }
