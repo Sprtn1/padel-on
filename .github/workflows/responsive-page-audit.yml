@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
     paths: ['app.js','bootstrap.js','styles.css','styles/**','lib/**','scripts/responsive-page-audit.mjs','.github/workflows/responsive-page-audit.yml']
+  pull_request:
+    branches: [main]
+    paths: ['app.js','bootstrap.js','styles.css','styles/**','lib/**','scripts/responsive-page-audit.mjs','.github/workflows/responsive-page-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read

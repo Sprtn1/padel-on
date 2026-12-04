@@ -15,13 +15,15 @@ const booking='00000000-0000-4000-8000-000000000004';
 const entry='00000000-0000-4000-8000-000000000005';
 const rows={
  staff_profiles:[{id:uid,role:'admin',display_name:'Visual audit',name:'Visual audit'}],
- private_clients:[{id:client,name:'Example client with a long account name',client_code:'119',active:true,opening_balance_cents:-28000,notes:'A synthetic account for layout checking.'}],
+ private_clients:[{id:client,name:'Example client with a long account name',client_code:'130',created_at:day+'T11:00:00Z',active:true,opening_balance_cents:-28000,notes:'A synthetic account for layout checking.'}],
  private_coaches:[{id:coach,name:'Example Coach',category:'C',active:true}],
  private_ledger_entries:[{id:entry,client_id:client,entry_date:day,created_at:day+'T10:00:00Z',entry_type:'session',coach_id:coach,session_fee_cents:4200,paid_cents:0,deposit_cents:0,notes:'Synthetic completed private training'}],
  padel_court_reservations:[{id:booking,business_date:day,sport:'padel',court_number:'C1',booking_start_time:'13:00:00',booking_end_time:'14:00:00',duration_minutes:60,booking_type:'reservation',status:'confirmed',customer_name:'Example client',private_client_id:client,private_coach_id:coach,private_session_fee_cents:4200,private_session_entry_id:entry,revision:1,checkmarks:[false,false,false,false]}],
  whish_wallet_settings:[{opening_balance_cents:60}],
  cafeteria_finance_days:[{day_date:day,closing_cash_cents:30000}],
- cafeteria_finance_entries:[{id:'demo-entry',entry_date:day,category:'grips',amount_cents:600,quantity:2,unit_price_cents:300,name:'Synthetic sale',created_at:day+'T10:00:00Z'}]
+ cafeteria_finance_entries:[{id:'demo-entry',entry_date:day,category:'grips',amount_cents:600,quantity:2,unit_price_cents:300,name:'Synthetic sale',created_at:day+'T10:00:00Z'},
+ {id:'demo-linked-rental',entry_date:day,category:'racket_rental',amount_cents:400,quantity:2,unit_price_cents:200,name:'Reservation · Example client with a long name',rental_reservation_id:booking,created_at:day+'T11:00:00Z'},
+ {id:'demo-linked-balls',entry_date:day,category:'balls',amount_cents:1200,quantity:1,unit_price_cents:1200,name:'Reservation · Another example with a long name',ball_reservation_id:booking,created_at:day+'T12:00:00Z'}]
 };
 mkdirSync('visual-audit-artifacts',{recursive:true});
 const failures=[];
@@ -58,6 +60,24 @@ try{
      await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
      await page.locator('.private-training-item').first().waitFor({state:'visible',timeout:10000});
     }
+    if(key==='cafeteria-finances'){
+     await page.locator('[data-search-transaction="demo-linked-rental"]').waitFor({state:'attached',timeout:10000});
+     for(const fold of await page.locator('details.cafe-fold').all())await fold.evaluate(el=>el.open=true);
+    }
+    if(key==='private-clients'&&width===390){
+     await page.locator('[data-action="private-add-client"]').first().click();
+     const idInput=page.locator('#modal-form [name="client_code"]');
+     await idInput.waitFor();
+     assert.equal(await idInput.inputValue(),'131');
+     assert.equal(await idInput.getAttribute('inputmode'),'numeric');
+     for(const invalid of ['', 'ABC','130','0','1.5','-1']){
+      await idInput.fill(invalid);
+      assert.equal(await idInput.evaluate(el=>el.checkValidity()),false,'invalid ID: '+invalid);
+     }
+     await idInput.fill('131');
+     assert.equal(await idInput.evaluate(el=>el.checkValidity()),true);
+     await page.locator('#modal-root .modal-close').click();
+    }
     await page.waitForTimeout(90);
     const issues=await page.evaluate(key=>{
      const root=document.querySelector('.workspace[data-page="'+key+'"]'),problems=[];
@@ -69,6 +89,16 @@ try{
       if(!visible(el))continue;
       const r=rect(el);
       for(const child of el.children){if(!visible(child))continue;const c=rect(child);if(c.right>r.right+3||c.left<r.left-3)problems.push(el.className+': child overflows');}
+     }
+     for(const row of root.querySelectorAll('.cafe-ledger-row')){
+      if(!visible(row))continue;
+      const desc=row.querySelector('.cafe-entry-description'),actions=row.querySelector('.cafe-entry-actions');
+      if(!desc||!actions)continue;
+      const a=rect(desc),b=rect(actions),rr=rect(row);
+      if(a.width<Math.min(100,rr.width*.4))problems.push('ledger description crushed');
+      if(a.right>b.left+2&&b.right>a.left+2&&a.bottom>b.top+2&&b.bottom>a.top+2)problems.push('ledger description overlaps actions');
+      if(b.right>rr.right+3||actions.scrollWidth>actions.clientWidth+4)problems.push('ledger actions overflow');
+      if(window.innerWidth<=830&&b.top<a.bottom-2)problems.push('mobile ledger actions not stacked');
      }
      for(const row of root.querySelectorAll('.private-training-item')){
       const [description,fee,actions]=row.children;
