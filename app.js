@@ -311,9 +311,9 @@ async function navigateToTab(tab){
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
  void refreshVisibleOrderCatalog(tab);
- // Refresh the matchmaker ledger on navigation, including reservation-linked games.
- if(tab==='finance'||tab==='reports'){
-  state.finance=await api.listAll('nazih_games');
+ // Only load commission history on pages that actually calculate commissions.
+ if(refreshPolicy.needsMatchmakingHistory(tab)){
+  await loadMatchmakingHistory();
   if(state.tab===tab&&api.getSession()?.access_token)render();
  }
  if(tab==='reports'){void loadClubSources();await loadReport();}
@@ -1217,17 +1217,30 @@ function matchmakerCommissionSettings(){
  if(state.staff?.role!=='admin')return '';
  return `<article class="panel settings-box"><h3>Matchmaking commissions</h3><p>Set an independent commission policy for each matchmaker. New policies apply to newly recorded games.</p>${state.matchmakers.map(p=>`<div class="toolbar"><div><strong>${esc(p.name)}</strong><div class="hint">${esc(commissionModeLabel(p))}</div></div>${btn('Edit','edit-matchmaker-commission','btn-light',`data-id="${esc(p.id)}"`)}</div>`).join('')||'<div class="notice">No matchmakers loaded.</div>'}<div class="notice">Streak: 15% · 15% · 20% · 20% · 25% · 25% · 30%. Fixed: the same chosen percentage for each new game.</div></article>`;
 }
+function syncDiagnosticsCard(){
+ if(state.staff?.role!=='admin'||!api.getNetworkDiagnostics)return '';
+ const d=api.getNetworkDiagnostics(),size=bytes=>(bytes/1000000).toFixed(2)+' MB';
+ return `<article class="panel settings-box"><h3>Sync diagnostics</h3><p>Local browser session only. Response sizes are decoded payload sizes, not billed Supabase egress. No additional requests are made to collect these counters.</p>
+ <div class="notice">Realtime: ${esc(d.status)} · Connections: ${d.reconnects} · Version checks: ${d.checks}</div>
+ <div class="toolbar"><div><strong>${d.reads}</strong><div class="hint">Read requests</div></div><div><strong>${d.hits}</strong><div class="hint">Cache hits</div></div><div><strong>${esc(size(d.bytes))}</strong><div class="hint">Response payloads</div></div></div>
+ <p class="hint">All requests: ${d.calls} · Failed: ${d.errors} · Cache invalidations: ${d.invalidations} · Session minutes: ${Math.floor(d.elapsedMs/60000)}</p>
+ ${d.topRoutes.map(r=>`<div class="toolbar"><span>${esc(r.route)}</span><small>${r.requests} · ${esc(size(r.bytes))}</small></div>`).join('')}
+ ${btn('Update counters','sync-diagnostics-refresh','btn-light')}</article>`;
+}
 function settingsPage(){
  const admin=state.staff?.role==='admin';
  const listsEnabled=canUseOrderLists();
  const adminTools=admin?`<article class="panel settings-box"><h3>Team roster</h3><p>Add or update team members and their weekly allowances.</p>${btn(`${icon('plus')} Add Member`,'new-member','btn-primary',)}${btn(`${icon('edit')} Edit Member`,'choose-member-edit','btn-light',)}</article><article class="panel settings-box"><h3>Manual weekly reset</h3><p>Reset weekly benefit counters. Previous games are unaffected.</p>${btn('Reset One Member','reset-one','btn-light',)}${btn('Reset All Members','reset-all','btn-danger',)}</article>`:'';
  const orderListsCard=listsEnabled?'<article class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
- return `${heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(`${icon('logout')} Sign out`,'signout','btn-light'))}${admin?`<div class="settings-grid">${adminTools}</div>`:''}${admin||listsEnabled?`<div class="settings-followup-grid ${admin?'':'single-column'}">${admin?'<div class="settings-followup-column">'+matchmakerCommissionSettings()+adminAccountManagementCards('private')+'</div>':''}<div class="settings-followup-column">${orderListsCard}${admin?adminAccountManagementCards('cafeteria'):''}</div></div>`:''}`;
+ return `${heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(`${icon('logout')} Sign out`,'signout','btn-light'))}${admin?`<div class="settings-grid">${adminTools}</div>`:''}${admin||listsEnabled?`<div class="settings-followup-grid ${admin?'':'single-column'}">${admin?'<div class="settings-followup-column">'+matchmakerCommissionSettings()+adminAccountManagementCards('private')+'</div>':''}<div class="settings-followup-column">${orderListsCard}${admin?adminAccountManagementCards('cafeteria')+syncDiagnosticsCard():''}</div></div>`:''}`;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
 // Slow unrelated team/report feeds should not hold the workspace behind a splash.
 let initialSharedDataReady=false,initialSharedDataError='';
+let matchHistoryReady=false,matchHistoryError='',matchHistoryEpoch=0,matchHistoryPending=null;
 function renderPage(){
+ if(refreshPolicy.needsMatchmakingHistory(state.tab)&&!matchHistoryReady&&initialSharedDataReady)
+  return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div><section class="panel" role="status" style="padding:20px">'+esc(matchHistoryError||'Loading commission records…')+'</section>';
  if(!initialSharedDataReady&&['dashboard','team','other','finance','activity','reports','settings','order-counter','reem-items'].includes(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
@@ -1560,20 +1573,21 @@ function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;
  lastRenderedMarkup=null;lastRenderedTab=null;
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
-async function loadDebtData({background=false}={}){
+async function loadDebtData({background=false,tables=null}={}){
  if(!api.getSession()?.access_token||!state.staff||state.debtLoading)return;
  state.debtLoading=true;state.debtError=null;
  if(state.tab==='debts'&&!state.debtLoaded&&!background)render();
  try{
   const [people,entries]=await Promise.all([
-   api.listAll('cafeteria_debt_people'),
-   api.listAll('cafeteria_debt_entries')
+   readDataset('cafeteria_debt_people','debtPeople','',{background,loaded:state.debtLoaded,tables}),
+   readDataset('cafeteria_debt_entries','debtEntries','',{background,loaded:state.debtLoaded,tables})
   ]);
   if(!api.getSession()?.access_token||idleLogoutStarted)return;
   state.debtPeople=people;state.debtEntries=entries;state.debtLoaded=true;state.debtError=null;
@@ -1593,16 +1607,16 @@ function loadClubSources(){
  if(!state.privateLoading)void loadPrivateClients();
  if(!state.debtLoading)void loadDebtData();
 }
-async function loadPrivateClients({background=false}={}){
+async function loadPrivateClients({background=false,tables=null}={}){
  if(!api.getSession()?.access_token||!state.staff||state.privateLoading)return;
  state.privateLoading=true;state.privateError=null;
  if(state.tab==='private-clients'&&!state.privateLoaded&&!background)render();
  try{
   const [clients,coaches,entries,trainingBookings]=await Promise.all([
-   api.listAll('private_clients'),
-   api.listAll('private_coaches'),
-   api.listAll('private_ledger_entries'),
-   api.listAll('padel_court_reservations','private_client_id=not.is.null&order=business_date.asc,booking_start_time.asc')
+   readDataset('private_clients','privateClients','',{background,loaded:state.privateLoaded,tables}),
+   readDataset('private_coaches','privateCoaches','',{background,loaded:state.privateLoaded,tables}),
+   readDataset('private_ledger_entries','privateEntries','',{background,loaded:state.privateLoaded,tables}),
+   readDataset('padel_court_reservations','privateBookings','private_client_id=not.is.null&order=business_date.asc,booking_start_time.asc',{background,loaded:state.privateLoaded,tables})
   ]);
   if(!api.getSession()?.access_token||idleLogoutStarted)return;
   state.privateClients=clients;state.privateCoaches=coaches;state.privateEntries=entries;state.privateBookings=trainingBookings;
@@ -1651,14 +1665,44 @@ function loadVisiblePageFeeds(){
   loadClubSources();void clubInsights.loadOverview(true);
  }
 }
-async function loadData(resetTab=false,{background=false}={}){
+function readDataset(table,stateKey,filter,options,dependencies=[]){
+ const read=refreshPolicy.shouldReadDataset({...options,table,dependencies,knownTables:refreshPolicy.ALL});
+ return read?api.listAll(table,filter):Promise.resolve(state[stateKey]);
+}
+function markMatchHistoryDirty(hide=false,clear=false){
+ matchHistoryEpoch++;
+ if(hide)matchHistoryReady=false;
+ matchHistoryError='';
+ if(clear){state.finance=[];state.settlements=[];}
+}
+function loadMatchmakingHistory({background=false,tables=null}={}){
+ const auth=api.getSession(),owner=auth?.user?.id,epoch=matchHistoryEpoch;
+ if(!owner||!state.staff)return Promise.resolve(false);
+ if(matchHistoryPending?.epoch===epoch&&matchHistoryPending.owner===owner)return matchHistoryPending.promise;
+ const options={background,loaded:matchHistoryReady,tables};
+ const task=Promise.all([
+  readDataset('nazih_games','finance','',options,['padel_court_reservations']),
+  readDataset('nazih_settlements','settlements','',options)
+ ]).then(([finance,settlements])=>{
+  if(epoch!==matchHistoryEpoch||api.getSession()?.user?.id!==owner||idleLogoutStarted)return false;
+  Object.assign(state,{finance,settlements});matchHistoryReady=true;matchHistoryError='';return true;
+ }).catch(error=>{
+  if(epoch===matchHistoryEpoch&&api.getSession()?.user?.id===owner)matchHistoryError='Unable to load commission records. Use Refresh to retry.';
+  throw error;
+ }).finally(()=>{if(matchHistoryPending?.promise===task)matchHistoryPending=null;});
+ matchHistoryPending={epoch,owner,promise:task};return task;
+}
+async function loadData(resetTab=false,{background=false,tables=null}={}){
  if(state.loading)return;
  state.loading=true;
  try{
   const auth=api.getSession();if(!auth?.access_token)throw Error('Sign in required');
-  const profiles=await api.list('staff_profiles',`id=eq.${auth.user.id}`);
-  if(!profiles.length){await api.signOut();throw Error('This account does not have staff access. Contact an administrator.');}
-  state.staff=profiles[0];
+  if(resetTab)markMatchHistoryDirty(true,true);
+  if(!state.staff||refreshPolicy.shouldReadDataset({background,loaded:initialSharedDataReady,tables,table:'staff_profiles',knownTables:refreshPolicy.ALL})){
+   const profiles=await api.list('staff_profiles',`id=eq.${auth.user.id}`);
+   if(!profiles.length){await api.signOut();throw Error('This account does not have staff access. Contact an administrator.');}
+   state.staff=profiles[0];
+  }
   if(resetTab||!routeInitialized){
    state.tab=resolveTabFromHash(window.location.hash,state.staff?.role);
    routeInitialized=true;
@@ -1670,17 +1714,21 @@ async function loadData(resetTab=false,{background=false}={}){
    loadVisiblePageFeeds();
   }
   const since=addDays(today(),-30);
-  const [members,balances,matches,games,resets,special,specialGames,finance,settlements,matchmakers]=await Promise.all([
-   api.listAll('team_members'),api.listAll('initial_balances'),
-   api.listAll('team_matches',`played_on=gte.${since}`),
-   api.listAll('team_games',`played_on=gte.${since}`),
-   api.listAll('reset_events',`week_start=gte.${since}`),
-   api.listAll('other_players'),api.listAll('other_games',`played_on=gte.${addDays(today(),-36)}`),
-   api.listAll('nazih_games'),api.listAll('nazih_settlements'),
-   api.listAll('matchmakers').then(list=>list.sort((a,b)=>a.id.localeCompare(b.id))).catch(()=>[])
+  const options={background,loaded:initialSharedDataReady,tables};
+  const historyNeeded=refreshPolicy.needsMatchmakingHistory(state.tab);
+  if(!historyNeeded&&!background)markMatchHistoryDirty(true);
+  const historyRequest=historyNeeded?loadMatchmakingHistory({background,tables}):Promise.resolve();
+  const [members,balances,matches,games,resets,special,specialGames,matchmakers]=await Promise.all([
+   readDataset('team_members','members','',options),readDataset('initial_balances','balances','',options),
+   readDataset('team_matches','matches',`played_on=gte.${since}`,options),
+   readDataset('team_games','games',`played_on=gte.${since}`,options),
+   readDataset('reset_events','resets',`week_start=gte.${since}`,options),
+   readDataset('other_players','special','',options),readDataset('other_games','specialGames',`played_on=gte.${addDays(today(),-36)}`,options),
+   readDataset('matchmakers','matchmakers','',options).then(list=>[...list].sort((a,b)=>a.id.localeCompare(b.id))).catch(()=>[]),
+   historyRequest
   ]);
   if(!api.getSession()?.access_token||idleLogoutStarted)return;
-  Object.assign(state,{members,balances,matches,games,resets,special,specialGames,finance,settlements,matchmakers});
+  Object.assign(state,{members,balances,matches,games,resets,special,specialGames,matchmakers});
   initialSharedDataReady=true;initialSharedDataError='';
   if(matchmakers.length&&!matchmakers.some(p=>p.id===state.matchmakerId))state.matchmakerId=matchmakers[0].id;
   if(!background){
@@ -1695,7 +1743,7 @@ async function loadData(resetTab=false,{background=false}={}){
    clearStaffActivity();await api.signOut();renderAuth(e.message);
   }else if(state.staff){
    initialSharedDataError='Could not load the shared club records. Use Refresh to retry.';
-   if(!initialSharedDataReady&&!background)render();
+   if(!background&&(!initialSharedDataReady||!matchHistoryReady))render();
    toast(e.message,true);
   }else renderAuth(e.message);
  }finally{state.loading=false;}
@@ -2111,6 +2159,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-void-entry':if(state.staff?.role!=='admin')throw Error('Only admins can correct financial entries.');if(!state.privateEntries.some(e=>e.id===id))throw Error('Entry not found.');openModal('private-void',id);break;
  case 'private-export':exportPrivateClientCSV();break;
+ case 'sync-diagnostics-refresh':if(state.staff?.role==='admin')render();break;
  case 'refresh':api.invalidateReadCache();if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
@@ -2522,12 +2571,12 @@ async function refreshStaffData(tables=null){
   // A failing feed must not prevent other pages from refreshing.
   const feeds=[
    ['Court Timetable',()=>state.tab==='court-timetable'?cafeteriaFinances.schedulerLoad(true):undefined],
-   ['Shared data',()=>loadData(false,{background:true})],
+   ['Shared data',()=>loadData(false,{background:true,tables})],
    ['Cafeteria Finances',()=>Promise.all([cafeteriaFinances.load(true,true),shiftHandover.load(cafeteriaFinances.getDate(),true)])],
     ['Cafeteria Payments',()=>state.staff?.role==='admin'?Promise.all([cafeteriaPayments.load(true),cafeteriaTodo.load(true)]):undefined],
    ['Tournament Management',()=>tournamentManagement.load(true,true)],
-   ['Private Sessions',()=>loadPrivateClients({background:true})],
-   ['Cafeteria Debts',()=>loadDebtData({background:true})],
+   ['Private Sessions',()=>loadPrivateClients({background:true,tables})],
+   ['Cafeteria Debts',()=>loadDebtData({background:true,tables})],
     ['Consignment Inventory',()=>consignmentInventory.load(true)],
    ['Overview financial totals',()=>clubInsights.loadOverview(true)],
    ['Reports and report financial totals',()=>loadReport({background:true})],
@@ -2586,6 +2635,7 @@ function staffSyncIsActive(){
 }
 function queueStaffSync(table){
  api.invalidateReadCache?.(table);
+ if(refreshPolicy.affectsMatchmakingHistory(table))markMatchHistoryDirty(!refreshPolicy.needsMatchmakingHistory(state.tab));
  if(!realtimePending)realtimeDue=Date.now()+350;
  realtimePending=true;
  if(typeof table==='string'&&table)pendingTables.add(table);
@@ -2603,6 +2653,7 @@ const staffRealtime=staffRealtimeModule.createStaffRealtime({
  getSession:api.getSession,getAccessToken:api.token,
  active:()=>Boolean(staffSyncIsActive()&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()),
  onConnected:requestVersionCheck,
+ onStatus:status=>{api.recordRealtimeStatus?.(status);if(status!=='SUBSCRIBED'){api.setReadCacheActive?.(false);requestVersionCheck()}},
  onInvalidate:(table,id)=>applyRevision(revisions.event(table,id))
 });
 function resetRevisionState(){
