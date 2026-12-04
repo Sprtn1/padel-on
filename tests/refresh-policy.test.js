@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {STAFF_SYNC_IDLE_MS,isStaffSyncActive} from '../lib/refresh-policy.js';
+import {STAFF_SYNC_IDLE_MS,isStaffSyncActive,staffRefreshFeedIndexes} from '../lib/refresh-policy.js';
 
 test('Only a visible, focused, online tab with recent input can sync',()=>{
  const active={visible:true,focused:true,online:true,lastActivityAt:1000,now:1001};
@@ -28,6 +28,7 @@ function mockAllPageClock(){
   api:{configured:true,getSession:()=>token?{access_token:'staff-session'}:null},
   state,document,Date:{now:()=>clock.value},
   staffSyncIsActive:()=>!document.hidden,
+  refreshPolicy:{staffRefreshFeedIndexes},
   idleExpired:()=>false,
   canAutoRender:()=>canPaint&&!editing,
   loadData:record('shared'),
@@ -65,26 +66,30 @@ function mockAllPageClock(){
  };
 }
 
-test('A requested sync fetches the existing page feeds',async()=>{
+test('A catch-up fetches only current page feeds and shared data',async()=>{
  const m=mockAllPageClock();
  assert.equal(await m.controller.run(),true);
  const names=m.seen.map(x=>x[0]);
- for(const category of ['shared','cafeteria','tournament','private','debts',
-  'financial-overview','reports','historical-week',
-  'payables','todo','consignment','shift-cash',
-  'order-counter','reem-items','render'])
-  assert.ok(names.includes(category),'Missing background sync: '+category);
- assert.deepEqual(m.seen.find(x=>x[0]==='shared').slice(1),
-  [false,{background:true}]);
- assert.deepEqual(m.seen.find(x=>x[0]==='cafeteria').slice(1),[true,true]);
- assert.deepEqual(m.seen.find(x=>x[0]==='shift-cash').slice(1),['2026-10-25',true]);
- assert.deepEqual(m.seen.find(x=>x[0]==='tournament').slice(1),[true,true]);
- assert.deepEqual(m.seen.find(x=>x[0]==='reports').slice(1),[{background:true}]);
- assert.ok(names.includes('render'),'Active view is repainted');
+ assert.ok(names.includes('shared'));
+ assert.ok(names.includes('historical-week'));
+ for(const unrelated of ['cafeteria','tournament','private','debts','reports','payables','todo','consignment','order-counter','reem-items'])assert.ok(!names.includes(unrelated),unrelated);
  assert.equal(m.controller.busy(),false);
- assert.equal(m.warnings.length,0);
 });
-
+test('Known table changes skip unrelated feeds, and unknown events safely catch up',async()=>{
+ const m=mockAllPageClock();m.state.tab='court-timetable';
+ assert.equal(await m.controller.run(['consignment_items']),true);
+ assert.equal(m.seen.length,0);
+ assert.equal(await m.controller.run(['padel_court_reservations']),true);
+ assert.ok(m.seen.some(([n])=>n==='timetable'));
+ assert.ok(!m.seen.some(([n])=>['cafeteria','private','reports','tournament'].includes(n)));
+ assert.ok(staffRefreshFeedIndexes('debts',['unrecognized']).includes(6));
+});
+test('Visible passive timetable stays connected without input, hidden or offline stops',()=>{
+ const status={visible:true,focused:false,online:true,lastActivityAt:0,now:999999,passiveDisplay:true};
+ assert.equal(isStaffSyncActive(status),true);
+ assert.equal(isStaffSyncActive({...status,visible:false}),false);
+ assert.equal(isStaffSyncActive({...status,online:false}),false);
+});
 test('All-page sync preserves focused forms, skips hidden tabs, and respects authentication',async()=>{
  const m=mockAllPageClock();
  m.setEditing(true);
@@ -126,11 +131,12 @@ test('Parallel refresh starts other page reads even when shared data is slow',as
  let release;
  m.setSlowLoad(new Promise(resolve=>{release=resolve}));
  m.clock.value=30_000;
+ m.state.tab='dashboard';
  const work=m.controller.run();
  await new Promise(resolve=>setImmediate(resolve));
  assert.ok(m.seen.some(([name])=>name==='cafeteria'),
   'Independent pages must not wait for the shared tables to finish');
- assert.ok(m.seen.some(([name])=>name==='tournament'));
+ assert.ok(!m.seen.some(([name])=>name==='tournament'));
  release();
  assert.equal(await work,true);
  assert.ok(m.seen.some(([name])=>name==='render'));
@@ -171,7 +177,7 @@ test('The app only fetches on changes or return from inactivity, not elapsed tim
    invalidate=options.onInvalidate;
    return {tick(){},resume(){calls.push('connect');},stop(){calls.push('disconnect');}};
   }},
-  api:{getSession:()=>({access_token:'staff'})},state:{staff:{},modal:null,loading:false},
+  api:{getSession:()=>({access_token:'staff'})},state:{staff:{},modal:null,loading:false,tab:'team'},
   canAutoRender:()=>false,idleExpired:()=>false,checkStaffInactivity(){},syncSolarTheme(){},
   refreshStaffData:async()=>{calls.push('read');return true;}
  };
