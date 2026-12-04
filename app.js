@@ -476,7 +476,7 @@ function globalSearchCandidates(){
  }
  if(state.debtLoaded&&!state.debtError){
   for(const p of state.debtPeople.filter(p=>!p.deleted_at)){
-   out.push({kind:'debt',id:p.id,title:p.name,sub:'Cafeteria Debts · '+searchBalance(debtOutstanding(p.id))+(p.active?'':' · Inactive'),keywords:'debt account customer',phone:p.contact||p.phone});
+   out.push({kind:'debt',id:p.id,title:p.name,sub:'Cafeteria Debts · '+searchBalance(debtOutstanding(p.id))+(p.active?'':' · Inactive'),keywords:'debt account customer client',phone:p.contact||p.phone});
   }
  }
  const cached=cafeteriaFinances.searchSnapshot?.()||{date:today(),transactions:[],reservations:[]};
@@ -523,7 +523,7 @@ function globalSearchResultsHTML(){
   content+=results.length?kinds.map(k=>title(smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k)+results.filter(c=>c.kind===k).map(c=>searchResultHTML(c,index++)).join('')) .join(''):'<div class="global-search-hint">No matches in the searched categories. Try another name or Search Everywhere.</div>';
  }
  const missing=!state.privateLoaded||!state.debtLoaded;
- if(missing||state.privateLoading||state.debtLoading)content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'For balance and status filters, <button type="button" class="smart-search-link" data-action="global-search-load">Load account directories</button>')+'</div>';
+ if((!q||/\b(unpaid|owing|credit|settled|balance|balances)\b/i.test(q))&&(missing||state.privateLoading||state.debtLoading))content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'Balance and status filters require account balances. <button type="button" class="smart-search-link" data-action="global-search-load">Load account balances</button>')+'</div>';
  if(q){
   const scopes=smartSearch.historicalSearchScope(q,searchCategory,searchEverywhere);
   if(!scopes.includes('all'))content+='<div class="global-search-hint">Searching '+esc(scopes.map(k=>smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k).join(', '))+' first. <button type="button" class="smart-search-link" data-action="global-search-everywhere">Search Everywhere</button></div>';

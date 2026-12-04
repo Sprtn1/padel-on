@@ -57,3 +57,17 @@ test('intelligent scopes reduce requests and preserve full historical fallback',
  assert.deepEqual(plan('Internet','all',{onlyTables:['whish_ledger_entries']}),['whish_ledger_entries']);
  assert.equal(HISTORY_PAGE_SIZE,20);assert.equal(HISTORY_DEBOUNCE_MS,1000);assert.equal(HISTORY_CACHE_TTL,300000);
 });
+
+test('category plurals, wireless synonyms and balance filters do not cause false matches',()=>{
+ const day='2026-12-04',add=()=>day;
+ const plan=(q,k='all')=>historicalSearchRequests(q,k,day,add,{role:'staff'});
+ const rental=new URL('https://example.test/'+plan('racket rentals')[0].path).searchParams.get('and');
+ assert.match(rental,/category\.ilike\.\*rental\*/);
+ assert.doesNotMatch(rental,/\*rentals\*/);
+ const wifi=new URL('https://example.test/'+plan('wifi')[0].path).searchParams.get('and');
+ assert.match(wifi,/name\.ilike\.\*internet\*/);
+ assert.deepEqual(plan('unpaid clients'),[]);
+ const court=new URL('https://example.test/'+plan('court 2 today')[0].path).searchParams;
+ assert.equal(court.get('business_date'),'eq.2026-12-04');
+ assert.doesNotMatch(court.get('and'),/ilike\.\*court\*/);
+});
