@@ -442,9 +442,16 @@ function globalSearchCandidates(){
  }
  return out;
 }
+function searchHighlight(value){
+ const raw=String(value??''),terms=state.globalSearchQuery.trim().split(/\s+/).filter(t=>t.length>=2).slice(0,8);
+ if(!terms.length)return esc(raw);
+ const pattern=terms.map(t=>t.replace(/[.*+?^$(){}|[\]\\]/g,'\\function searchResultHTML(c,index=0){')).join('|');
+ const re=new RegExp('('+pattern+')','giu');
+ return raw.split(re).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('');
+}
 function searchResultHTML(c,index=0){
  const icons={team:'users',other:'gift',private:'users',debt:'wallet',reservation:'calendar',transaction:'coins',page:'grid',action:'spark'};
- return '<button type="button" class="global-search-result'+(searchCursor===index?' search-selected':'')+'" data-action="global-search-open-result" data-kind="'+esc(c.kind)+'" data-id="'+esc(c.id)+'"><span class="global-search-result-icon">'+icon(c.ico||icons[c.kind]||'search')+'</span><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.sub)+'</small></span>'+icon('arrow')+'</button>';
+ return '<button type="button" class="global-search-result'+(searchCursor===index?' search-selected':'')+'" data-action="global-search-open-result" data-kind="'+esc(c.kind)+'" data-id="'+esc(c.id)+'"><span class="global-search-result-icon">'+icon(c.ico||icons[c.kind]||'search')+'</span><span><strong>'+searchHighlight(c.title)+'</strong><small>'+searchHighlight(c.sub)+'</small></span>'+icon('arrow')+'</button>';
 }
 function globalSearchResultsHTML(){
  const q=state.globalSearchQuery.trim(),candidates=globalSearchCandidates();
@@ -476,7 +483,7 @@ function searchPinned(){try{return JSON.parse(localStorage.getItem('po-search-pi
 function toggleSearchPin(){const pins=searchPinned(),tab=state.tab;if(!canAccessTab(tab,state.staff.role))return;try{localStorage.setItem('po-search-pins:'+searchOwner,JSON.stringify(pins.includes(tab)?pins.filter(x=>x!==tab):[tab,...pins].slice(0,8)))}catch{}}
 function updateGlobalSearchResults(){
  const box=document.getElementById('global-search-results');
- if(box&&state.globalSearchOpen){box.innerHTML=globalSearchResultsHTML();searchCursor=-1;}
+ if(box&&state.globalSearchOpen){searchCursor=-1;box.innerHTML=globalSearchResultsHTML();}
 }
 function globalSearchOverlay(){
  if(!state.globalSearchOpen)return '';
@@ -1618,8 +1625,8 @@ function formActions(text,danger=false){return `<div class="modal-actions">${btn
 function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();setTimeout(()=>{document.querySelector('#modal-root .form-input')?.focus();updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
- searchOwner='';searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ searchOwner='';searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;
@@ -2076,7 +2083,8 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'global-search-open':
   if(!state.staff||!api.getSession()?.access_token)throw Error('Sign in before searching.');
   resetSearchSession();searchCategory='all';searchCursor=-1;
-  state.modal=null;state.globalSearchOpen=true;state.globalSearchQuery='';
+  if(state.modal)throw Error('Close the current dialog before searching.');
+  state.globalSearchOpen=true;state.globalSearchQuery='';
   render();
   document.getElementById('global-search-input')?.focus();break;
  case 'global-search-filter':
@@ -2117,7 +2125,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    state.tab='court-timetable';render();window.scrollTo({top:0,behavior:'instant'});await cafeteriaFinances.openSearchReservation(id,candidate.sport,candidate.date);break;
   }
   if(kind==='transaction'){
-   await navigateToTab('cafeteria-finances');break;
+   state.tab='cafeteria-finances';render();await cafeteriaFinances.openSearchTransaction(id,candidate.date);break;
   }
   if(kind==='team'){
    state.tab='team';state.teamSearch=candidate.title;state.teamCategoryFilter='all';state.teamFilter='all';
@@ -2623,7 +2631,7 @@ document.addEventListener('keydown',e=>{
   const rows=[...app.querySelectorAll('.global-search-result')];
   if(rows.length){e.preventDefault();
    if(e.key==='Enter'){rows[Math.max(0,searchCursor)]?.click();return;}
-   searchCursor=(searchCursor+(e.key==='ArrowDown'?1:searchCursor<0?0:-1)+rows.length)%rows.length;
+   searchCursor=searchCursor<0?(e.key==='ArrowDown'?0:rows.length-1):(searchCursor+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length;
    rows.forEach((row,i)=>row.classList.toggle('search-selected',i===searchCursor));rows[searchCursor]?.scrollIntoView({block:'nearest'});return;
   }
  }
@@ -2674,8 +2682,8 @@ async function refreshStaffData(tables=null){
    ["Reem's Items List",()=>reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)]
   ];
   const openTab=state.tab;
-  const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,state.globalSearchOpen&&(state.privateLoaded||state.debtLoaded));
-  if(state.globalSearchOpen&&(!tables||tables.includes('padel_court_reservations'))){searchRemote=[];searchRemoteKey='';}
+  const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,false);
+  if(state.globalSearchOpen&&(!tables||tables.includes('padel_court_reservations'))){searchRemote=[];searchRemoteKey='';searchGeneration++;searchRemoteBusy=false;}
   if(!selected.length)return true;
   const requests=selected.map(index=>Promise.resolve().then(feeds[index][1]));
   const visibleRequests=requests.filter((_,i)=>selected[i]!==1);
@@ -2688,7 +2696,7 @@ async function refreshStaffData(tables=null){
     console.warn('Auto-refresh failed: '+feeds[selected[i]][0],results[i].reason);
   }
   if(!api.getSession()?.access_token||idleLogoutStarted)return false;
-  updateGlobalSearchResults();
+  if(state.globalSearchOpen)updateGlobalSearchResults();
   // Only repaint when no draft, search field, or input is being edited.
   if(api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender()){render();refreshPaintPending=false;}
   else refreshPaintPending=true;

@@ -130,7 +130,7 @@ try{
  console.log('PASS: staggered card motion, chart reveal, reduced motion, unchanged booking geometry and displayed values.');
  assert.match(appSource,/const \[[\s\S]*?\] = await Promise\.all\(\[/,
   'Independent app modules must download in parallel');
- assert.ok(appSource.indexOf('if(earlyPaint){')<appSource.indexOf("api.listAll('team_members')"),
+ assert.ok(appSource.indexOf('if(earlyPaint){')>=0&&appSource.indexOf('if(earlyPaint){')<appSource.indexOf("readDataset('team_members'")&&appSource.indexOf("readDataset('team_members'")>=0,
   'Authenticated page shell must render before unrelated shared queries finish');
  console.log('PASS: cold start, compact returning-tab progress, concurrent imports, early shell, navigation, reduced motion.');
 }finally{await browser.close();}
