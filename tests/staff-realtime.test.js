@@ -32,3 +32,15 @@ test('closed subscriptions back off and stale asynchronous SDK startup is ignore
  now=2001;c.tick();await flush();assert.equal(sdk.clients.length,2);
  c.stop();c.tick();enabled=false;c.stop();await flush();assert.equal(sdk.clients.length,2);
 });
+
+test('vendored SDK exposes the supported client and token callback without opening a network connection',async()=>{
+ await import('../vendor/supabase-2.117.1.js');
+ assert.equal(typeof globalThis.supabase?.createClient,'function');
+ const client=globalThis.supabase.createClient('https://example.supabase.co','test-public-key',{accessToken:async()=> 'test-token'});
+ assert.equal(typeof client.realtime.setAuth,'function');
+ await client.realtime.setAuth('test-token');
+ const channel=client.channel('test');
+ assert.equal(typeof channel.on,'function');
+ assert.equal(typeof channel.subscribe,'function');
+ client.realtime.disconnect();
+});
