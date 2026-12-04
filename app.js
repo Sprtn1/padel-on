@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -31,7 +31,8 @@ const [
  import(`./lib/date.js?v=${assetVersion}`),
  import(`./lib/other-benefits.js?v=${assetVersion}`),
  import(`./lib/private-history.js?v=${assetVersion}`),
- import(`./lib/staff-realtime.js?v=${assetVersion}`)
+ import(`./lib/staff-realtime.js?v=${assetVersion}`),
+ import(`./lib/sync-revisions.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -2110,7 +2111,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-void-entry':if(state.staff?.role!=='admin')throw Error('Only admins can correct financial entries.');if(!state.privateEntries.some(e=>e.id===id))throw Error('Entry not found.');openModal('private-void',id);break;
  case 'private-export':exportPrivateClientCSV();break;
- case 'refresh':if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+ case 'refresh':api.invalidateReadCache();if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -2573,29 +2574,63 @@ setInterval(()=>{
  }
 },30000);
 // These are tab-local signals. The shared six-hour sign-out clock is separate.
-let lastSyncActivity=Date.now(),staffSyncWasActive=false;
+let staffSyncWasActive=false;
 let realtimePending=false,realtimeDue=0,realtimePumping=false;
 let pendingTables=new Set(),pendingCatchUp=false;
+const revisions=revisionModule.createRevisionTracker();
+let revisionBusy=false,revisionDue=0,revisionOwner=null,revisionEpoch=0;
+const VERSION_INTERVAL=300000,RECONNECT_CHECK_MIN=30000;
+let lastVersionCheck=-Infinity,revisionFailures=0;
 function staffSyncIsActive(){
- return refreshPolicy.isStaffSyncActive({
-  visible:!document.hidden,focused:document.hasFocus(),online:navigator.onLine!==false,
-  lastActivityAt:lastSyncActivity,now:Date.now(),passiveDisplay:state.tab==='court-timetable'
- });
+ return refreshPolicy.isStaffSyncActive({visible:!document.hidden,online:navigator.onLine!==false});
 }
 function queueStaffSync(table){
+ api.invalidateReadCache?.(table);
  if(!realtimePending)realtimeDue=Date.now()+350;
  realtimePending=true;
  if(typeof table==='string'&&table)pendingTables.add(table);
  else pendingCatchUp=true;
 }
+function applyRevision(result){
+ if(!result.changed)return;
+ if(result.tables)for(const table of result.tables)queueStaffSync(table);
+ else queueStaffSync();
+}
+function requestVersionCheck(){
+ revisionDue=Math.min(revisionDue,Math.max(Date.now(),lastVersionCheck+RECONNECT_CHECK_MIN));
+}
 const staffRealtime=staffRealtimeModule.createStaffRealtime({
- getSession:api.getSession,
+ getSession:api.getSession,getAccessToken:api.token,
  active:()=>Boolean(staffSyncIsActive()&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()),
- onInvalidate:queueStaffSync
+ onConnected:requestVersionCheck,
+ onInvalidate:(table,id)=>applyRevision(revisions.event(table,id))
 });
+function resetRevisionState(){
+ revisionEpoch++;revisionOwner=null;revisions.reset();lastVersionCheck=-Infinity;revisionDue=0;revisionFailures=0;
+ api.setReadCacheActive?.(false);api.invalidateReadCache?.();
+ realtimePending=false;pendingTables.clear();pendingCatchUp=false;refreshPaintPending=false;
+}
+async function checkStaffVersions(){
+ const auth=api.getSession();
+ if(!auth?.access_token||!state.staff||idleLogoutStarted||idleExpired())return;
+ const owner=auth.user?.id||state.staff.id||state.staff.email;
+ if(revisionOwner!==owner){resetRevisionState();revisionOwner=owner;}
+ if(revisionBusy||Date.now()<revisionDue||!staffSyncIsActive()||working||state.loading||state.modal)return;
+ revisionBusy=true;const epoch=revisionEpoch;lastVersionCheck=Date.now();revisionDue=lastVersionCheck+VERSION_INTERVAL;
+ try{
+  const rows=await api.request('GET','staff_sync_events?select=id,source_table&order=id.desc&limit=128');
+  if(epoch!==revisionEpoch||!staffSyncIsActive()||!api.getSession()?.access_token)return;
+  applyRevision(revisions.reconcile(rows));api.setReadCacheActive?.(true);revisionFailures=0;
+ }catch(err){
+  if(epoch!==revisionEpoch)return;
+  api.setReadCacheActive?.(false);api.invalidateReadCache?.();
+  revisionDue=Date.now()+Math.min(VERSION_INTERVAL,30000*2**Math.min(revisionFailures++,4));
+  console.warn('Staff version check failed',err);
+ }finally{revisionBusy=false}
+}
 async function pumpStaffSync(){
  if(!api.getSession()?.access_token||!state.staff||idleLogoutStarted||idleExpired()){
-  realtimePending=false;pendingTables.clear();pendingCatchUp=false;refreshPaintPending=false;return;
+  if(revisionOwner!==null)resetRevisionState();return;
  }
  if(!staffSyncIsActive())return;
  if(refreshPaintPending&&!allDataRefreshBusy&&!working&&!state.loading&&canAutoRender()){
@@ -2606,56 +2641,36 @@ async function pumpStaffSync(){
  const tables=pendingCatchUp?null:[...pendingTables];
  realtimePending=false;pendingTables.clear();pendingCatchUp=false;realtimePumping=true;
  const restore=()=>{if(tables)for(const table of tables)queueStaffSync(table);else queueStaffSync()};
- try{if(!await refreshStaffData(tables))restore()}
- catch(err){console.warn('Realtime data refresh failed',err);restore();realtimeDue=Date.now()+2000}
+ try{if(!await refreshStaffData(tables)){restore();realtimeDue=Date.now()+5000}}
+ catch(err){console.warn('Realtime data refresh failed',err);restore();realtimeDue=Date.now()+30000}
  finally{realtimePumping=false}
 }
-function syncStaffPresence({catchUp=false}={}){
+function syncStaffPresence(){
  const active=staffSyncIsActive();
- if(!active){
-  if(staffSyncWasActive)staffRealtime.stop();
-  staffSyncWasActive=false;
-  return;
- }
+ if(!active){if(staffSyncWasActive)pauseStaffSync();return}
  if(!staffSyncWasActive){
   staffSyncWasActive=true;
-  if(catchUp&&state.staff&&api.getSession()?.access_token&&!idleExpired())queueStaffSync();
+  requestVersionCheck();
   staffRealtime.resume();
  }
 }
-function resumeStaffSync(){
- checkStaffInactivity();
- if(!staffSyncIsActive())pauseStaffSync();
- if(!document.hidden&&document.hasFocus())lastSyncActivity=Date.now();
- syncStaffPresence({catchUp:true});
-}
+function resumeStaffSync(){checkStaffInactivity();syncStaffPresence();}
 function pauseStaffSync(){
- staffSyncWasActive=false;
- staffRealtime.stop();
-}
-for(const eventName of ['pointerdown','pointermove','keydown','wheel','touchstart','scroll']){
- window.addEventListener(eventName,event=>{
-  if(!event.isTrusted||document.hidden||!document.hasFocus())return;
-  const wasActive=staffSyncIsActive();
-  lastSyncActivity=Date.now();
-  // Input can arrive just after the deadline, before the next socket tick.
-  if(!wasActive||!staffSyncWasActive){pauseStaffSync();syncStaffPresence({catchUp:true});}
- },{passive:true,capture:true});
+ staffSyncWasActive=false;staffRealtime.stop();api.setReadCacheActive?.(false);
 }
 setInterval(()=>{
  syncStaffPresence();
  if(!staffSyncWasActive)return;
  staffRealtime.tick();
+ void checkStaffVersions().catch(err=>console.warn('Version pump failed',err));
  void pumpStaffSync().catch(err=>console.warn('Sync pump failed',err));
 },500);
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){pauseStaffSync();return;}
- syncSolarTheme();
- resumeStaffSync();
+ syncSolarTheme();resumeStaffSync();
 });
 window.addEventListener('focus',resumeStaffSync);
-window.addEventListener('blur',()=>{if(state.tab!=='court-timetable')pauseStaffSync()});
 window.addEventListener('pageshow',resumeStaffSync);
 window.addEventListener('pagehide',pauseStaffSync);
-window.addEventListener('online',()=>syncStaffPresence({catchUp:true}));
+window.addEventListener('online',resumeStaffSync);
 window.addEventListener('offline',pauseStaffSync);

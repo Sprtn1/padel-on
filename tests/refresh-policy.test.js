@@ -3,14 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {STAFF_SYNC_IDLE_MS,isStaffSyncActive,staffRefreshFeedIndexes} from '../lib/refresh-policy.js';
 
-test('Only a visible, focused, online tab with recent input can sync',()=>{
+test('Visible online tabs stay live without focus or recent input',()=>{
  const active={visible:true,focused:true,online:true,lastActivityAt:1000,now:1001};
  assert.equal(isStaffSyncActive(active),true);
- for(const key of ['visible','focused','online'])
-  assert.equal(isStaffSyncActive({...active,[key]:false}),false,key);
- assert.equal(isStaffSyncActive({...active,now:1000+STAFF_SYNC_IDLE_MS-1}),true);
- for(const now of [999,1000+STAFF_SYNC_IDLE_MS,Infinity,NaN])
-  assert.equal(isStaffSyncActive({...active,now}),false,String(now));
+ for(const key of ['visible','online'])assert.equal(isStaffSyncActive({...active,[key]:false}),false,key);
+ assert.equal(isStaffSyncActive({...active,focused:false,now:1000+STAFF_SYNC_IDLE_MS*10}),true);
 });
 
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
@@ -160,24 +157,24 @@ test('Realtime repaint prioritizes the visible feed instead of waiting for unrel
  release();assert.equal(await work,true);
 });
 
-test('The app only fetches on changes or return from inactivity, not elapsed time',async()=>{
+test('Visible idle tabs do not reconnect or bulk refresh; unchanged version checks stay lightweight',async()=>{
  const from=source.indexOf('// These are tab-local signals.');
- const end=source.indexOf("window.addEventListener('offline',pauseStaffSync);",from);
- assert.ok(from>=0&&end>from);
- const snippet=source.slice(from,end)+"window.addEventListener('offline',pauseStaffSync);";
+ const snippet=source.slice(from);
  const tickers=[],listeners=new Map(),calls=[];
- let now=1,focused=true,invalidate;
+ let now=1,invalidate,connected;
  const listen=(name,fn)=>listeners.set(name,fn);
  const win={addEventListener:listen};
- const doc={hidden:false,hasFocus:()=>focused,addEventListener:listen};
+ const doc={hidden:false,addEventListener:listen};
  const args={
   Date:{now:()=>now},window:win,document:doc,navigator:{onLine:true},
   setInterval:fn=>tickers.push(fn),refreshPolicy:{isStaffSyncActive},
+  revisionModule:{createRevisionTracker:()=>{let initial=true;return {reset(){initial=true},reconcile(){const changed=initial;initial=false;return {changed,tables:null}},event:table=>({changed:true,tables:[table]})}}},
   staffRealtimeModule:{createStaffRealtime:options=>{
-   invalidate=options.onInvalidate;
-   return {tick(){},resume(){calls.push('connect');},stop(){calls.push('disconnect');}};
+   invalidate=options.onInvalidate;connected=options.onConnected;
+   return {tick(){},resume(){calls.push('connect');connected()},stop(){calls.push('disconnect');}};
   }},
-  api:{getSession:()=>({access_token:'staff'})},state:{staff:{},modal:null,loading:false,tab:'team'},
+  api:{getSession:()=>({access_token:'staff',user:{id:'u'}}),request:async()=>{calls.push('version');return []},invalidateReadCache(){},setReadCacheActive(){}},
+  state:{staff:{id:'u'},modal:null,loading:false,tab:'team'},
   canAutoRender:()=>false,idleExpired:()=>false,checkStaffInactivity(){},syncSolarTheme(){},
   refreshStaffData:async()=>{calls.push('read');return true;}
  };
@@ -185,39 +182,17 @@ test('The app only fetches on changes or return from inactivity, not elapsed tim
   let idleLogoutStarted=false,refreshPaintPending=false,allDataRefreshBusy=false,working=false;
   ${snippet}
  `)(...Object.values(args));
- const tick=async time=>{now=time;tickers.forEach(run=>run());await Promise.resolve();};
- const reads=()=>calls.filter(v=>v==='read').length;
- await tick(1);
- await tick(30_001);
- await tick(60_001);
- assert.equal(reads(),0,'Elapsed time is not a refresh trigger');
- invalidate();
- await tick(60_501);
- assert.equal(reads(),1,'Active tab receives changes promptly');
- focused=false;listeners.get('blur')();
- invalidate();
- await tick(90_001);
- assert.equal(reads(),1,'An unfocused tab cannot fetch');
- focused=true;listeners.get('focus')();
- listeners.get('visibilitychange')();
- await tick(90_501);
- assert.equal(reads(),2,'Repeated return signals produce one catch-up');
- await tick(90_001+STAFF_SYNC_IDLE_MS);
- assert.equal(calls.at(-1),'disconnect','A visible but idle tab stops listening');
- invalidate();
- await tick(90_501+STAFF_SYNC_IDLE_MS);
- assert.equal(reads(),2,'Even a pending change cannot fetch while idle');
- listeners.get('online')();
- await tick(90_901+STAFF_SYNC_IDLE_MS);
- assert.equal(reads(),2,'A network change is not staff activity');
- listeners.get('keydown')({isTrusted:false});
- await tick(91_001+STAFF_SYNC_IDLE_MS);
- assert.equal(reads(),2,'Synthetic input does not wake the tab');
- listeners.get('keydown')({isTrusted:true});
- await tick(91_501+STAFF_SYNC_IDLE_MS);
- assert.equal(reads(),3,'Genuine input catches up immediately after idle');
+ const tick=async time=>{now=time;tickers.forEach(run=>run());await new Promise(resolve=>setImmediate(resolve));};
+ const count=type=>calls.filter(v=>v===type).length;
+ await tick(1);await tick(501);
+ assert.equal(count('read'),1);assert.equal(count('version'),1);
+ await tick(120001);await tick(240001);
+ assert.equal(count('read'),1);assert.equal(count('connect'),1);
+ await tick(300501);await tick(301001);
+ assert.equal(count('version'),2);assert.equal(count('read'),1);
+ invalidate('team_members',1);await tick(301501);assert.equal(count('read'),2);
  doc.hidden=true;listeners.get('visibilitychange')();
- invalidate();
- await tick(92_001+STAFF_SYNC_IDLE_MS);
- assert.equal(reads(),3,'A hidden tab cannot fetch');
+ await tick(700001);assert.equal(count('version'),2);assert.equal(count('disconnect'),1);
+ doc.hidden=false;listeners.get('visibilitychange')();await tick(700501);await tick(701001);
+ assert.equal(count('version'),3);assert.equal(count('read'),2);
 });

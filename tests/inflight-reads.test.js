@@ -37,7 +37,7 @@ test('Rejected reads are removed so a later polling cycle can retry',async()=>{
  assert.equal(await join('cashbook',async()=>42),42);
 });
 
-test('Supabase client uses session-isolated in-flight deduplication, not persistent data caching',()=>{
+test('Supabase client uses session-isolated in-flight deduplication and bounded memory-only caching',()=>{
  const src=readFileSync(new URL('../lib/api.js',import.meta.url),'utf8');
  assert.match(src,/coalesceListAll\(key,async\(\)=>/);
  assert.match(src,/session\?\.access_token/);
