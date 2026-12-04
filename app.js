@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -32,7 +32,8 @@ const [
  import(`./lib/other-benefits.js?v=${assetVersion}`),
  import(`./lib/private-history.js?v=${assetVersion}`),
  import(`./lib/staff-realtime.js?v=${assetVersion}`),
- import(`./lib/sync-revisions.js?v=${assetVersion}`)
+ import(`./lib/sync-revisions.js?v=${assetVersion}`),
+ import(`./lib/global-search.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -404,41 +405,86 @@ function toggleDesktopSidebar(){
  control.setAttribute('aria-expanded',String(!sidebarCollapsed));
  control.innerHTML=icon(sidebarCollapsed?'chevronRight':'chevronLeft');
 }
+let searchCategory='all',searchRecent=[],searchOpened=[],searchRemote=[],searchRemoteBusy=false,searchRemoteKey='',searchRemoteError='',searchGeneration=0,searchCursor=-1,searchOwner='';
+const SEARCH_ACTIONS=[['court-timetable','Open reservations','calendar','court booking reservation'],['private-clients','Add private client','plus','new client', 'private-add-client'],['debts','Add cafeteria account','plus','new debt customer','debt-new-person'],['reports','Open daily report','download','daily report'],['cafeteria-finances','Open daily finances','coins','transaction cash whish']];
+function resetSearchSession(){
+ const owner=String(api.getSession()?.user?.id||'');
+ if(owner!==searchOwner){searchOwner=owner;searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;}
+}
+function searchBalance(n){return n>0?'unpaid owing '+amount(n):n<0?'credit '+amount(-n):'settled paid';}
 function globalSearchCandidates(){
  const out=[];
- for(const m of state.members.filter(m=>m.active))out.push({kind:'team',id:m.id,title:m.name,sub:groupLabel(m.team_category)});
- for(const p of state.special.filter(p=>p.active))out.push({kind:'other',id:p.id,title:p.name,sub:'Other Benefits'});
+ if(!state.staff||!api.getSession()?.access_token)return out;
+ for(const [id,title,ico] of [...tabs,['order-counter','Order List','list'],['reem-items',"Reem's Items List",'list']])if(canAccessTab(id,state.staff.role))out.push({kind:'page',id,title,sub:'Go to page',ico});
+ for(const [tab,title,ico,keywords,action] of SEARCH_ACTIONS)if(canAccessTab(tab,state.staff.role))out.push({kind:'action',id:title,tab,title,sub:'Quick action',ico,keywords,action});
+ for(const m of state.members.filter(m=>m.active))out.push({kind:'team',id:m.id,title:m.name,sub:groupLabel(m.team_category),keywords:m.name_ar,phone:m.phone||m.contact});
+ for(const p of state.special.filter(p=>p.active))out.push({kind:'other',id:p.id,title:p.name,sub:'Other Benefits',phone:p.phone||p.contact});
  if(state.privateLoaded&&!state.privateError){
   for(const c of state.privateClients.filter(c=>!c.deleted_at)){
-   out.push({kind:'private',id:c.id,title:c.name,sub:'Private Sessions'+(c.client_code?' · ID '+c.client_code:'')+(c.active?'':' · Inactive')});
+   const balance=privateClientBalance(c);
+   out.push({kind:'private',id:c.id,title:c.name,sub:'Private Sessions'+(c.client_code?' · ID '+c.client_code:'')+' · '+searchBalance(-balance)+(c.active?'':' · Inactive'),keywords:[c.arabic_name,c.name_ar,'client private session'].join(' '),phone:c.contact||c.phone});
   }
  }
  if(state.debtLoaded&&!state.debtError){
   for(const p of state.debtPeople.filter(p=>!p.deleted_at)){
-   out.push({kind:'debt',id:p.id,title:p.name,sub:'Cafeteria Debts'+(p.active?'':' · Inactive')});
+   out.push({kind:'debt',id:p.id,title:p.name,sub:'Cafeteria Debts · '+searchBalance(debtOutstanding(p.id))+(p.active?'':' · Inactive'),keywords:'debt account customer',phone:p.contact||p.phone});
   }
+ }
+ const cached=cafeteriaFinances.searchSnapshot();
+ const reservations=new Map([...searchRemote,...(state.privateLoaded?state.privateBookings:[]),...cached.reservations].filter(r=>r.id&&r.status!=='cancelled').map(r=>[r.id,r]));
+ for(const r of reservations.values()){
+  const client=state.privateLoaded?state.privateClients.find(c=>c.id===r.private_client_id):null;
+  const title=r.customer_name||client?.name||'Reservation',sport=r.sport||'padel',date=r.business_date;
+  out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
+ }
+ for(const r of cached.transactions.filter(r=>r.id&&!r.voided_at)){
+  out.push({kind:'transaction',id:r.id,title:r.name||'Transaction',sub:[cached.date,r.entry_type,r.payment_method||r.payment_channel,Number.isFinite(Number(r.amount_cents))?amount(Number(r.amount_cents)):''].filter(Boolean).join(' · '),date:cached.date,keywords:'cafeteria finance transaction '+(r.category_id||'')});
  }
  return out;
 }
-function globalSearchResultsHTML(){
- const q=state.globalSearchQuery.trim().toLowerCase();
- if(!q)return '<div class="global-search-hint">Search team members, private clients, cafeteria accounts or other benefits by name or customer ID.</div>';
- const results=globalSearchCandidates().filter(c=>(c.title+' '+c.sub).toLowerCase().includes(q))
-  .sort((a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:'base'})).slice(0,35);
- const loading=state.privateLoading||state.debtLoading;
- return `${results.map(c=>`<button type="button" class="global-search-result" data-action="global-search-open-result" data-kind="${esc(c.kind)}" data-id="${esc(c.id)}"><span class="global-search-result-icon">${icon(c.kind==='debt'?'wallet':c.kind==='other'?'gift':'users')}</span><span><strong>${esc(c.title)}</strong><small>${esc(c.sub)}</small></span>${icon('arrow')}</button>`).join('')||'<div class="global-search-hint">No matching accounts found.</div>'}${loading?'<div class="global-search-hint">Still loading client directories…</div>':''}`;
+function searchResultHTML(c,index=0){
+ const icons={team:'users',other:'gift',private:'users',debt:'wallet',reservation:'calendar',transaction:'coins',page:'grid',action:'spark'};
+ return '<button type="button" class="global-search-result'+(searchCursor===index?' search-selected':'')+'" data-action="global-search-open-result" data-kind="'+esc(c.kind)+'" data-id="'+esc(c.id)+'"><span class="global-search-result-icon">'+icon(c.ico||icons[c.kind]||'search')+'</span><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.sub)+'</small></span>'+icon('arrow')+'</button>';
 }
+function globalSearchResultsHTML(){
+ const q=state.globalSearchQuery.trim(),candidates=globalSearchCandidates();
+ const filters='<div class="smart-search-filters" role="group" aria-label="Search categories">'+smartSearch.SEARCH_GROUPS.map(([id,label])=>'<button type="button" data-action="global-search-filter" data-kind="'+id+'" aria-pressed="'+(searchCategory===id)+'">'+esc(label)+'</button>').join('')+'</div>';
+ const title=t=>'<div class="smart-search-label">'+esc(t)+'</div>';
+ let content='',index=0;
+ if(!q&&searchCategory==='all'){
+  content+=title('Quick actions')+'<div class="smart-search-quick">'+candidates.filter(c=>c.kind==='action').map(c=>searchResultHTML(c,index++)).join('')+'</div>';
+  const pinned=searchPinned().map(id=>candidates.find(c=>c.kind==='page'&&c.id===id)).filter(Boolean);
+  if(pinned.length)content+=title('Pinned pages')+pinned.map(c=>searchResultHTML(c,index++)).join('');
+  if(searchOpened.length){const recent=searchOpened.map(k=>candidates.find(c=>c.kind+':'+c.id===k)).filter(Boolean);if(recent.length)content+=title('Recently opened')+recent.map(c=>searchResultHTML(c,index++)).join('');}
+  if(searchRecent.length)content+=title('Recent searches')+searchRecent.map(v=>'<button class="smart-search-recent" type="button" data-action="global-search-recent" data-query="'+esc(v)+'">'+icon('clock')+'<span>'+esc(v)+'</span></button>').join('');
+  content+=title('Browse pages')+candidates.filter(c=>c.kind==='page').map(c=>searchResultHTML(c,index++)).join('');
+ }else{
+  const query=smartSearch.expandSearch(q,today(),addDays);
+  const results=smartSearch.rankSearch(candidates,query,searchCategory);
+  const kinds=[...new Set(results.map(c=>c.kind))];
+  content+=results.length?kinds.map(k=>title(smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k)+results.filter(c=>c.kind===k).map(c=>searchResultHTML(c,index++)).join('')) .join(''):'<div class="global-search-hint">No matches in the currently loaded records. Try another spelling, category or date.</div>';
+ }
+ const missing=!state.privateLoaded||!state.debtLoaded;
+ if(missing||state.privateLoading||state.debtLoading)content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'Some account directories are not loaded. <button type="button" class="smart-search-link" data-action="global-search-load">Load account directories</button>')+'</div>';
+ if(q&&['all','reservation'].includes(searchCategory)){
+  const day=smartSearch.dateSearch(q,today(),addDays);
+  if(day)content+='<div class="global-search-hint"><button type="button" class="smart-search-link" data-action="global-search-date" '+(searchRemoteBusy?'disabled':'')+'>'+ (searchRemoteBusy?'Searching reservations…':'Search reservations for '+esc(day))+'</button>'+(searchRemoteError?' · '+esc(searchRemoteError):'')+'</div>';
+ }
+ return filters+'<div class="smart-search-content">'+content+'</div>';
+}
+function searchPinned(){try{return JSON.parse(localStorage.getItem('po-search-pins:'+searchOwner)||'[]').filter(x=>typeof x==='string').slice(0,8)}catch{return [];}}
+function toggleSearchPin(){const pins=searchPinned(),tab=state.tab;if(!canAccessTab(tab,state.staff.role))return;try{localStorage.setItem('po-search-pins:'+searchOwner,JSON.stringify(pins.includes(tab)?pins.filter(x=>x!==tab):[tab,...pins].slice(0,8)))}catch{}}
 function updateGlobalSearchResults(){
  const box=document.getElementById('global-search-results');
- if(box&&state.globalSearchOpen)box.innerHTML=globalSearchResultsHTML();
+ if(box&&state.globalSearchOpen){box.innerHTML=globalSearchResultsHTML();searchCursor=-1;}
 }
 function globalSearchOverlay(){
  if(!state.globalSearchOpen)return '';
- return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Search members, customers, client IDs…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer">Search is available only to signed-in PADEL ON staff.</div></section></div>`;
+ return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Search pages, people, reservations…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><button type="button" class="mobile-menu-toggle" data-action="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-drawer" aria-expanded="${mobileMenuOpen}">${icon("menu")}</button><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${btn(icon('search'),'global-search-open','btn-light btn-icon','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div></main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><button type="button" class="mobile-menu-toggle" data-action="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-drawer" aria-expanded="${mobileMenuOpen}">${icon("menu")}</button><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div></main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -1572,6 +1618,7 @@ function formActions(text,danger=false){return `<div class="modal-actions">${btn
 function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();setTimeout(()=>{document.querySelector('#modal-root .form-input')?.focus();updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
+ searchOwner='';searchRecent=[];searchOpened=[];searchRemote=[];searchRemoteKey='';searchRemoteError='';searchRemoteBusy=false;searchGeneration++;
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
@@ -2028,16 +2075,50 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'global-search-open':
   if(!state.staff||!api.getSession()?.access_token)throw Error('Sign in before searching.');
+  resetSearchSession();searchCategory='all';searchCursor=-1;
   state.modal=null;state.globalSearchOpen=true;state.globalSearchQuery='';
   render();
-  document.getElementById('global-search-input')?.focus();
-  loadClubSources();break;
+  document.getElementById('global-search-input')?.focus();break;
+ case 'global-search-filter':
+  searchCategory=smartSearch.SEARCH_GROUPS.some(g=>g[0]===target.dataset.kind)?target.dataset.kind:'all';searchCursor=-1;updateGlobalSearchResults();document.getElementById('global-search-input')?.focus();break;
+ case 'global-search-recent':
+  state.globalSearchQuery=target.dataset.query||'';searchCategory='all';document.getElementById('global-search-input').value=state.globalSearchQuery;updateGlobalSearchResults();document.getElementById('global-search-input')?.focus();break;
+ case 'global-search-pin':toggleSearchPin();render();break;
+ case 'global-search-load':
+  if(!state.staff||!api.getSession()?.access_token)break;
+  await Promise.all([!state.privateLoaded?loadPrivateClients():null,!state.debtLoaded?loadDebtData():null]);updateGlobalSearchResults();break;
+ case 'global-search-date':{
+  const day=smartSearch.dateSearch(state.globalSearchQuery,today(),addDays);
+  if(!day||searchRemoteBusy||!state.staff||!api.getSession()?.access_token)break;
+  if(searchRemoteKey===day){updateGlobalSearchResults();break;}
+  const generation=++searchGeneration,owner=searchOwner;
+  searchRemoteBusy=true;searchRemoteError='';updateGlobalSearchResults();
+  try{
+   const rows=await api.request('GET','padel_court_reservations?select=id,customer_name,private_client_id,business_date,sport,court_number,booking_start_time,status,booking_type&business_date=eq.'+encodeURIComponent(day)+'&status=neq.cancelled&order=booking_start_time.asc&limit=200');
+   if(generation===searchGeneration&&owner===api.getSession()?.user?.id){searchRemote=rows;searchRemoteKey=day;}
+  }catch(err){if(generation===searchGeneration)searchRemoteError='Unable to load reservations. Try again.';}
+  finally{if(generation===searchGeneration){searchRemoteBusy=false;updateGlobalSearchResults();}}break;
+ }
  case 'global-search-close':closeGlobalSearch();break;
  case 'global-search-open-result':{
   const kind=target.dataset.kind;
   const candidate=globalSearchCandidates().find(x=>x.kind===kind&&x.id===id);
   if(!candidate)throw Error('Search result is no longer available.');
+  searchRecent=smartSearch.rememberSearch(searchRecent,state.globalSearchQuery);
+  searchOpened=smartSearch.rememberSearch(searchOpened,kind+':'+id);
+  if(kind==='page'||kind==='action'){
+   const tab=kind==='page'?id:candidate.tab;
+   await navigateToTab(tab);
+   if(candidate.action&&state.tab===tab)await handleAction({dataset:{action:candidate.action}});
+   break;
+  }
   state.globalSearchOpen=false;state.globalSearchQuery='';state.modal=null;
+  if(kind==='reservation'){
+   state.tab='court-timetable';render();window.scrollTo({top:0,behavior:'instant'});await cafeteriaFinances.openSearchReservation(id,candidate.sport,candidate.date);break;
+  }
+  if(kind==='transaction'){
+   await navigateToTab('cafeteria-finances');break;
+  }
   if(kind==='team'){
    state.tab='team';state.teamSearch=candidate.title;state.teamCategoryFilter='all';state.teamFilter='all';
    state.historyWeek=weekStart(today());
@@ -2048,7 +2129,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   }else if(kind==='debt'){
    state.tab='debts';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
   }else if(kind==='other'){
-   state.tab='other';
+   state.tab='other';state.otherSearch=candidate.title;state.otherFilter='all';
   }
   render();window.scrollTo({top:0,behavior:'instant'});focusPageHeading();break;
  }
@@ -2379,7 +2460,7 @@ document.addEventListener('input',e=>{
   return;
  }
  if(e.target.id==='global-search-input'){
-  state.globalSearchQuery=e.target.value;
+  state.globalSearchQuery=e.target.value;searchCursor=-1;
   updateGlobalSearchResults();return;
  }
  if(e.target.name==='client_code'&&e.target.closest('form[data-save="save-private-client"]'))validatePrivateClientIdInput();
@@ -2538,6 +2619,14 @@ document.addEventListener('keydown',e=>{
   }
   return;
  }
+ if(state.globalSearchOpen&&['ArrowDown','ArrowUp','Enter'].includes(e.key)&&document.activeElement?.id==='global-search-input'){
+  const rows=[...app.querySelectorAll('.global-search-result')];
+  if(rows.length){e.preventDefault();
+   if(e.key==='Enter'){rows[Math.max(0,searchCursor)]?.click();return;}
+   searchCursor=(searchCursor+(e.key==='ArrowDown'?1:searchCursor<0?0:-1)+rows.length)%rows.length;
+   rows.forEach((row,i)=>row.classList.toggle('search-selected',i===searchCursor));rows[searchCursor]?.scrollIntoView({block:'nearest'});return;
+  }
+ }
  if(e.key==='Escape'&&mobileMenuOpen){setMobileMenuOpen(false);return;}
  if(e.key==='Escape'&&state.globalSearchOpen){closeGlobalSearch();return;}
  if(e.key==='Escape'&&state.modal)closeModal();
@@ -2585,7 +2674,8 @@ async function refreshStaffData(tables=null){
    ["Reem's Items List",()=>reemItems.reemRefreshSharedCatalog(state.staff?.id||state.staff?.email,api)]
   ];
   const openTab=state.tab;
-  const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,state.globalSearchOpen);
+  const selected=refreshPolicy.staffRefreshFeedIndexes(openTab,tables,state.globalSearchOpen&&(state.privateLoaded||state.debtLoaded));
+  if(state.globalSearchOpen&&(!tables||tables.includes('padel_court_reservations'))){searchRemote=[];searchRemoteKey='';}
   if(!selected.length)return true;
   const requests=selected.map(index=>Promise.resolve().then(feeds[index][1]));
   const visibleRequests=requests.filter((_,i)=>selected[i]!==1);
@@ -2598,6 +2688,7 @@ async function refreshStaffData(tables=null){
     console.warn('Auto-refresh failed: '+feeds[selected[i]][0],results[i].reason);
   }
   if(!api.getSession()?.access_token||idleLogoutStarted)return false;
+  updateGlobalSearchResults();
   // Only repaint when no draft, search field, or input is being edited.
   if(api.getSession()?.access_token&&!idleLogoutStarted&&staffSyncIsActive()&&canAutoRender()){render();refreshPaintPending=false;}
   else refreshPaintPending=true;
