@@ -16,10 +16,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard',
   isolated+'\nreturn settingsPage();');
  return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS');
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS');
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
@@ -31,6 +31,7 @@ test('Staff Settings only show tools staff can use, not disabled administrator c
  assert.doesNotMatch(html,/Manual weekly reset/);
  assert.doesNotMatch(html,/ADMIN COMMISSION DATA/);
  assert.doesNotMatch(html,/ADMIN CUSTOMER ACCOUNTS/);
+ assert.doesNotMatch(html,/ADMIN SYNC DIAGNOSTICS/);
  assert.doesNotMatch(html,/migration required/i);
 });
 test('Administrator Settings preserve the member, reset and account controls',()=>{
@@ -39,6 +40,7 @@ test('Administrator Settings preserve the member, reset and account controls',()
  assert.match(html,/Manual weekly reset/);
  assert.match(html,/ADMIN COMMISSION DATA/);
  assert.match(html,/ADMIN CUSTOMER ACCOUNTS/);
+ assert.match(html,/ADMIN SYNC DIAGNOSTICS/);
  assert.match(html,/Order Lists/);
 });
 test('Reports and account help text avoid backend and migration jargon',()=>{

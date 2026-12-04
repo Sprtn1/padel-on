@@ -42,7 +42,7 @@ test('Monthly training page, alerts, RPCs, exports and both sync feeds are remov
  assert.match(app,/private_ledger_entries/);
  assert.match(app,/team_category/);
  assert.match(app,/rising_stars/,'Rising Stars team classification itself must remain');
- assert.match(app,/loadPrivateClients\(\{background:true\}\)/,'Private Clients sync remains');
+ assert.match(app,/loadPrivateClients\(\{background:true,tables\}\)/,'Private Clients sync remains');
  assert.match(app,/clubInsights\.loadOverview\(true\)/);
  assert.doesNotMatch(source('styles.css'),/\.training-panel\{|\.training-member\{|\.training-solo-check\{/);
 });
