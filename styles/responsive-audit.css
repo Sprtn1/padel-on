@@ -69,3 +69,34 @@
    .workspace[data-page="private-clients"] .private-training-actions select {max-width:none}
  }
 }
+
+/* Ledger rows must reserve space for readable transaction descriptions. */
+@media screen {
+ .workspace[data-page] .cafe-ledger-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:start;gap:8px 12px}
+ .workspace[data-page] .cafe-entry-description {min-width:0;word-break:normal;overflow-wrap:break-word}
+ .workspace[data-page] .cafe-entry-actions {min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+ .workspace[data-page] .cafe-entry-actions>b {white-space:nowrap}
+ .workspace[data-page] .cafe-entry-actions>small {flex:1 0 100%;max-width:100%;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:11px;line-height:1.4;color:var(--frost-text,var(--ink))}
+ .workspace[data-page] .cafe-ledger-row:has(.cafe-entry-actions>small) {grid-template-columns:minmax(0,1fr) minmax(0,42%)}
+ .workspace[data-page] .cafe-ledger-row:has(.cafe-entry-actions>small) .cafe-entry-actions>small {text-align:right}
+ @media(max-width:830px){
+  .workspace[data-page] .cafe-ledger-row,.workspace[data-page] .cafe-ledger-row:has(.cafe-entry-actions>small) {grid-template-columns:minmax(0,1fr);gap:8px}
+  .workspace[data-page] .cafe-entry-description strong {font-size:13px;line-height:1.45}
+  .workspace[data-page] .cafe-entry-description small {font-size:12px;line-height:1.45}
+  .workspace[data-page] .cafe-entry-actions {justify-content:flex-start;gap:8px}
+  .workspace[data-page] .cafe-entry-actions>b {font-size:14px}
+  .workspace[data-page] .cafe-ledger-row:has(.cafe-entry-actions>small) .cafe-entry-actions>small {text-align:left}
+  .workspace[data-page] :is(.panel-body,.form-cols,.toolbar-left,.heading-actions,.card-bottom,.private-detail-header,.private-client-heading,.debt-person-header,.cafe-category-top,.cpay-card-head,.inv-toolbar,.tm-payment-head,.activity-line,.quick-link)>* {min-width:0;max-width:100%}
+  .workspace[data-page] :is(.private-detail-header,.debt-person-header,.cafe-category-top,.cpay-card-head,.tm-payment-head,.card-bottom) {flex-wrap:wrap}
+  .workspace[data-page] :is(.activity-copy,.quick-link>div,.private-client-heading,.debt-person-header,.cpay-card-head,.tm-payment-head) {overflow-wrap:break-word;word-break:normal}
+  .workspace[data-page] :is(.card-bottom,.cpay-card-actions,.inv-form-actions,.ob-actions) .btn {white-space:normal;max-width:100%;min-width:0;word-break:normal;overflow-wrap:break-word}
+  .workspace[data-page] :is(.data-table-wrap,.tm-payment-table-scroll,.cafe-auto-payments-wrap,.inv-table-panel) {overscroll-behavior-x:contain;max-width:100%;min-width:0}
+  .workspace[data-page] .cafe-quick-fab {max-width:calc(100% - 24px);white-space:normal}
+  .workspace[data-page="cafeteria-finances"] {padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
+ }
+ @media(max-width:420px){
+  .workspace[data-page] :is(.heading-actions,.card-bottom,.cpay-card-actions,.inv-form-actions,.ob-actions) .btn {flex:1 1 125px}
+  .workspace[data-page] .po-mobile-card-table tbody td {grid-template-columns:minmax(0,1fr);gap:4px}
+  .workspace[data-page] .po-mobile-card-table tbody td:before {white-space:normal}
+ }
+}
