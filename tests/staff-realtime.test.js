@@ -97,3 +97,22 @@ test('actual vendored SDK sends a signed-in staff JWT in the WebSocket channel j
   assert.notEqual(frame[4].access_token,new URL(sockets[0].url).searchParams.get('apikey'));
  }finally{c.stop()}
 });
+
+test('Transient channel errors allow SDK recovery without creating another client',async()=>{
+ const sdk=mockSDK();let now=0,auth=session(),joins=0;
+ const c=createStaffRealtime({getSession:()=>auth,active:()=>true,loadSDK:sdk.loadSDK,onInvalidate:()=>{},onConnected:()=>joins++,now:()=>now});
+ c.tick();await flush();const first=sdk.clients[0];first.ch.notify('SUBSCRIBED');
+ first.ch.notify('TIMED_OUT');assert.equal(c.connected(),false);assert.equal(c.status(),'RETRYING');assert.equal(first.closed,false);
+ now=30000;c.tick();await flush();assert.equal(sdk.clients.length,1);
+ first.ch.notify('SUBSCRIBED');assert.equal(c.connected(),true);assert.equal(joins,2);
+ now=90001;c.tick();await flush();assert.equal(sdk.clients.length,1);c.stop();
+});
+test('Unrecovered transient channel is replaced only after recovery window and backoff',async()=>{
+ const sdk=mockSDK();let now=0,auth=session();
+ const c=createStaffRealtime({getSession:()=>auth,active:()=>true,loadSDK:sdk.loadSDK,onInvalidate:()=>{},now:()=>now});
+ c.tick();await flush();const first=sdk.clients[0];first.ch.notify('CHANNEL_ERROR',new Error('network unavailable'));
+ now=59999;c.tick();await flush();assert.equal(first.closed,false);
+ now=60000;c.tick();assert.equal(first.closed,true);
+ now=61999;c.tick();await flush();assert.equal(sdk.clients.length,1);
+ now=62000;c.tick();await flush();assert.equal(sdk.clients.length,2);c.stop();
+});
