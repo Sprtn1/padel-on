@@ -2814,7 +2814,8 @@ setInterval(()=>{
  }
 },30000);
 // These are tab-local signals. The shared six-hour sign-out clock is separate.
-let staffSyncWasActive=false;
+let staffSyncWasActive=false,hiddenSince=null;
+const REALTIME_HIDDEN_GRACE=300000;
 let realtimePending=false,realtimeDue=0,realtimePumping=false;
 let pendingTables=new Set(),pendingCatchUp=false;
 const revisions=revisionModule.createRevisionTracker();
@@ -2823,6 +2824,9 @@ const VERSION_INTERVAL=300000,RECONNECT_CHECK_MIN=30000;
 let lastVersionCheck=-Infinity,revisionFailures=0;
 function staffSyncIsActive(){
  return refreshPolicy.isStaffSyncActive({visible:!document.hidden,online:navigator.onLine!==false});
+}
+function staffSocketAllowed(){
+ return Boolean(navigator.onLine!==false&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()&&(!document.hidden||(hiddenSince!==null&&Date.now()-hiddenSince<REALTIME_HIDDEN_GRACE)));
 }
 function queueStaffSync(table){
  api.invalidateReadCache?.(table);
@@ -2842,7 +2846,7 @@ function requestVersionCheck(){
 }
 const staffRealtime=staffRealtimeModule.createStaffRealtime({
  getSession:api.getSession,getAccessToken:api.token,refreshSession:api.refresh,
- active:()=>Boolean(staffSyncIsActive()&&state.staff&&api.getSession()?.access_token&&!idleLogoutStarted&&!idleExpired()),
+ active:staffSocketAllowed,
  onConnected:requestVersionCheck,
  onStatus:status=>{
   const previous=api.getNetworkDiagnostics?.().status;
@@ -2892,9 +2896,11 @@ async function pumpStaffSync(){
  finally{realtimePumping=false}
 }
 function syncStaffPresence(){
- const active=staffSyncIsActive();
- if(!active){if(staffSyncWasActive)pauseStaffSync();return}
- if(!staffSyncWasActive){
+ if(!staffSocketAllowed()){if(staffSyncWasActive||hiddenSince!==null)pauseStaffSync();return}
+ if(document.hidden)return;
+ const returning=hiddenSince!==null;
+ hiddenSince=null;
+ if(!staffSyncWasActive||returning){
   staffSyncWasActive=true;
   requestVersionCheck();
   staffRealtime.resume();
@@ -2902,17 +2908,17 @@ function syncStaffPresence(){
 }
 function resumeStaffSync(){checkStaffInactivity();syncStaffPresence();updateSyncIndicator(api.getNetworkDiagnostics?.().status);}
 function pauseStaffSync(){
- staffSyncWasActive=false;staffRealtime.stop();api.setReadCacheActive?.(false);updateSyncIndicator('DISCONNECTED');
+ hiddenSince=null;staffSyncWasActive=false;staffRealtime.stop();api.setReadCacheActive?.(false);updateSyncIndicator('DISCONNECTED');
 }
 setInterval(()=>{
  syncStaffPresence();
- if(!staffSyncWasActive)return;
+ if(!staffSyncWasActive||!staffSyncIsActive())return;
  staffRealtime.tick();
  void checkStaffVersions().catch(err=>console.warn('Version pump failed',err));
  void pumpStaffSync().catch(err=>console.warn('Sync pump failed',err));
 },500);
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){pauseStaffSync();return;}
+ if(document.hidden){if(staffSyncWasActive&&hiddenSince===null)hiddenSince=Date.now();return;}
  syncSolarTheme();resumeStaffSync();
 });
 window.addEventListener('focus',resumeStaffSync);
