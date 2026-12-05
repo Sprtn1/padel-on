@@ -193,6 +193,10 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  assert.equal(count('version'),2);assert.equal(count('read'),1);
  invalidate('team_members',1);await tick(301501);assert.equal(count('read'),2);
  doc.hidden=true;listeners.get('visibilitychange')();
+ await tick(311501);assert.equal(count('disconnect'),0);assert.equal(count('version'),2);
+ doc.hidden=false;listeners.get('visibilitychange')();await tick(312001);
+ assert.equal(count('connect'),1);assert.equal(count('read'),2);assert.equal(count('version'),2);
+ doc.hidden=true;listeners.get('visibilitychange')();
  await tick(700001);assert.equal(count('version'),2);assert.equal(count('disconnect'),1);
  doc.hidden=false;listeners.get('visibilitychange')();await tick(700501);await tick(701001);
  assert.equal(count('version'),3);assert.equal(count('read'),2);
