@@ -2399,7 +2399,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'prev-month':state.month=shiftMonth(state.month,-1);render();break;
  case 'next-month':if(state.month<monthKey(today())){state.month=shiftMonth(state.month,1);render()}break;
  case 'export-finance':exportFinance();break;
- case 'signout':{mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();const logout=api.signOut();state.staff=null;routeInitialized=false;cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
+ case 'signout':{mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
@@ -2899,12 +2899,13 @@ function syncStaffPresence(){
  if(!staffSocketAllowed()){if(staffSyncWasActive||hiddenSince!==null)pauseStaffSync();return}
  if(document.hidden)return;
  const returning=hiddenSince!==null;
+ if(returning&&Date.now()-hiddenSince>=REALTIME_HIDDEN_GRACE)pauseStaffSync();
  hiddenSince=null;
- if(!staffSyncWasActive||returning){
+ if(!staffSyncWasActive){
   staffSyncWasActive=true;
   requestVersionCheck();
   staffRealtime.resume();
- }
+ }else if(returning)requestVersionCheck();
 }
 function resumeStaffSync(){checkStaffInactivity();syncStaffPresence();updateSyncIndicator(api.getNetworkDiagnostics?.().status);}
 function pauseStaffSync(){
