@@ -75,3 +75,28 @@
   html[data-theme] .sidebar .nav-item.active.po-fluid-nav-travel {overflow:visible}
   html[data-theme] .sidebar .nav-item.active.po-fluid-nav-travel:focus-visible::before {animation:none}
 }
+
+/* Phase 3: keep real values visible and introduce a compact weekly usage rail. */
+@media screen {
+ html[data-theme] .workspace[data-page="dashboard"] :is(.metric,.club-insight-metrics strong,.po-benefit-percent) {
+  font-variant-numeric:tabular-nums;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-benefit-usage {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,1.2fr) auto;align-items:center;gap:14px;
+  margin:0 0 20px;padding:14px 16px;border:1px solid var(--frost-line);border-radius:14px;
+  background:var(--frost-surface);color:var(--frost-text);min-width:0;
+ }
+ .po-benefit-copy {display:grid;gap:3px;min-width:0}
+ .po-benefit-copy small {color:var(--frost-muted);font-size:12px;overflow-wrap:anywhere}
+ .po-benefit-track {height:8px;border-radius:999px;background:var(--frost-action-hover);overflow:hidden}
+ .po-benefit-fill {height:100%;background:var(--frost-accent);border-radius:inherit;transform-origin:left center}
+ .po-benefit-percent {font-size:17px;white-space:nowrap}
+ .po-activity-panel .po-chart-bar {transform-origin:center bottom}
+ @media(max-width:560px){
+  html[data-theme] .workspace[data-page="dashboard"] .po-benefit-usage {
+   grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;
+  }
+  .po-benefit-track {grid-column:1/-1;grid-row:2}
+  .po-benefit-percent {grid-column:2;grid-row:1}
+ }
+}
