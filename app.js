@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -33,7 +33,8 @@ const [
  import(`./lib/private-history.js?v=${assetVersion}`),
  import(`./lib/staff-realtime.js?v=${assetVersion}`),
  import(`./lib/sync-revisions.js?v=${assetVersion}`),
- import(`./lib/global-search.js?v=${assetVersion}`)
+ import(`./lib/global-search.js?v=${assetVersion}`),
+ import(`./lib/navigation-motion.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1461,6 +1462,8 @@ function render(){
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&html===lastRenderedMarkup)return;
+ const navigationSnapshot=navigationMotion.captureNavigation(app);
+ const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
@@ -1474,6 +1477,14 @@ function render(){
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;
+ const navigationChanged=pageChanged&&!autoRefreshRunning;
+ const motionAllowed=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:navigationChanged&&motionAllowed});
+ if(navigationChanged&&motionAllowed&&oldTitle){
+  const title=app.querySelector('.topbar-main');
+  if(title&&title.textContent!==oldTitle&&!pageFocus&&!state.globalSearchOpen&&!mobileMenuOpen)
+   playMotion(title,[{opacity:.75,translate:'0 4px'},{opacity:1,translate:'none'}],240);
+ }
  if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;}
  if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry(true);
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
