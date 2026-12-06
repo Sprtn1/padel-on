@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -38,7 +38,8 @@ const [
  import(`./lib/dashboard-motion.js?v=${assetVersion}`),
  import(`./lib/interaction-motion.js?v=${assetVersion}`),
  import(`./lib/overlay-motion.js?v=${assetVersion}`),
- import(`./lib/mobile-dock.js?v=${assetVersion}`)
+ import(`./lib/mobile-dock.js?v=${assetVersion}`),
+ import(`./lib/dashboard-layout.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -640,7 +641,18 @@ function managementAlertPanel(){
   allReady?'<div class="panel-empty">No outstanding management alerts at the moment.</div>':'<div class="panel-empty">Loading client alerts…</div>';
  return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
 }
-function overviewExtra(){
+function dashboardAgenda(){
+ const snapshot=cafeteriaFinances.dashboardReservations(),day=today();
+ const rows=dashboardLayoutModule.agendaRows(snapshot,day);
+ const sportNames={padel:'Padel',pickleball:'Pickleball',basketball:'Basketball'};
+ const content=rows===null?'<p class="po-agenda-empty">'+(snapshot.date!==day?'The cached cashbook is on another date. Open the timetable for today.':snapshot.status==='unavailable'?'Reservation information is unavailable.':'Loading today’s reservations…')+'</p>':
+  rows.length?'<ol class="po-agenda-list">'+rows.slice(0,5).map(row=>{
+   const type=row.type==='block'?'Court block':row.type==='private_training'?'Training':row.status==='tentative'?'Tentative':'Reservation';
+   return '<li><div class="po-agenda-time"><strong>'+esc(dashboardLayoutModule.agendaTime(row.start))+'</strong><small>'+esc(dashboardLayoutModule.agendaTime(row.end))+'</small></div><div class="po-agenda-copy"><strong>'+esc(row.name)+'</strong><small>'+esc((sportNames[row.sport]||row.sport)+' · Court '+row.court+' · '+type)+'</small></div></li>';
+  }).join('')+'</ol>'+(rows.length>5?'<p class="po-agenda-note">'+(rows.length-5)+' more entries in the timetable.</p>':''):'<p class="po-agenda-empty">No planned reservations or blocks recorded for today.</p>';
+ return '<section class="panel po-dashboard-agenda"><div class="panel-head"><div><h2>Today’s court agenda</h2><p>Planned bookings and blocks · start-time order</p></div><button type="button" class="link" data-tab="court-timetable">Full timetable '+icon('arrow')+'</button></div>'+content+'</section>';
+}
+function overviewExtra(quickActions=''){
  const todayDate=today(),snapshot=clubFinancialSnapshot(todayDate,'day'),balance=clubBalanceSnapshot();
  const latest=state.privateLoaded&&!state.privateError?validPrivateEntries()
   .filter(e=>e.entry_type==='session'&&e.entry_date===todayDate)
@@ -670,11 +682,15 @@ function overviewExtra(){
  ${dueRows.length?dueRows.slice(0,5).map(x=>`<div class="management-commission-row"><span>${esc(x.name)}${x.deferred?' · next month':''}</span><strong>${amount(x.fee)}</strong></div>`).join(''):'<div class="panel-empty">No unpaid commissions recorded this month.</div>'}
  
  </div></article>`;
- return `<div class="management-section-label"><h2>Today's club operations</h2><span>${niceDay(todayDate,{weekday:'long',month:'long',day:'numeric'})} · Asia/Beirut</span></div>
+ return `<div class="po-dashboard-command" aria-label="Daily operations">
+ <div class="management-section-label po-dash-title"><h2>Today's club operations</h2><span>${niceDay(todayDate,{weekday:'long',month:'long',day:'numeric'})} · Asia/Beirut</span></div>
  ${overviewMetrics}
+ ${quickActions}
  ${clubInsights.overviewHTML()}
- <div class="two-col management-panels">${managementAlertPanel()}${commissions}</div>
- <div class="management-section-label"><h2>Daily coaching activity</h2></div>${todayPanel}`;
+ ${dashboardAgenda()}
+ <div class="management-panels po-dash-attention">${managementAlertPanel()}${commissions}</div>
+ <div class="po-dash-coaching"><div class="management-section-label"><h2>Daily coaching activity</h2></div>${todayPanel}</div>
+ </div>`;
 }
 // Small-screen activity chart shares the same seven-day period for all four ledgers.
 function activityVisualization(){
@@ -708,10 +724,18 @@ function benefitUsageMarkup(used,left){
 }
 function dashboard(){const normal=normalMembers();const used=normal.reduce((n,m)=>n+status(m).used,0),left=normal.reduce((n,m)=>n+status(m).remain,0),empty=normal.filter(m=>status(m).remain===0).length;const recent=recentActivity(6);return `
 ${heading('Club operations','Today at PADEL ON','Daily accounts, team benefits and activity in one place.',btn(`${icon('plus')} Quick Match`,'quick-team','btn-primary'))}
-<article class="panel po-frost-quick"><div class="panel-head"><div><h2>Quick actions</h2></div></div><div class="panel-body quick-list po-frost-quick-grid"><button class="quick-link" data-tab="court-timetable">${icon('calendar')}<span><strong>Court timetable</strong><small>View and manage reservations</small></span></button><button class="quick-link" data-tab="cafeteria-finances">${icon('coins')}<span><strong>Cafeteria finances</strong><small>Open today’s financial ledger</small></span></button><button class="quick-link" data-action="quick-team">${icon('plus')}<span><strong>Quick Match</strong><small>Choose all four participants</small></span></button><button class="quick-link" data-tab="debts">${icon('wallet')}<span><strong>Cafeteria debts</strong><small>Track unpaid purchases and partial payments</small></span></button><button class="quick-link" data-action="add-nazih">${icon('wallet')}<span><strong>Log matchmaking revenue</strong><small>Separate revenue and commission by matchmaker</small></span></button><button class="quick-link" data-tab="other">${icon('gift')}<span><strong>Other player benefits</strong><small>Free game eligibility</small></span></button><button class="quick-link" data-tab="settings">${icon('settings')}<span><strong>Management settings</strong><small>Members and secure resets</small></span></button></div></article>
-${overviewExtra()}
+${overviewExtra(`<article class="panel po-frost-quick po-dashboard-shortcuts"><div class="panel-head"><div><h2>Shortcuts</h2><p>Frequently used club tools</p></div></div><div class="panel-body quick-list po-frost-quick-grid">${[
+ ['court-timetable','Courts','Manage reservations','calendar','tab'],
+ ['cafeteria-finances','Cashbook','Open daily ledger','coins','tab'],
+ ['quick-team','Quick match','Choose four players','plus','action'],
+ ['private-clients','Clients','Private sessions','users','tab'],
+ ['debts','Debts','Outstanding accounts','wallet','tab'],
+ ['add-nazih','Matchmaking','Log revenue','activity','action'],
+ ['other','Benefits','Player eligibility','gift','tab'],
+ ['settings','Settings','Management tools','settings','tab']
+ ].filter(([key,,, ,kind])=>kind==='action'||canAccessTab(key,state.staff?.role)).map(([key,label,description,glyph,kind])=>'<button type="button" class="quick-link" data-'+kind+'="'+key+'" aria-label="'+esc(label+': '+description)+'"><i class="po-shortcut-icon">'+icon(glyph)+'</i><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span></button>').join('')}</div></article>`)}
 <div class="management-section-label po-week-label"><h2>Team benefits this week</h2><span>${weekLabel(today())} · weekly reset</span></div>
-<section class="summary">${summaryCard('Active team members',state.members.filter(m=>m.active).length,'','users',true)}${summaryCard('Benefits used',used,'This week · standard members','activity')}${summaryCard('Benefits remaining',left,'Available this week','gift')}${summaryCard('Allowances exhausted',empty,'Members with 0 remaining','shield')}</section>
+<section class="summary po-dashboard-weekly">${summaryCard('Active team members',state.members.filter(m=>m.active).length,'','users',true)}${summaryCard('Benefits used',used,'This week · standard members','activity')}${summaryCard('Benefits remaining',left,'Available this week','gift')}${summaryCard('Allowances exhausted',empty,'Members with 0 remaining','shield')}</section>
 ${benefitUsageMarkup(used,left)}
 <section class="two-col po-frost-activity-grid">${activityVisualization()}<article class="panel"><div class="panel-head"><div><h2>Recent game activity</h2><p>Last 30 days · latest first</p></div><button class="link" data-tab="activity">View all ${icon('arrow')}</button></div><div class="panel-body">${recent.length?recent.map(a=>`<div class="activity-line"><div class="activity-avatar">${esc(initials(a.names.split(',')[0]))}</div><div class="activity-copy"><strong>${esc(a.names)}</strong><small>${esc(a.type)}</small></div><span class="small-date">${niceDay(a.date)}</span></div>`).join(''):`<div class="empty-prompt">${icon('calendar')}<strong>No new games yet</strong><span>Recorded games will appear here.</span></div>`}</div></article></section>`}
 function teamCategoryOptions(){return '<option value=all>All teams</option>'+TEAM_GROUPS.map(([id,name])=>'<option value='+id+(state.teamCategoryFilter===id?' selected':'')+'>'+esc(name)+'</option>').join('');}
