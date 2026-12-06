@@ -1,0 +1,58 @@
+/* M4: operational workspaces. Do not change calendar coordinates, booking status colors or ledger math. */
+@media screen {
+ html[data-theme] .workspace[data-page] :is(.po-schedule-view-switch,.po-account-view-switch) {display:flex;gap:4px;padding:4px;border:1px solid var(--frost-line);background:var(--frost-action);border-radius:14px;margin:12px 0}
+ html[data-theme] .workspace[data-page] :is(.po-schedule-view-switch,.po-account-view-switch)>button {flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:transparent;color:var(--frost-muted);font-size:13px;font-weight:750}
+ html[data-theme] .workspace[data-page] :is(.po-schedule-view-switch,.po-account-view-switch)>button[aria-pressed="true"] {background:var(--frost-surface);color:var(--frost-accent);box-shadow:0 2px 8px #0001}
+ html[data-theme] .workspace[data-page] .po-account-view-switch {display:none}
+ html[data-theme] .cafe-scheduler .po-schedule-agenda-list {display:none}
+ html[data-theme] .cafe-scheduler[data-schedule-view="agenda"] .po-schedule-agenda-list {display:grid;gap:8px;margin:12px 0}
+ html[data-theme] .cafe-scheduler[data-schedule-view="agenda"] :is(.cafe-timeboard-scroll,.ck-court-tabs,.cafe-scheduler-hint,.cafe-scheduler-legend) {display:none}
+ html[data-theme] .po-schedule-agenda-row {display:grid;grid-template-columns:80px minmax(0,1fr) 18px;gap:12px;align-items:center;text-align:left;padding:13px;border:1px solid var(--frost-line);border-radius:14px;background:var(--frost-surface);color:var(--frost-text);min-height:68px;width:100%}
+ html[data-theme] .po-schedule-agenda-time,html[data-theme] .po-schedule-agenda-copy {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+ html[data-theme] .po-schedule-agenda-time {color:var(--frost-accent);font-variant-numeric:tabular-nums}
+ html[data-theme] .po-schedule-agenda-copy {padding-left:12px;border-left:3px solid var(--frost-accent)}
+ html[data-theme] .po-schedule-agenda-row small,html[data-theme] .po-schedule-agenda-empty {color:var(--frost-muted);font-size:12px}
+ html[data-theme] .po-schedule-agenda-empty {padding:18px;text-align:center}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-shortcuts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 20px}
+ html[data-theme] .po-ledger-shortcuts button {min-height:44px;padding:10px;border:1px solid var(--frost-line);border-radius:12px;background:var(--frost-surface);color:var(--frost-text);font-weight:700;font-size:12px;overflow-wrap:anywhere}
+ html[data-theme] .po-ledger-shortcuts button:is(:hover,:focus-visible) {border-color:var(--frost-accent);color:var(--frost-accent)}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-close-workspace {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin-bottom:16px}
+ html[data-theme] .po-ledger-close-workspace>* {grid-column:1/-1;min-width:0;margin:0}
+ html[data-theme] .po-ledger-close-workspace>:is(.cafe-closing-box,.cafe-goods-pending) {grid-column:auto;height:100%}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-fold {scroll-margin-top:110px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-fold>summary {min-height:54px}
+ html[data-theme] .workspace[data-page] .po-account-layout {grid-template-columns:minmax(240px,.85fr) minmax(0,1.6fr);gap:18px}
+ html[data-theme] .po-account-layout :is(.private-client-row,.debt-person-item) {min-height:66px;padding:13px 16px}
+ html[data-theme] .po-account-layout :is(.private-client-row,.debt-person-item).selected {border-inline-start:3px solid var(--frost-accent)}
+ html[data-theme] .po-account-layout :is(.private-detail,.debt-details,.private-directory,.debt-directory) {scroll-margin-top:115px}
+}
+@media screen and (max-width:1100px) {
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-close-workspace {grid-template-columns:minmax(0,1fr)}
+ html[data-theme] .po-ledger-close-workspace>:is(.cafe-closing-box,.cafe-goods-pending) {grid-column:1/-1;height:auto}
+}
+@media screen and (max-width:830px) {
+ html[data-theme] .workspace[data-page] .po-account-view-switch {display:flex;position:sticky;top:100px;z-index:25}
+ html[data-theme] .workspace[data-page] .po-account-layout {grid-template-columns:minmax(0,1fr);margin-top:8px}
+ html[data-theme] .po-account-directory>:is(.po-private-account-panel,.debt-details) {display:none}
+ html[data-theme] .po-account-detail>:is(.private-directory,.debt-directory) {display:none}
+ html[data-theme] .po-account-layout :is(.private-client-list,.debt-people-list) {max-height:none;overflow:visible}
+ html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) .btn {min-height:44px;white-space:normal}
+ html[data-theme] .po-account-layout :is(.private-detail,.debt-details,.private-directory,.debt-directory) {scroll-margin-top:150px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary>article:first-child {grid-column:1/-1}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary>article {min-width:0;padding:14px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary>article span {font-size:12px;line-height:1.35}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:7px;width:100%}
+ html[data-theme] .cafe-date-actions input {width:100%;max-width:100%;min-width:0}
+ html[data-theme] .cafe-date-actions>button[data-action="cafe-today"],html[data-theme] .cafe-date-actions>button[data-action="cafe-reload"],html[data-theme] .cafe-date-actions>button[data-action="cafe-export-arabic-pdf"] {grid-column:1/-1}
+ html[data-theme] .cafe-date-actions>button {min-height:44px}
+ html[data-theme] .cafe-scheduler-date-controls>button,html[data-theme] .cafe-scheduler-date-controls>input {min-height:44px}
+ html[data-theme] .cafe-scheduler .po-schedule-agenda-row {grid-template-columns:64px minmax(0,1fr) 12px;gap:8px}
+ html[data-theme] .workspace[data-page] .cafe-scheduler-overlay ~ .po-mobile-dock {visibility:hidden}
+}
+@media print {.po-ledger-shortcuts,.po-account-view-switch,.po-schedule-view-switch,.po-schedule-agenda-list {display:none!important}}
+@media screen and (prefers-reduced-motion:no-preference) {
+ .po-schedule-agenda-row,.po-ledger-shortcuts button,.po-account-view-switch button {transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+}
