@@ -134,3 +134,81 @@
 @media screen and (prefers-reduced-motion:reduce) {
  html[data-theme] .workspace[data-page] :is(.cafe-booking-notes,.cafe-court-note-collapsible)>summary::before {transition:none}
 }
+
+/* Phase 5: login, native modal shells and in-place mobile navigation. */
+@media screen {
+ html[data-theme] .auth-wrap.po-frost-auth {
+  background:radial-gradient(ellipse at 10% 12%,#315343 0%,transparent 50%),linear-gradient(145deg,#172c24,#0c1816 72%);
+  animation:none;
+ }
+ html[data-theme] .auth-wrap.po-frost-auth::before {
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 75% 22%,#80d5a32b,transparent 45%),radial-gradient(ellipse at 20% 90%,#42b37f20,transparent 45%);
+  opacity:.65;
+ }
+ html[data-theme] .po-frost-auth .auth-card {
+  width:min(100%,440px);min-width:0;box-shadow:0 20px 65px #0005,0 0 0 1px #a5e6bb12;
+ }
+ html[data-theme] .po-frost-auth .auth-card :is(input,button):focus-visible {
+  outline:2px solid var(--frost-accent);outline-offset:3px;
+ }
+ html[data-theme] .po-frost-auth #login-form .btn {min-height:48px}
+ html[data-theme] .po-frost-auth #login-form .btn:disabled {cursor:default}
+ html[data-theme] .po-frost-auth .po-auth-modules span {border-color:#63836e}
+ html[data-theme] #modal-root > .modal-backdrop > .modal,
+ html[data-theme] .global-search-layer > .global-search-dialog,
+ html[data-theme] .global-search-layer > .global-search-backdrop {animation:none}
+ html[data-theme] #modal-root > .modal-backdrop > .modal {border:1px solid var(--frost-line)}
+ html[data-theme] #modal-root .modal-close:focus-visible,
+ html[data-theme] .mobile-drawer-panel :is(button,a):focus-visible {
+  outline:2px solid var(--frost-accent);outline-offset:2px;
+ }
+ @media(max-width:830px) {
+  html[data-theme] .mobile-drawer-panel {
+   border-inline-end:1px solid var(--po-nav-forest-border);
+   border-radius:0 22px 22px 0;
+  }
+  html[data-theme] .mobile-drawer-links .nav-item {min-height:44px}
+  html[data-theme] .mobile-drawer-header {flex-shrink:0}
+  html[data-theme] .mobile-drawer-account {flex-shrink:0}
+  html[data-theme] .global-search-layer > .global-search-dialog {border-radius:0}
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ @keyframes po-auth-atmosphere {0%,100%{opacity:.35}50%{opacity:1}}
+ @keyframes po-fluid-modal-in {from{opacity:.82;translate:0 9px;scale:.99}to{opacity:1;translate:0 0;scale:1}}
+ @keyframes po-fluid-sheet-in {from{opacity:.87;translate:0 16px}to{opacity:1;translate:0 0}}
+ @keyframes po-fluid-side-in {from{opacity:.9;translate:16px 0}to{opacity:1;translate:0 0}}
+ @keyframes po-fluid-backdrop-in {from{opacity:.45}to{opacity:1}}
+ html[data-theme] .auth-wrap.po-frost-auth::before {animation:po-auth-atmosphere 7s ease-in-out 2}
+ html[data-theme] .po-frost-auth .po-auth-court {animation-iteration-count:2}
+ html[data-theme] .po-frost-auth:focus-within::before,
+ html[data-theme] .po-frost-auth:focus-within .po-auth-court {animation-play-state:paused}
+ html[data-theme] .po-auth-enter .auth-lead {animation-duration:400ms}
+ html[data-theme] .po-auth-enter .auth-card {animation-duration:450ms}
+ html[data-theme] #modal-root > .modal-backdrop.po-overlay-enter > .modal,
+ html[data-theme] .global-search-layer.po-overlay-enter > .global-search-dialog {
+  animation:po-fluid-modal-in 250ms cubic-bezier(.22,1,.36,1) both;
+ }
+ html[data-theme] .global-search-layer.po-overlay-enter > .global-search-backdrop {
+  animation:po-fluid-backdrop-in 180ms ease-out both;
+ }
+ @media(min-width:831px) {
+  html[data-theme] #modal-root > .ob-history-backdrop.po-overlay-enter > .ob-history-drawer {
+   animation-name:po-fluid-side-in;
+  }
+ }
+ @media(max-width:830px) {
+  html[data-theme] #modal-root > .modal-backdrop.po-overlay-enter > .modal,
+  html[data-theme] .global-search-layer.po-overlay-enter > .global-search-dialog {animation-name:po-fluid-sheet-in}
+  html[data-theme] .mobile-drawer {transition:visibility 0s linear 180ms}
+  html[data-theme] .mobile-drawer.is-open {transition-delay:0s}
+  html[data-theme] .mobile-drawer-panel {transition:transform 180ms cubic-bezier(.4,0,1,1)}
+  html[data-theme] .mobile-drawer-backdrop {transition:opacity 180ms ease-out}
+  html[data-theme] .mobile-drawer.is-open .mobile-drawer-panel {transition-duration:300ms;transition-timing-function:cubic-bezier(.22,1,.36,1)}
+  html[data-theme] .mobile-drawer.is-open .mobile-drawer-backdrop {transition-duration:240ms}
+ }
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ html[data-theme] .auth-wrap.po-frost-auth::before {animation:none!important}
+}
