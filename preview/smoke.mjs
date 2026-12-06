@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 const url='http://127.0.0.1:8766';
 const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1','--directory','preview-dist'],{stdio:'ignore'});
 let browser;
 try{
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
- browser=await chromium.launch({headless:true});
+
  const tabs=[['overview','dashboard'],['court-timetable','court-timetable'],['cafeteria-finances','cafeteria-finances'],['cafeteria-payments','cafeteria-payments'],['debts','debts'],['consignment','consignment'],['private-clients','private-clients'],['team','team'],['other','other'],['matchmaking','finance'],['tournament','tournament'],['activity','activity'],['reports','reports'],['settings','settings'],['order-counter','order-counter'],['reem-items','reem-items']];
- for(const [width,height] of [[390,844],[1440,900]]){
-  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
+ for(const [engine,width,height,colorScheme] of [['chromium',390,844,'light'],['chromium',768,1024,'dark'],['chromium',1440,900,'light'],['webkit',375,812,'dark'],['webkit',430,932,'light']]){
+  browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
+  const context=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce',...(width<=830?{isMobile:true,hasTouch:true,deviceScaleFactor:2}:{})});
   const requests=[],errors=[],failedAssets=[];
   await context.route('**/*',route=>{
    const u=new URL(route.request().url());
@@ -23,12 +24,19 @@ try{
   page.on('response',response=>{if(response.url().startsWith(url+'/')&&response.status()>=400)failedAssets.push(response.status()+' '+response.url())});
   page.on('requestfailed',request=>{if(request.url().startsWith(url+'/')&&request.failure()?.errorText!=='net::ERR_ABORTED')failedAssets.push(request.url())});
   await page.goto(url);
+  await page.locator('#login-form').waitFor();
+  if(await page.locator('html').getAttribute('data-theme')!==colorScheme)await page.locator('.auth-card [data-action="theme-toggle"]').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.sheet));
+  if(width<=830)assert.equal(await page.locator('#login-form input[name="email"]').evaluate(n=>getComputedStyle(n).fontSize),'16px','Mobile input zoom guard');
   await page.locator('#login-form input[name="email"]').fill('demo@example.invalid');
   await page.locator('#login-form input[name="password"]').fill('preview');
   await page.locator('#login-form button[type=submit]').click();
   await page.locator('.workspace[data-page="dashboard"] .management-summary').waitFor({timeout:15000});
   await page.waitForFunction(()=>[...document.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.sheet));
   assert.equal(await page.evaluate(()=>getComputedStyle(document.body).margin),'0px','Base CSS missing');
+  assert.equal(await page.locator('html').getAttribute('data-theme'),colorScheme);
+  const mobileToken=await page.locator('html').evaluate(n=>getComputedStyle(n).getPropertyValue('--po-mobile-touch').trim());
+  assert.equal(mobileToken,width<=830?'44px':'','Mobile rules leaked across breakpoint');
   assert.equal(await page.locator('.topbar').evaluate(n=>getComputedStyle(n).display),'flex','Header layout missing');
   assert.equal(await page.locator('.top-right').evaluate(n=>getComputedStyle(n).display),'flex','Header actions layout missing');
   assert.equal(await page.locator('.quick-link').first().evaluate(n=>getComputedStyle(n).display),'flex','Quick action layout missing');
@@ -39,13 +47,13 @@ try{
    await page.waitForTimeout(180);
    assert.equal(await page.locator('.topbar').isVisible(),true);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,tab+' overflow');
-   console.log('PASS isolated preview',width,tab);
+   console.log('PASS isolated preview',engine,width,colorScheme,tab);
   }
   const blocked=await page.evaluate(async()=>{const api=await import('/lib/api.js');try{await api.insert('team_members',{name:'not saved'});return false}catch(e){return e.message.includes('Read-only demo')}});
   assert.equal(blocked,true);
   assert.deepEqual(failedAssets,[],'Local assets failed to load');
   assert.deepEqual(requests,[],'Unexpected external request');
   assert.deepEqual(errors,[]);
-  await context.close();
+  await context.close();await browser.close();browser=null;
  }
 }finally{await browser?.close();server.kill()}
