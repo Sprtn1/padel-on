@@ -18,10 +18,10 @@ const data={
  ],
  team_matches:[{id:id(30),played_on:day,created_at:day+'T10:00:00Z',benefit_type:'free'}],
  team_games:[{id:id(31),match_id:id(30),member_id:id(10),played_on:day,created_at:day+'T10:00:00Z'}],
- private_clients:[{id:id(40),name:'Jordan Demo',client_code:'131',active:true,notes:'Synthetic example only.'},{id:id(41),name:'Casey Demo',client_code:'132',active:true,notes:''}],
+ private_clients:[{id:id(40),name:'Jordan Demo',client_code:'131',active:true,notes:'Synthetic example only.'},{id:id(41),name:'Casey Demo',client_code:'132',active:true,notes:''},...Array.from({length:104},(_,i)=>({id:id(1000+i),name:'Synthetic Client '+String(i+1).padStart(3,'0'),client_code:String(1000+i),active:true,notes:''}))],
  private_coaches:[{id:id(42),name:'Demo Coach',active:true}],
  private_ledger_entries:[{id:id(43),client_id:id(40),coach_id:id(42),entry_type:'session',entry_date:day,session_fee_cents:3000,paid_cents:2000,payment_channel:'cash',created_at:day+'T10:30:00Z'}],
- cafeteria_debt_people:[{id:id(50),name:'Morgan Demo',active:true,notes:'Example account'}],
+ cafeteria_debt_people:[{id:id(50),name:'Morgan Demo',active:true,notes:'Example account'},...Array.from({length:105},(_,i)=>({id:id(2000+i),name:'Synthetic Account '+String(i+1).padStart(3,'0'),active:true,notes:''}))],
  cafeteria_debt_entries:[{id:id(51),person_id:id(50),entry_type:'charge',entry_date:prior,amount_cents:1250,created_at:prior+'T10:00:00Z'}],
  cafeteria_finance_entries:[{id:id(60),entry_date:day,category:'other_income',name:'Demo sale',amount_cents:4500,created_at:day+'T10:00:00Z'}],
  whish_wallet_settings:[{id:id(61),opening_balance_cents:3500}]
