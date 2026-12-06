@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+mkdirSync('audit-screenshots',{recursive:true});
 import {chromium,webkit} from 'playwright';
 const url='http://127.0.0.1:8766';
 const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1','--directory','preview-dist'],{stdio:'ignore'});
@@ -8,9 +10,9 @@ try{
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
 
  const tabs=[['overview','dashboard'],['court-timetable','court-timetable'],['cafeteria-finances','cafeteria-finances'],['cafeteria-payments','cafeteria-payments'],['debts','debts'],['consignment','consignment'],['private-clients','private-clients'],['team','team'],['other','other'],['matchmaking','finance'],['tournament','tournament'],['activity','activity'],['reports','reports'],['settings','settings'],['order-counter','order-counter'],['reem-items','reem-items']];
- for(const [engine,width,height,colorScheme] of [['chromium',390,844,'light'],['chromium',768,1024,'dark'],['chromium',1440,900,'light'],['webkit',375,812,'dark'],['webkit',430,932,'light']]){
+ for(const [engine,width,height,colorScheme,motion='reduce'] of [['chromium',390,844,'light'],['chromium',768,1024,'dark'],['chromium',1440,900,'light'],['webkit',375,812,'dark'],['webkit',430,932,'light'],['webkit',320,568,'light','no-preference'],['webkit',430,932,'dark','no-preference'],['chromium',1440,900,'dark','no-preference']]){
   browser=await (engine==='webkit'?webkit:chromium).launch({headless:true});
-  const context=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:'reduce',...(width<=830?{isMobile:true,hasTouch:true,deviceScaleFactor:2}:{})});
+  const context=await browser.newContext({viewport:{width,height},colorScheme,reducedMotion:motion,...(width<=830?{isMobile:true,hasTouch:true,deviceScaleFactor:2}:{})});
   const requests=[],errors=[],failedAssets=[];
   await context.route('**/*',route=>{
    const u=new URL(route.request().url());
@@ -49,7 +51,7 @@ try{
   assert.equal(await shortcuts.locator('.quick-link').count(),8);
   assert.equal(await agenda.count(),1);
   assert.equal(await metrics.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),width<=830?2:4);
-  assert.equal(await shortcuts.evaluate(n=>getComputedStyle(n.querySelector('.po-frost-quick-grid')).gridTemplateColumns.split(' ').length),width<=1100?4:2);
+  assert.equal(await shortcuts.evaluate(n=>getComputedStyle(n.querySelector('.po-frost-quick-grid')).gridTemplateColumns.split(' ').length),width<=350?2:width<=1100?4:2);
   assert.equal(await metrics.evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('.po-dashboard-shortcuts').getBoundingClientRect().top+1),true,'Metrics must precede shortcuts visually');
   assert.match(await page.locator('[role="note"]').first().textContent(),/STAGING PREVIEW [0-9a-f]+/);
   console.log('PASS dashboard composition',engine,width,colorScheme);
@@ -71,6 +73,7 @@ try{
    await page.waitForFunction(()=>document.querySelector('#mobile-drawer').getAttribute('aria-hidden')==='false');
    assert.equal(await page.locator('.app-layout>.main').evaluate(n=>n.inert),true,'Background must be inert');
    assert.equal(await page.locator('.mobile-menu-close').evaluate(n=>n===document.activeElement),true,'Sheet focus');
+   await page.waitForFunction(()=>Math.abs(document.querySelector('.mobile-drawer-panel').getBoundingClientRect().bottom-innerHeight)<=2);
    assert.equal(await page.locator('.mobile-drawer-panel').evaluate(n=>Math.abs(n.getBoundingClientRect().bottom-innerHeight)<=2),true,'More sheet must open at bottom');
    await page.locator('.mobile-drawer-links [data-tab="reem-items"]').click();
    await page.locator('.workspace[data-page="reem-items"]').waitFor();
@@ -91,7 +94,8 @@ try{
   assert.equal(await page.locator('.app-layout').evaluate(n=>n.inert),true);
   assert.equal(await dialog.locator('.modal-body').evaluate(n=>getComputedStyle(n).overflowY),'auto');
   assert.equal(await dialog.locator('.modal-actions').evaluate(n=>getComputedStyle(n).position),'sticky');
-  assert.equal(await dialog.evaluate(n=>getComputedStyle(n).animationName),'none','Reduced motion respected');
+  assert.equal(await dialog.evaluate(n=>getComputedStyle(n).animationName),motion==='reduce'?'none':width<=830?'po-native-sheet-in':'po-native-dialog-in','Motion preference respected');
+  if(motion!=='reduce')await page.waitForTimeout(400);
   if(width<=830){
    assert.equal(await dialog.locator('.modal-close').evaluate(n=>n===document.activeElement),true);
    assert.equal(await dialog.evaluate(n=>Math.abs(n.getBoundingClientRect().bottom-innerHeight)<=2),true);
@@ -107,6 +111,7 @@ try{
   await dialog.waitFor({state:'detached'});
   assert.equal(await page.locator('.app-layout').evaluate(n=>n.inert),false);
   console.log('PASS M6 modal discard and focus',engine,width,colorScheme);
+  console.log('PASS M7 motion preference',engine,width,colorScheme,motion);
   for(const [hash,tab] of tabs){
    await page.evaluate(hash=>{location.hash=hash},hash);
    await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
@@ -227,6 +232,10 @@ try{
     }
     console.log('PASS M5 ordering',engine,width,colorScheme,tab);
    }
+   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.waitForTimeout(400);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,tab+' settled overflow');
+   await page.screenshot({path:'audit-screenshots/'+[engine,width,colorScheme,motion,tab].join('-')+'.png',animations:'disabled'});
    console.log('PASS isolated preview',engine,width,colorScheme,tab);
   }
   const blocked=await page.evaluate(async()=>{const api=await import('/lib/api.js');try{await api.insert('team_members',{name:'not saved'});return false}catch(e){return e.message.includes('Read-only demo')}});
@@ -234,6 +243,9 @@ try{
   assert.deepEqual(failedAssets,[],'Local assets failed to load');
   assert.deepEqual(requests,[],'Unexpected external request');
   assert.deepEqual(errors,[]);
+  const infinite=await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations===Infinity).map(a=>a.animationName||'WAAPI'));
+  assert.deepEqual(infinite,[],'Unexpected perpetual animation');
+  console.log('PASS M7 isolated network and asset checks',engine,width,colorScheme,motion);
   await context.close();await browser.close();browser=null;
  }
 }finally{await browser?.close();server.kill()}
