@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -39,7 +39,8 @@ const [
  import(`./lib/interaction-motion.js?v=${assetVersion}`),
  import(`./lib/overlay-motion.js?v=${assetVersion}`),
  import(`./lib/mobile-dock.js?v=${assetVersion}`),
- import(`./lib/dashboard-layout.js?v=${assetVersion}`)
+ import(`./lib/dashboard-layout.js?v=${assetVersion}`),
+ import(`./lib/operational-layout.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -63,6 +64,19 @@ function noteInitialViewRendered(){
 }
 let sidebarCollapsed=false;
 let mobileMenuOpen=false;
+const accountViews={debts:'directory','private-clients':'directory'};
+function accountViewControls(page,selected){
+ const mode=operationalLayoutModule.accountLayoutMode(accountViews[page],Boolean(selected));
+ return '<div class="po-account-view-switch" role="group" aria-label="Account workspace"><button type="button" data-action="account-view" data-view="directory" aria-pressed="'+(mode==='directory')+'">'+icon('users')+' Directory</button><button type="button" data-action="account-view" data-view="detail" aria-pressed="'+(mode==='detail')+'"'+(selected?'':' disabled')+'>'+icon('wallet')+' Account</button></div>';
+}
+function accountViewClass(page,selected){return ' po-account-layout po-account-'+operationalLayoutModule.accountLayoutMode(accountViews[page],Boolean(selected));}
+function focusAccountWorkspace(page,view){
+ if(!mobileNavigationViewport.matches)return;
+ const selector=page==='debts'?(view==='detail'?'.debt-details':'.debt-directory'):(view==='detail'?'.private-detail':'.private-directory');
+ const panel=app.querySelector(selector),heading=panel?.querySelector('h2');
+ panel?.scrollIntoView({block:'start',behavior:'instant'});
+ if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+}
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 let themeStorage=null;
 try{themeStorage=window.localStorage;}catch{}
@@ -315,6 +329,7 @@ async function navigateToTab(tab){
  const fromOverlay=mobileMenuOpen||state.globalSearchOpen||Boolean(document.activeElement?.closest('.po-mobile-dock'));
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
+ if(tab!==state.tab&&Object.hasOwn(accountViews,tab))accountViews[tab]='directory';
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -1083,7 +1098,7 @@ function debtPage(){
  <div class="data-table-wrap"><table class="data-table debt-transactions"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Remaining after</th><th>Notes</th><th>Correction</th></tr></thead><tbody>
  ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
  </tbody></table></div></article>`;
- return `${header}${metrics}${daily}<div class="debt-layout">${directory}${details}</div>`;
+ return `${header}${metrics}${daily}${accountViewControls("debts",selected)}<div class="debt-layout${accountViewClass("debts",selected)}">${directory}${details}</div>`;
 }
 
 function debtExport(){
@@ -1296,7 +1311,7 @@ function privateClientsPage(){
  ${history.length?history.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
- return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}<div class="private-layout">${panel}<article class="panel">${details}</article></div>`;
+ return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
 }
 
 function exportPrivateClientCSV(){
@@ -1804,6 +1819,7 @@ function formActions(text,danger=false){return `<div class="modal-actions">${btn
 function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();setTimeout(()=>{document.querySelector('#modal-root .form-input')?.focus();updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
+ accountViews.debts='directory';accountViews['private-clients']='directory';
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
@@ -2027,7 +2043,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   }else{
    const initial=parseUSD(data.initial_debt);
    const created=await api.rpc('cafeteria_add_person',{p_person_id:m.requestId,p_name:name,p_initial_debt_cents:initial,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim()});
-   state.debtSelected=typeof created==='string'?created:m.requestId;
+   state.debtSelected=typeof created==='string'?created:m.requestId;accountViews.debts='detail';
    if(initial===0)state.debtFilter='all';
    else state.debtFilter='open';
   }
@@ -2073,7 +2089,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
      }else{
        const created=await api.rpc('private_add_client',{p_name:name,p_client_code:clientCode||null,p_contact:data.contact?.trim()||'',p_opening_balance_cents:0,p_notes:data.notes?.trim()||''});
        if(typeof created==='string'){
-         state.privateSelected=created;
+         state.privateSelected=created;accountViews['private-clients']='detail';
          state.privateNotesOpen=false;
          if(arabicName){
            try{await api.rpc('private_set_arabic_name',{p_client_id:created,p_arabic_name:arabicName});}
@@ -2254,12 +2270,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(kind==='private'){
    const client=state.privateClients.find(x=>x.id===personId&&!x.deleted_at);
    if(!client)throw Error('Private client not found.');
-   state.tab='private-clients';state.privateSelected=personId;state.privateNotesOpen=false;
+   state.tab='private-clients';accountViews['private-clients']='detail';state.privateSelected=personId;state.privateNotesOpen=false;
    state.privateSearch='';state.privateListFilter='all';
    state.privateShowArchived=!client.active;
   }else if(kind==='debt'){
    if(!state.debtPeople.some(x=>x.id===personId&&!x.deleted_at))throw Error('Cafeteria account not found.');
-   state.tab='debts';state.debtSelected=personId;state.debtSearch='';state.debtFilter='all';
+   state.tab='debts';accountViews.debts='detail';state.debtSelected=personId;state.debtSearch='';state.debtFilter='all';
   }else throw Error('Unknown alert type.');
   render();window.scrollTo({top:0,behavior:'instant'});break;
  }
@@ -2318,12 +2334,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(!state.privateLoaded)await loadPrivateClients();
    const client=state.privateClients.find(x=>x.id===id);
    if(!client)throw Error('Client could not be loaded.');
-   state.tab='private-clients';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
+   state.tab='private-clients';accountViews['private-clients']='detail';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
    state.privateListFilter='all';state.privateShowArchived=Boolean(!client?.active);
   }else if(kind==='debt'){
    if(!state.debtLoaded)await loadDebtData();
    if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account could not be loaded.');
-   state.tab='debts';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
+   state.tab='debts';accountViews.debts='detail';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
   }else if(kind==='other'){
    state.tab='other';state.otherSearch=candidate.title;state.otherFilter='all';
   }
@@ -2345,11 +2361,15 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'debt-day-today':state.debtDay=today();render();break;
  case 'debt-day-open-account':
   if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account is unavailable.');
-  state.debtSelected=id;state.debtFilter='all';render();
+  state.debtSelected=id;state.debtFilter='all';accountViews.debts='detail';render();
   document.getElementById('debt-account-details')?.scrollIntoView({behavior:'smooth',block:'start'});break;
  case 'debt-retry':await loadDebtData();break;
  case 'debt-new-person':if(!state.debtLoaded||state.debtError)throw Error('Cafeteria debt records are unavailable. Try refreshing.');openModal('debt-person');break;
- case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;render();break;
+ case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
+ case 'account-view':{
+  if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
+  accountViews[state.tab]=target.dataset.view;render();focusAccountWorkspace(state.tab,target.dataset.view);break;
+ }
  case 'debt-edit-person':if(!state.debtSelected)throw Error('Select a person.');openModal('debt-person',null,{personId:state.debtSelected});break;
  case 'debt-add-charge':case 'debt-add-payment':{
   const person=state.debtPeople.find(p=>p.id===state.debtSelected);
@@ -2395,7 +2415,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-open-from-day':{
   const client=state.privateClients.find(c=>c.id===id);
   if(!client||client.deleted_at)throw Error('Client has been removed from active account management.');
-  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';
+  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';accountViews['private-clients']='detail';
   if(!client.active)state.privateShowArchived=true;
   render();
   setTimeout(()=>document.querySelector('.private-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),0);
@@ -2403,7 +2423,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-retry':await loadPrivateClients();break;
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
- case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');state.privateSelected=id;state.privateNotesOpen=false;render();break;
+ case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');
