@@ -132,6 +132,77 @@ try{
     }
     console.log('PASS M4 accounts',engine,width,colorScheme,tab);
    }
+   if(tab==='team'){
+    await page.locator('.po-roster-summary').waitFor();
+    assert.equal(await page.locator('.po-roster-summary article').count(),3);
+    await page.locator('#team-search').fill('Alex');
+    assert.equal(await page.locator('.team-sections .member-card').count(),1);
+    await page.locator('#team-search').fill('');
+    console.log('PASS M5 roster',engine,width,colorScheme);
+   }
+   if(tab==='activity'){
+    const table=page.locator('.workspace[data-page="activity"] .data-table');
+    await table.waitFor();
+    assert.equal(await table.evaluate(n=>n.classList.contains('po-mobile-card-table')),true);
+    assert.equal(await table.evaluate(n=>getComputedStyle(n).display),width<=830?'block':'table');
+    console.log('PASS M5 activity',engine,width,colorScheme);
+   }
+   if(tab==='reports'){
+    await page.locator('.report-mode').waitFor();
+    assert.equal(await page.locator('.report-mode button').count(),3);
+    console.log('PASS M5 reports',engine,width,colorScheme);
+   }
+   if(tab==='other'){
+    await page.locator('.ob-toolbar').waitFor();
+    assert.equal(await page.locator('#other-filter').isVisible(),true);
+    console.log('PASS M5 benefits',engine,width,colorScheme);
+   }
+   if(tab==='finance'){
+    await page.locator('.matchmaking-streak-grid').waitFor();
+    assert.equal(await page.locator('.matchmaking-streak-grid .summary-card').count(),4);
+    console.log('PASS M5 matchmaking',engine,width,colorScheme);
+   }
+   if(tab==='tournament'){
+    await page.locator('[data-action="tm-create-show"]').first().waitFor();
+    console.log('PASS M5 tournament',engine,width,colorScheme);
+   }
+   if(tab==='consignment'){
+    await page.locator('.inv-toolbar').waitFor();
+    assert.equal(await page.locator('#consign-search').isVisible(),true);
+    console.log('PASS M5 inventory',engine,width,colorScheme);
+   }
+   if(tab==='settings'){
+    const shortcuts=page.locator('.po-section-shortcuts');
+    await shortcuts.waitFor();
+    await shortcuts.locator('[data-section="po-settings-orders"]').click();
+    assert.equal(await page.locator('#po-settings-orders h3').evaluate(n=>n===document.activeElement),true);
+    console.log('PASS M5 settings',engine,width,colorScheme);
+   }
+   if(tab==='cafeteria-payments'){
+    await page.locator('[data-section="po-task-workspace"]').click();
+    assert.equal(await page.locator('#po-task-workspace h2').evaluate(n=>n===document.activeElement),true);
+    console.log('PASS M5 administration',engine,width,colorScheme);
+   }
+   if(tab==='order-counter'||tab==='reem-items'){
+    const prefix=tab==='order-counter'?'order':'reem';
+    const layout=page.locator('.order-layout'),catalog=layout.locator('.order-panel:not(.order-preview-panel)'),preview=layout.locator('.order-preview-panel');
+    await catalog.waitFor();
+    assert.equal(await preview.isVisible(),width>830);
+    const input=catalog.locator('[data-'+prefix+'-input="quantity"]').first();
+    await input.fill('2');
+    if(width<=830){
+     await page.locator('.po-order-view-switch [data-view="message"]').click();
+     await preview.waitFor();
+     assert.equal(await catalog.isVisible(),false);
+    }
+    assert.match(await page.locator('#'+prefix+'-result').inputValue(),/x2|2\s*[x×]/i);
+    if(width<=830){
+     await page.locator('.po-order-view-switch [data-view="catalog"]').click();
+     await catalog.waitFor();
+     assert.equal(await input.inputValue(),'2');
+    }
+    console.log('PASS M5 ordering',engine,width,colorScheme,tab);
+   }
    console.log('PASS isolated preview',engine,width,colorScheme,tab);
   }
   const blocked=await page.evaluate(async()=>{const api=await import('/lib/api.js');try{await api.insert('team_members',{name:'not saved'});return false}catch(e){return e.message.includes('Read-only demo')}});
