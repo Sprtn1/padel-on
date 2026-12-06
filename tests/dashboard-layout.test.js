@@ -16,3 +16,8 @@ test('agenda sorts only valid current-date non-cancelled records without modifyi
 test('agenda displays midnight and noon accurately',()=>{
  assert.equal(agendaTime('00:30'),'12:30 AM');assert.equal(agendaTime('12:00'),'12:00 PM');
 });
+
+test('midnight reservations follow evening bookings and court IDs sort deterministically',()=>{
+ const rows=[row(1,'00:15:00',{court_number:'C2'}),row(2,'23:00:00',{court_number:'C3'}),row(3,'23:00:00',{court_number:'C1'})];
+ assert.deepEqual(agendaRows({date:day,status:'ready',rows},day).map(x=>x.id),[3,2,1]);
+});
