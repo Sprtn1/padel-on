@@ -2838,8 +2838,8 @@ document.addEventListener('change',e=>{
  (state.tab==='cafeteria-finances'||(state.tab==='court-timetable'&&e.target.id==='cafe-schedule-date'))){
   void cafeteriaFinances.change(e.target).catch(err=>toast(err.message||'Could not update finances.',true));return;
  }
- if(e.target.dataset?.reemInput==='quantity' && state.tab==='reem-items' && canUseOrderLists()){render();return;}
- if(e.target.dataset?.orderInput==='quantity' && state.tab==='order-counter' && canUseOrderLists()){render();return;}
+ if(e.target.dataset?.reemInput==='quantity' && state.tab==='reem-items' && canUseOrderLists()){reemItems.commitReemQuantity(e.target);return;}
+ if(e.target.dataset?.orderInput==='quantity' && state.tab==='order-counter' && canUseOrderLists()){orderCounter.commitOrderQuantity(e.target);return;}
  if(e.target.id==='consign-category'&&state.tab==='consignment'&&state.staff){consignmentInventory.setCategory(e.target.value);return;}
   if(e.target.id==='consign-filter'&&state.tab==='consignment'&&state.staff){consignmentInventory.setFilter(e.target.value);return;}
   if(e.target.id==='ctodo-filter'&&state.tab==='cafeteria-payments'&&state.staff?.role==='admin'){cafeteriaTodo.setFilter(e.target.value);return;}
