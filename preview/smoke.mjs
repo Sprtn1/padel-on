@@ -10,7 +10,7 @@ try{
  const tabs=[['overview','dashboard'],['court-timetable','court-timetable'],['cafeteria-finances','cafeteria-finances'],['cafeteria-payments','cafeteria-payments'],['debts','debts'],['consignment','consignment'],['private-clients','private-clients'],['team','team'],['other','other'],['matchmaking','finance'],['tournament','tournament'],['activity','activity'],['reports','reports'],['settings','settings'],['order-counter','order-counter'],['reem-items','reem-items']];
  for(const [width,height] of [[390,844],[1440,900]]){
   const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
-  const requests=[],errors=[];
+  const requests=[],errors=[],failedAssets=[];
   await context.route('**/*',route=>{
    const u=new URL(route.request().url());
    if(u.origin===url)return route.continue();
@@ -20,11 +20,19 @@ try{
   await context.routeWebSocket('**/*',ws=>{requests.push('websocket');ws.close()});
   const page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
+  page.on('response',response=>{if(response.url().startsWith(url+'/')&&response.status()>=400)failedAssets.push(response.status()+' '+response.url())});
+  page.on('requestfailed',request=>{if(request.url().startsWith(url+'/')&&request.failure()?.errorText!=='net::ERR_ABORTED')failedAssets.push(request.url())});
   await page.goto(url);
   await page.locator('#login-form input[name="email"]').fill('demo@example.invalid');
   await page.locator('#login-form input[name="password"]').fill('preview');
   await page.locator('#login-form button[type=submit]').click();
   await page.locator('.workspace[data-page="dashboard"] .management-summary').waitFor({timeout:15000});
+  await page.waitForFunction(()=>[...document.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.sheet));
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).margin),'0px','Base CSS missing');
+  assert.equal(await page.locator('.topbar').evaluate(n=>getComputedStyle(n).display),'flex','Header layout missing');
+  assert.equal(await page.locator('.top-right').evaluate(n=>getComputedStyle(n).display),'flex','Header actions layout missing');
+  assert.equal(await page.locator('.quick-link').first().evaluate(n=>getComputedStyle(n).display),'flex','Quick action layout missing');
+  assert.equal(await page.locator('.topbar').evaluate(n=>{const bounds=n.getBoundingClientRect();return [...n.querySelectorAll('.top-right button')].filter(b=>b.getClientRects().length).every(b=>{const r=b.getBoundingClientRect();return r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1&&r.left>=bounds.left-1&&r.right<=bounds.right+1})}),true,'Header actions overflow their container');
   for(const [hash,tab] of tabs){
    await page.evaluate(hash=>{location.hash=hash},hash);
    await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
@@ -35,6 +43,7 @@ try{
   }
   const blocked=await page.evaluate(async()=>{const api=await import('/lib/api.js');try{await api.insert('team_members',{name:'not saved'});return false}catch(e){return e.message.includes('Read-only demo')}});
   assert.equal(blocked,true);
+  assert.deepEqual(failedAssets,[],'Local assets failed to load');
   assert.deepEqual(requests,[],'Unexpected external request');
   assert.deepEqual(errors,[]);
   await context.close();
