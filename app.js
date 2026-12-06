@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -37,7 +37,8 @@ const [
  import(`./lib/navigation-motion.js?v=${assetVersion}`),
  import(`./lib/dashboard-motion.js?v=${assetVersion}`),
  import(`./lib/interaction-motion.js?v=${assetVersion}`),
- import(`./lib/overlay-motion.js?v=${assetVersion}`)
+ import(`./lib/overlay-motion.js?v=${assetVersion}`),
+ import(`./lib/mobile-dock.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -310,7 +311,7 @@ function syncBrowserRoute(tab,{replace=false}={}){
 }
 async function navigateToTab(tab){
  if(!api.getSession()?.access_token||!state.staff||!canAccessTab(tab,state.staff.role))return;
- const fromOverlay=mobileMenuOpen||state.globalSearchOpen;
+ const fromOverlay=mobileMenuOpen||state.globalSearchOpen||Boolean(document.activeElement?.closest('.po-mobile-dock'));
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
@@ -562,7 +563,7 @@ function updateSyncIndicator(status){
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><button type="button" class="mobile-menu-toggle" data-action="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="mobile-drawer" aria-expanded="${mobileMenuOpen}">${icon("menu")}</button><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div></main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -1481,6 +1482,7 @@ function render(){
  const hadSearch=Boolean(app.querySelector('.global-search-layer'));
  const previousModal=lastRenderedModal;
  const interactionTicket=interactionMotion.take();
+ const previousDockIndex=lastRenderedTab===null?null:mobileDockModule.mobileDockIndex(lastRenderedTab);
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const overlay=activeNavigationOverlay();
@@ -1502,6 +1504,12 @@ function render(){
  if(overlayEntries.modal)app.querySelector('#modal-root > .modal-backdrop')?.classList.add('po-overlay-enter');
  if(overlayEntries.search)app.querySelector('.global-search-layer')?.classList.add('po-overlay-enter');
  navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:navigationChanged&&motionAllowed});
+ if(navigationChanged&&motionAllowed&&mobileNavigationViewport.matches&&!mobileMenuOpen&&!state.globalSearchOpen&&!state.modal&&previousDockIndex!==null){
+  const dock=app.querySelector('.po-mobile-dock');
+  const indicator=dock?.querySelector('.po-mobile-dock-indicator');
+  const offset=(previousDockIndex-mobileDockModule.mobileDockIndex(state.tab))*(dock?.clientWidth||0)/5;
+  if(indicator&&offset)playMotion(indicator,[{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],280);
+ }
  if(navigationChanged&&motionAllowed&&oldTitle){
   const title=app.querySelector('.topbar-main');
   if(title&&title.textContent!==oldTitle&&!pageFocus&&!state.globalSearchOpen&&!mobileMenuOpen)
@@ -2470,6 +2478,7 @@ document.addEventListener('click',async e=>{
  beginResultInteraction(e);
  if(e.target.id==='modal-backdrop'){closeModal();return;}
  const tab=e.target.closest('[data-tab]');if(tab){
+  if(tab.closest('.po-mobile-dock')&&tab.dataset.tab===state.tab)return;
   try{await navigateToTab(tab.dataset.tab);}catch(err){toast(err.message||'Navigation failed',true);}
   return;
  }
