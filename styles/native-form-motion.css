@@ -1,0 +1,45 @@
+/* M6: native-style forms and bounded feedback. No animation changes to booking grid geometry. */
+@media screen {
+ html[data-theme] #modal-root .modal {display:flex;flex-direction:column;overflow:hidden;max-height:min(90vh,800px);max-height:min(90dvh,800px)}
+ html[data-theme] #modal-root .modal-head {flex:none;gap:12px;border-bottom:1px solid var(--frost-line);padding-bottom:14px}
+ html[data-theme] #modal-root .modal-head>div {min-width:0;overflow-wrap:anywhere}
+ html[data-theme] #modal-root .modal-close {min-height:44px;min-width:44px;flex:none}
+ html[data-theme] #modal-root .modal-body {min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-padding-bottom:84px}
+ html[data-theme] #modal-root .modal-actions {position:sticky;bottom:0;z-index:2;padding:12px 0 4px;margin-top:18px;background:var(--frost-surface);border-top:1px solid var(--frost-line)}
+ html[data-theme] #modal-root .modal-actions .btn {min-height:44px}
+ html[data-theme] #modal-root .form-field:focus-within>span {color:var(--frost-accent)}
+ html[data-theme] #modal-root .form-input:focus {border-color:var(--frost-accent)}
+ html[data-theme] #modal-root .modal-body :is(input,select,textarea) {scroll-margin-bottom:88px}
+ html[data-theme] #modal-root #save-button:disabled {cursor:wait;opacity:.7}
+ html[data-theme] .ck-detail-drawer .ck-detail-close {min-width:44px;min-height:44px}
+ html[data-theme] .workspace[data-page] :is(.po-account-view-switch,.po-schedule-view-switch,.po-order-view-switch) button:focus-visible {outline:2px solid var(--frost-accent);outline-offset:-2px}
+}
+@media screen and (max-width:830px) {
+ html[data-theme] #modal-root>.modal-backdrop {align-items:end;justify-items:center;padding:0}
+ html[data-theme] #modal-root>.modal-backdrop>.modal {width:min(100%,680px);max-height:calc(100vh - 16px);max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)));border-radius:26px 26px 0 0;padding:0 0 env(safe-area-inset-bottom,0px);min-width:0}
+ html[data-theme] #modal-root>.modal-backdrop>.modal::before {content:'';display:block;flex:none;height:4px;width:36px;border-radius:999px;margin:10px auto 0;background:var(--frost-muted);opacity:.45}
+ html[data-theme] #modal-root .modal-head {padding:12px 17px 14px;align-items:center}
+ html[data-theme] #modal-root .modal-head h2 {font-size:20px;line-height:1.2}
+ html[data-theme] #modal-root .modal-head p {font-size:12px;line-height:1.45}
+ html[data-theme] #modal-root .modal-body {padding:15px 17px 16px}
+ html[data-theme] #modal-root .modal-actions {padding:11px 0 2px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+ html[data-theme] #modal-root .modal-actions .btn:only-child {grid-column:1/-1}
+ html[data-theme] #modal-root .modal-actions .btn {min-height:48px;white-space:normal}
+ html[data-theme] #modal-root .modal-body :is(input,select,textarea) {font-size:16px}
+ html[data-theme] .ck-detail-drawer {border-radius:24px 24px 0 0;max-height:calc(100dvh - 20px)}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ @keyframes po-native-sheet-in {0%{opacity:.75;translate:0 45px}75%{opacity:1;translate:0 -2px}100%{opacity:1;translate:0 0}}
+ @keyframes po-native-dialog-in {from{opacity:.65;translate:0 14px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+ html[data-theme] #modal-root>.modal-backdrop.po-overlay-enter>.modal {animation:po-native-dialog-in 310ms cubic-bezier(.2,.8,.25,1) both}
+ html[data-theme] #modal-root .form-input {transition:border-color 160ms ease,background-color 160ms ease,box-shadow 160ms ease}
+ html[data-theme] :is(.workspace[data-page],#modal-root) :is(.btn,.po-order-view-switch button,.po-account-view-switch button,.po-schedule-view-switch button) {transition:scale 140ms ease,background-color 140ms ease,border-color 140ms ease,color 140ms ease}
+ html[data-theme] :is(.workspace[data-page],#modal-root) :is(.btn,.po-order-view-switch button,.po-account-view-switch button,.po-schedule-view-switch button):active:not(:disabled):not(.cafe-timeboard-booking) {scale:.97}
+ @media(max-width:830px){
+  html[data-theme] #modal-root>.modal-backdrop.po-overlay-enter>.modal {animation:po-native-sheet-in 350ms cubic-bezier(.2,.8,.25,1) both}
+  html[data-theme] .global-search-layer.po-overlay-enter>.global-search-dialog {animation:po-native-sheet-in 300ms cubic-bezier(.2,.8,.25,1) both}
+ }
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ html[data-theme] #modal-root .modal,html[data-theme] #modal-root .form-input {animation:none!important;transition:none!important}
+}
