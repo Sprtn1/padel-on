@@ -83,6 +83,30 @@ try{
    assert.equal(await dock.locator('[data-action="mobile-menu-toggle"]').getAttribute('aria-expanded'),'false');
    console.log('PASS mobile navigation',engine,width,colorScheme);
   }
+  await page.evaluate(()=>{location.hash='private-clients'});
+  await page.locator('.workspace[data-page="private-clients"] [data-action="private-add-client"]').waitFor();
+  await page.locator('.workspace[data-page="private-clients"] [data-action="private-add-client"]').click();
+  const dialog=page.locator('#modal-root .modal');
+  await dialog.waitFor();
+  assert.equal(await page.locator('.app-layout').evaluate(n=>n.inert),true);
+  assert.equal(await dialog.locator('.modal-body').evaluate(n=>getComputedStyle(n).overflowY),'auto');
+  assert.equal(await dialog.locator('.modal-actions').evaluate(n=>getComputedStyle(n).position),'sticky');
+  assert.equal(await dialog.evaluate(n=>getComputedStyle(n).animationName),'none','Reduced motion respected');
+  if(width<=830){
+   assert.equal(await dialog.locator('.modal-close').evaluate(n=>n===document.activeElement),true);
+   assert.equal(await dialog.evaluate(n=>Math.abs(n.getBoundingClientRect().bottom-innerHeight)<=2),true);
+  }
+  const name=dialog.locator('input[name="name"]');
+  await name.fill('Unsaved demo client');
+  page.once('dialog',d=>d.dismiss());
+  await dialog.locator('.modal-close').click();
+  assert.equal(await dialog.isVisible(),true,'Cancel discard must preserve the form');
+  assert.equal(await name.inputValue(),'Unsaved demo client');
+  page.once('dialog',d=>d.accept());
+  await dialog.locator('.modal-close').click();
+  await dialog.waitFor({state:'detached'});
+  assert.equal(await page.locator('.app-layout').evaluate(n=>n.inert),false);
+  console.log('PASS M6 modal discard and focus',engine,width,colorScheme);
   for(const [hash,tab] of tabs){
    await page.evaluate(hash=>{location.hash=hash},hash);
    await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
