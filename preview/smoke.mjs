@@ -100,8 +100,8 @@ try{
     assert.match(await rows.first().textContent(),/Demo court booking/);
     assert.match(await rows.last().textContent(),/Demo late booking/);
     await rows.first().click();
-    await page.locator('[data-action="cafe-schedule-details-close"]').waitFor();
-    await page.locator('[data-action="cafe-schedule-details-close"]').first().click();
+    await page.locator('.ck-detail-close').waitFor();
+    await page.locator('.ck-detail-close').click();
     await scheduler.locator('[data-action="cafe-schedule-view"][data-view="grid"]').click();
     await scheduler.locator('.cafe-timeboard-scroll').waitFor();
     console.log('PASS M4 timetable',engine,width,colorScheme);
