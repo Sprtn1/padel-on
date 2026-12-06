@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -34,7 +34,8 @@ const [
  import(`./lib/staff-realtime.js?v=${assetVersion}`),
  import(`./lib/sync-revisions.js?v=${assetVersion}`),
  import(`./lib/global-search.js?v=${assetVersion}`),
- import(`./lib/navigation-motion.js?v=${assetVersion}`)
+ import(`./lib/navigation-motion.js?v=${assetVersion}`),
+ import(`./lib/dashboard-motion.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -697,12 +698,18 @@ function activityVisualization(){
   (!state.privateLoaded?'<p class="po-chart-note">Private session records are loading; this chart updates when they arrive.</p>':'')+
   '<p class="po-chart-note">Activity counts are not cash receipts and do not represent court occupancy.</p></section>';
 }
+function benefitUsageMarkup(used,left){
+ const percent=dashboardMotionModule.benefitUsage(used,left);
+ if(percent===null)return '';
+ return `<section class="po-benefit-usage" aria-label="Weekly standard member benefits"><div class="po-benefit-copy"><strong>Weekly benefit usage</strong><small>${used} used · ${left} remaining</small></div><div class="po-benefit-track" role="progressbar" aria-label="Share of used and remaining benefits that have been used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="po-benefit-fill" style="width:${percent}%"></div></div><strong class="po-benefit-percent">${percent}%</strong></section>`;
+}
 function dashboard(){const normal=normalMembers();const used=normal.reduce((n,m)=>n+status(m).used,0),left=normal.reduce((n,m)=>n+status(m).remain,0),empty=normal.filter(m=>status(m).remain===0).length;const recent=recentActivity(6);return `
 ${heading('Club operations','Today at PADEL ON','Daily accounts, team benefits and activity in one place.',btn(`${icon('plus')} Quick Match`,'quick-team','btn-primary'))}
 <article class="panel po-frost-quick"><div class="panel-head"><div><h2>Quick actions</h2></div></div><div class="panel-body quick-list po-frost-quick-grid"><button class="quick-link" data-tab="court-timetable">${icon('calendar')}<span><strong>Court timetable</strong><small>View and manage reservations</small></span></button><button class="quick-link" data-tab="cafeteria-finances">${icon('coins')}<span><strong>Cafeteria finances</strong><small>Open today’s financial ledger</small></span></button><button class="quick-link" data-action="quick-team">${icon('plus')}<span><strong>Quick Match</strong><small>Choose all four participants</small></span></button><button class="quick-link" data-tab="debts">${icon('wallet')}<span><strong>Cafeteria debts</strong><small>Track unpaid purchases and partial payments</small></span></button><button class="quick-link" data-action="add-nazih">${icon('wallet')}<span><strong>Log matchmaking revenue</strong><small>Separate revenue and commission by matchmaker</small></span></button><button class="quick-link" data-tab="other">${icon('gift')}<span><strong>Other player benefits</strong><small>Free game eligibility</small></span></button><button class="quick-link" data-tab="settings">${icon('settings')}<span><strong>Management settings</strong><small>Members and secure resets</small></span></button></div></article>
 ${overviewExtra()}
 <div class="management-section-label po-week-label"><h2>Team benefits this week</h2><span>${weekLabel(today())} · weekly reset</span></div>
 <section class="summary">${summaryCard('Active team members',state.members.filter(m=>m.active).length,'','users',true)}${summaryCard('Benefits used',used,'This week · standard members','activity')}${summaryCard('Benefits remaining',left,'Available this week','gift')}${summaryCard('Allowances exhausted',empty,'Members with 0 remaining','shield')}</section>
+${benefitUsageMarkup(used,left)}
 <section class="two-col po-frost-activity-grid">${activityVisualization()}<article class="panel"><div class="panel-head"><div><h2>Recent game activity</h2><p>Last 30 days · latest first</p></div><button class="link" data-tab="activity">View all ${icon('arrow')}</button></div><div class="panel-body">${recent.length?recent.map(a=>`<div class="activity-line"><div class="activity-avatar">${esc(initials(a.names.split(',')[0]))}</div><div class="activity-copy"><strong>${esc(a.names)}</strong><small>${esc(a.type)}</small></div><span class="small-date">${niceDay(a.date)}</span></div>`).join(''):`<div class="empty-prompt">${icon('calendar')}<strong>No new games yet</strong><span>Recorded games will appear here.</span></div>`}</div></article></section>`}
 function teamCategoryOptions(){return '<option value=all>All teams</option>'+TEAM_GROUPS.map(([id,name])=>'<option value='+id+(state.teamCategoryFilter===id?' selected':'')+'>'+esc(name)+'</option>').join('');}
 function groupedMemberCards(members,selected){let out='';for(const [key,label] of TEAM_GROUPS){if(state.teamCategoryFilter!=='all'&&state.teamCategoryFilter!==key)continue;const group=members.filter(m=>(m.team_category||'team')===key);if(!group.length)continue;out+='<section class=team-category-section><div class=team-category-heading><h2>'+esc(label)+'</h2><span>'+group.length+' members</span></div><div class=member-grid>'+group.map(m=>memberCard(m,selected)).join('')+'</div></section>';}return out||`<div class="empty-prompt team-empty-state">${icon('users')}<strong>No members match the current filters</strong><span>Clear the search or choose All members to see the full roster.</span></div>`;}
@@ -1394,6 +1401,7 @@ function playMotion(node,frames,duration,delay=0){
  if(!node||typeof node.animate!=='function')return;
  return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
 }
+const dashboardMotion=dashboardMotionModule.createDashboardMotion({play:playMotion});
 function animateWorkspaceEntry(animateNavigation=false){
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const workspace=app.querySelector('.workspace');
@@ -1485,13 +1493,15 @@ function render(){
   if(title&&title.textContent!==oldTitle&&!pageFocus&&!state.globalSearchOpen&&!mobileMenuOpen)
    playMotion(title,[{opacity:.75,translate:'0 4px'},{opacity:1,translate:'none'}],240);
  }
- if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;}
+ if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;dashboardMotion.reset();}
  if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry(true);
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
  if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
- observeDashboardChart();
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
+ if(!autoRefreshRunning)observeDashboardChart();
+ else {dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
+ dashboardMotion.observe(app.querySelector('.workspace[data-page="dashboard"]'),{enabled:motionAllowed&&!autoRefreshRunning&&!state.globalSearchOpen&&!mobileMenuOpen});
  if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
  else if(overlayFocus>=0){
   const nextOverlay=activeNavigationOverlay();
@@ -1741,7 +1751,7 @@ function renderAuth(message=''){
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
- dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;
+ dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
