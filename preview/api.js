@@ -12,6 +12,10 @@ const users=[
 ];
 const data={
  staff_profiles:[staff],team_members:users,
+ padel_court_reservations:[
+  {id:id(70),business_date:day,sport:'padel',court_number:1,booking_start_time:'09:00:00',booking_end_time:'10:00:00',duration_minutes:60,customer_name:'Demo court booking',status:'confirmed',booking_type:'reservation',revision:1},
+  {id:id(71),business_date:day,sport:'padel',court_number:2,booking_start_time:'00:00:00',booking_end_time:'01:00:00',duration_minutes:60,customer_name:'Demo late booking',status:'tentative',booking_type:'reservation',revision:1}
+ ],
  team_matches:[{id:id(30),played_on:day,created_at:day+'T10:00:00Z',benefit_type:'free'}],
  team_games:[{id:id(31),match_id:id(30),member_id:id(10),played_on:day,created_at:day+'T10:00:00Z'}],
  private_clients:[{id:id(40),name:'Jordan Demo',client_code:'131',active:true,notes:'Synthetic example only.'},{id:id(41),name:'Casey Demo',client_code:'132',active:true,notes:''}],
