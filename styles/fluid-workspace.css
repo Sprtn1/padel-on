@@ -1,0 +1,54 @@
+/* Fluid workspace phase 1. Visual chrome only; never alter booking geometry or financial status colors. */
+@media screen {
+  html[data-theme="light"] {--po-fluid-header:#fbfdfb;--po-fluid-edge:#d5e2da;--po-fluid-shadow:0 8px 28px #17372a12}
+  html[data-theme="dark"] {--po-fluid-header:#1b2c2c;--po-fluid-edge:#3a504b;--po-fluid-shadow:0 8px 28px #0004}
+  html[data-theme] .app-layout > .main > .topbar {isolation:isolate}
+  html[data-theme] .app-layout > .main > .topbar::before {border-color:var(--po-fluid-edge);box-shadow:var(--po-fluid-shadow)}
+  @supports ((backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px))) {
+    html[data-theme] .app-layout > .main > .topbar {
+      background:color-mix(in srgb,var(--frost-page) 76%,transparent);
+      backdrop-filter:blur(12px) saturate(120%);
+      -webkit-backdrop-filter:blur(12px) saturate(120%);
+    }
+    html[data-theme] .app-layout > .main > .topbar::before {
+      background:color-mix(in srgb,var(--po-fluid-header) 91%,transparent);
+    }
+  }
+  html[data-theme] :is(.sidebar,.mobile-drawer-links) .nav-item.active {
+    box-shadow:inset 0 0 0 1px #a9e2b625,0 3px 12px #0002;
+  }
+  html[data-theme] :is(.sidebar,.mobile-drawer-links) .nav-item:focus-visible,
+  html[data-theme] .topbar :is(button,[role=button]):focus-visible {
+    outline:2px solid var(--frost-accent);outline-offset:2px;
+  }
+  html[data-theme] .workspace[data-page="dashboard"] > .heading-row {animation:none}
+  @media (max-width:830px) {
+    html[data-theme] .app-layout > .main > .topbar {
+      background:var(--po-fluid-header);
+      border-bottom:1px solid var(--po-fluid-edge);
+      box-shadow:0 4px 16px #0001;
+    }
+    @supports ((backdrop-filter:blur(10px)) or (-webkit-backdrop-filter:blur(10px))) {
+      html[data-theme] .app-layout > .main > .topbar {
+        background:color-mix(in srgb,var(--po-fluid-header) 94%,transparent);
+        backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+      }
+    }
+  }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  html[data-theme] :is(.sidebar,.mobile-drawer-links) .nav-item {
+    transition:background-color 180ms ease,color 180ms ease,box-shadow 220ms ease;
+  }
+  html[data-theme] :is(.topbar,.workspace[data-page]) :is(.btn,.quick-link,.btn-icon):focus-visible {
+    transition:none;
+  }
+  html[data-theme] .workspace[data-page] :is(.matchmaker-tab,.order-filter,.private-calendar-day) {
+    transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease,scale 180ms ease;
+  }
+  @media (hover:hover) and (pointer:fine) {
+    html[data-theme] .workspace[data-page] .data-table tbody tr:hover > td {
+      background-image:linear-gradient(#7099800a,#7099800a);
+    }
+  }
+}
