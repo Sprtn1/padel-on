@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -40,7 +40,8 @@ const [
  import(`./lib/overlay-motion.js?v=${assetVersion}`),
  import(`./lib/mobile-dock.js?v=${assetVersion}`),
  import(`./lib/dashboard-layout.js?v=${assetVersion}`),
- import(`./lib/operational-layout.js?v=${assetVersion}`)
+ import(`./lib/operational-layout.js?v=${assetVersion}`),
+ import(`./lib/form-motion.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -64,6 +65,9 @@ function noteInitialViewRendered(){
 }
 let sidebarCollapsed=false;
 let mobileMenuOpen=false;
+const formMotion=formMotionModule.createFormMotionState();
+let modalReturnTarget=null;
+const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
 const orderViews={'order-counter':'catalog','reem-items':'catalog'};
 function orderWorkspace(page,markup){
@@ -384,6 +388,7 @@ function focusPageHeading(){
 function activeNavigationOverlay(){
  if(mobileMenuOpen)return app.querySelector('.mobile-drawer-panel');
  if(state.globalSearchOpen)return app.querySelector('.global-search-dialog');
+ if(state.modal)return app.querySelector('#modal-root .modal');
  return null;
 }
 function overlayTabStops(overlay){
@@ -393,7 +398,7 @@ function overlayTabStops(overlay){
 function updateNavigationInert(){
  const layout=app.querySelector('.app-layout');
  if(!layout)return;
- layout.inert=Boolean(state.globalSearchOpen);
+ layout.inert=Boolean(state.globalSearchOpen||state.modal);
  for(const background of app.querySelectorAll('.app-layout > .sidebar,.app-layout > .main,#modal-root'))
   background.inert=mobileMenuOpen;
 }
@@ -1530,6 +1535,7 @@ function render(){
     ((state.tab==='cafeteria-finances'&&cafeteriaFinances.isTimetableMounted())||
      (state.tab==='court-timetable'&&cafeteriaFinances.schedulerMounted())))return;
  const pageChanged=lastRenderedTab!==state.tab;
+ formMotion.begin(state.modal);
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&html===lastRenderedMarkup)return;
@@ -1832,10 +1838,24 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
  return `<div class="modal-backdrop ${m.type==='other-history'?'ob-history-backdrop':''}" id="modal-backdrop"><div class="modal ${m.type==='other-history'?'ob-history-drawer':m.type==='edit-other'?'ob-edit-modal':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close')}</button></div><div class="modal-body">${content}</div></div></div>`
 }
 function formActions(text,danger=false){return `<div class="modal-actions">${btn('Cancel','close-modal','btn-light')}<button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}" id="save-button">${esc(text)}</button></div>`}
-function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();setTimeout(()=>{document.querySelector('#modal-root .form-input')?.focus();updateQuickPreview();validatePrivateClientIdInput();},0)}
-function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
+function openModal(type,id=null,more={}){
+ if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
+ state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
+function closeModal({force=false,restoreFocus=true}={}){
+ if(!force&&!formMotionModule.shouldDismiss({working,dirty:formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
+ state.modal=null;formMotion.reset();
+ const root=document.getElementById('modal-root');if(root)root.innerHTML='';
+ lastRenderedModal=null;lastRenderedMarkup=null;updateNavigationInert();
+ const target=modalReturnTarget;modalReturnTarget=null;
+ if(restoreFocus&&target?.tab===state.tab){
+  const node=target.id?document.getElementById(target.id):target.action?[...app.querySelectorAll('[data-action]')].find(el=>el.dataset.action===target.action&&el.dataset.id===target.record&&el.getClientRects().length):null;
+  if(node&&!node.matches(':disabled')&&node.getClientRects().length)node.focus({preventScroll:true});else focusPageHeading();
+ }
+ return true;
+}
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
@@ -2015,7 +2035,7 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
  }finally{state.loading=false;}
 }
 let working=false;
-async function runMutation(task,success='Saved successfully'){if(working)return;working=true;const b=document.getElementById('save-button');if(b){b.disabled=true;b.textContent='Saving…'}try{await task();state.modal=null;toast(success);await loadData()}catch(e){toast(e?.message||'Could not save. Try again.',true)}finally{working=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Try again'}}}
+async function runMutation(task,success='Saved successfully'){if(working)return;working=true;const b=document.getElementById('save-button');if(b){b.disabled=true;b.textContent='Saving…'}try{await task();closeModal({force:true,restoreFocus:false});toast(success);await loadData()}catch(e){toast(e?.message||'Could not save. Try again.',true)}finally{working=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Try again'}}}
 function mutationSuccessMessage(form){
  const messages={
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
@@ -2551,6 +2571,8 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
+ const summary=e.target.closest('summary');const disclosure=summary?.parentElement;
+ if(e.isTrusted&&disclosure?.matches('details:is(.cafe-fold,.private-client-notes,.tm-member-notes,.whish-group-details,.order-removed)')&&!disclosure.open)explicitDisclosures.add(disclosure);
  beginResultInteraction(e);
  if(e.target.id==='modal-backdrop'){closeModal();return;}
  const tab=e.target.closest('[data-tab]');if(tab){
@@ -2646,6 +2668,7 @@ document.addEventListener('submit',async e=>{
  }
 });
 document.addEventListener('input',e=>{
+ if(e.isTrusted&&e.target.closest('#modal-form'))formMotion.mark(state.modal);
  beginResultInteraction(e);
  if(e.target.id==='other-search'&&state.tab==='other'){
   const caret=e.target.selectionStart;
@@ -2759,6 +2782,11 @@ function updateQuickPreview(){
 // A native details element preserves its open state across full-page rerenders.
 document.addEventListener('toggle',e=>{
  if(!e.target?.isConnected)return;
+ if(explicitDisclosures.has(e.target)){
+  explicitDisclosures.delete(e.target);
+  const frames=formMotionModule.disclosureFrames(e.target.open,!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!autoRefreshRunning);
+  if(frames)for(const node of [...e.target.children].filter(node=>node.tagName!=='SUMMARY').slice(0,4))playMotion(node,frames,220);
+ }
  if(state.tab==='private-clients'&&e.target.dataset?.privateClientNotes!==undefined)
   state.privateNotesOpen=e.target.open;
  if(state.tab==='tournament'&&e.target.dataset?.tmMemberNote)
@@ -2770,6 +2798,7 @@ document.addEventListener('toggle',e=>{
   cafeteriaFinances.rememberNote(e.target.dataset.cafeNote,e.target.open);
 },true);
 document.addEventListener('change',e=>{
+ if(e.isTrusted&&e.target.closest('#modal-form'))formMotion.mark(state.modal);
  beginResultInteraction(e);
  if(state.tab==='other'&&e.target.id==='other-filter'){
   state.otherFilter=e.target.value;render();return;
@@ -2864,6 +2893,7 @@ document.addEventListener('keydown',e=>{
  }
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
   e.preventDefault();
+  if(state.modal)return;
   if(api.getSession()?.access_token){
    if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
    if(!state.globalSearchOpen)void handleAction({dataset:{action:'global-search-open'}}).catch(err=>toast(err.message,true));
