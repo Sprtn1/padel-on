@@ -65,6 +65,17 @@ function noteInitialViewRendered(){
 let sidebarCollapsed=false;
 let mobileMenuOpen=false;
 const accountViews={debts:'directory','private-clients':'directory'};
+const orderViews={'order-counter':'catalog','reem-items':'catalog'};
+function orderWorkspace(page,markup){
+ const view=orderViews[page];
+ const controls='<div class="po-order-view-switch" role="group" aria-label="Order workspace"><button type="button" data-action="order-workspace-view" data-view="catalog" aria-pressed="'+(view==='catalog')+'">'+icon('list')+' Products</button><button type="button" data-action="order-workspace-view" data-view="message" aria-pressed="'+(view==='message')+'">'+icon('copy')+' Message</button></div>';
+ return markup.replace('<div class="order-layout">',controls+'<div class="order-layout" data-order-view="'+view+'">');
+}
+function jumpWorkspaceSection(id){
+ const section=document.getElementById(id);if(!section||!section.closest('.workspace'))return;
+ section.scrollIntoView({block:'start',behavior:'instant'});
+ const head=section.querySelector('h2,h3');if(head){head.tabIndex=-1;head.focus({preventScroll:true});}
+}
 function accountViewControls(page,selected){
  const mode=operationalLayoutModule.accountLayoutMode(accountViews[page],Boolean(selected));
  return '<div class="po-account-view-switch" role="group" aria-label="Account workspace"><button type="button" data-action="account-view" data-view="directory" aria-pressed="'+(mode==='directory')+'">'+icon('users')+' Directory</button><button type="button" data-action="account-view" data-view="detail" aria-pressed="'+(mode==='detail')+'"'+(selected?'':' disabled')+'>'+icon('wallet')+' Account</button></div>';
@@ -330,6 +341,7 @@ async function navigateToTab(tab){
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
  if(tab!==state.tab&&Object.hasOwn(accountViews,tab))accountViews[tab]='directory';
+ if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -771,10 +783,13 @@ ${weekNavigator(selected,'team')}
  const selectedGames=historical?state.historyData?.games||[]:state.games;
  const selectedMatches=historical?state.historyData?.matches||[]:state.matches;
  const activity=selectedMatches.filter(m=>!m.voided_at).sort((a,b)=>b.played_on.localeCompare(a.played_on));
+ const roster=state.members.filter(m=>m.active),eligible=roster.filter(m=>m.unlimited||status(m,selected).remain>0).length,exhausted=roster.filter(m=>!m.unlimited&&m.weekly_allowance>0&&status(m,selected).remain===0).length;
+ const rosterSummary='<section class="po-roster-summary" aria-label="Weekly roster summary"><article><small>Active roster</small><strong>'+roster.length+'</strong></article><article><small>Available</small><strong>'+eligible+'</strong></article><article><small>Exhausted</small><strong>'+exhausted+'</strong></article></section>';
  return `
 ${heading('Team benefits','Team Members',`Week of ${weekLabel(selected)} · ${historical?'Past week (read-only)':'Current week'}`,historical?btn(`${icon('calendar')} Current Week`,'team-current-week','btn-light'):btn(`${icon('plus')} Quick Match`,'quick-team','btn-primary')+btn('Manual Entry','record-team','btn-light')+(state.staff?.role==='admin'?btn(`${icon('plus')} Add Member`,'new-member','btn-light'):''))}
 ${weekNavigator(selected,'team')}
-<div class="toolbar"><div class="toolbar-left"><label class="search">${icon('search')}<input id="team-search" placeholder="Search members…" autocomplete="off" value="${esc(state.teamSearch)}"/></label><select class="select" id="team-category" aria-label="Team category">${teamCategoryOptions()}</select><select class="select" id="team-filter"><option value="all" ${state.teamFilter==='all'?'selected':''}>All members</option><option value="available" ${state.teamFilter==='available'?'selected':''}>Benefits available</option><option value="exhausted" ${state.teamFilter==='exhausted'?'selected':''}>Exhausted</option></select><select class="select" id="team-sort"><option value="name" ${state.teamSort==='name'?'selected':''}>Sort: Name</option><option value="remaining" ${state.teamSort==='remaining'?'selected':''}>Sort: Remaining</option><option value="used" ${state.teamSort==='used'?'selected':''}>Sort: Most used</option></select></div><span class="tiny">${members.length} displayed</span></div>
+${rosterSummary}
+<div class="toolbar po-roster-toolbar"><div class="toolbar-left"><label class="search">${icon('search')}<input id="team-search" placeholder="Search members…" autocomplete="off" value="${esc(state.teamSearch)}"/></label><select class="select" id="team-category" aria-label="Team category">${teamCategoryOptions()}</select><select class="select" id="team-filter"><option value="all" ${state.teamFilter==='all'?'selected':''}>All members</option><option value="available" ${state.teamFilter==='available'?'selected':''}>Benefits available</option><option value="exhausted" ${state.teamFilter==='exhausted'?'selected':''}>Exhausted</option></select><select class="select" id="team-sort"><option value="name" ${state.teamSort==='name'?'selected':''}>Sort: Name</option><option value="remaining" ${state.teamSort==='remaining'?'selected':''}>Sort: Remaining</option><option value="used" ${state.teamSort==='used'?'selected':''}>Sort: Most used</option></select></div><span class="tiny">${members.length} displayed</span></div>
 <div class="team-sections">${groupedMemberCards(members,selected)}</div>
 ${historical?`<article class="panel"><div class="panel-head"><div><h2>Games during this week</h2><p>${activity.length} match(es) recorded</p></div></div><div class="panel-body">${activity.length?activity.map(m=>`<div class="activity-line"><div class="activity-avatar">${icon('calendar')}</div><div class="activity-copy"><strong>${niceDay(m.played_on)} · ${esc(m.benefit_type==='free'?'Free':'Half-price')}</strong><small>${esc(selectedGames.filter(g=>g.match_id===m.id&&!g.voided_at).map(g=>state.members.find(x=>x.id===g.member_id)?.name).filter(Boolean).join(', ')||'Team game')}</small></div></div>`).join(''):'<div class="panel-empty">No recorded matches this week.</div>'}</div></article>`:''}`;}
 function weekNavigator(selected,section){
@@ -1368,12 +1383,12 @@ function adminAccountManagementCards(section='all'){
  const cafeZero=cafe?debtOutstanding(cafe.id)===0:false;
  const privateStatus=!privReady?'Client details are unavailable. Refresh and try again.':priv?(priv.deleted_at?'Removed — history retained':privZero?'Balance settled — removal permitted':'Cannot remove: customer credit or debt is not zero.'):'Select the client to manage.';
  const cafeStatus=!cafeReady?'Account details are unavailable. Refresh and try again.':cafe?(cafe.deleted_at?'Removed — history retained':cafeZero?'Balance settled — removal permitted':'Cannot remove: customer debt or prepaid credit is not zero.'):'Select the person to manage.';
- const privateCard=`<article class="panel settings-box admin-account-box"><h3>Private Sessions accounts</h3><p>Remove or restore an account. Removing a client hides their account. Their sessions and payments remain available if the account is restored.</p>
+ const privateCard=`<article id="po-settings-private" class="panel settings-box admin-account-box"><h3>Private Sessions accounts</h3><p>Remove or restore an account. Removing a client hides their account. Their sessions and payments remain available if the account is restored.</p>
  <label class="form-field"><span>Client</span><select id="settings-private-account" class="form-input" ${!privReady?'disabled':''}>${privateOptions}</select></label>
  <small class="admin-account-status">${esc(privateStatus)}</small><div class="admin-account-buttons">
  ${btn('Remove Client','settings-private-remove','btn-danger',!priv||priv.deleted_at||!privZero?'disabled':'')}
  ${btn('Restore Client','settings-private-restore','btn-light',!priv||!priv.deleted_at?'disabled':'')}</div></article>`;
- const cafeteriaCard=`<article class="panel settings-box admin-account-box"><h3>Cafeteria accounts</h3><p>Remove or restore a cafeteria account without losing previous purchases and payments.</p>
+ const cafeteriaCard=`<article id="po-settings-cafe" class="panel settings-box admin-account-box"><h3>Cafeteria accounts</h3><p>Remove or restore a cafeteria account without losing previous purchases and payments.</p>
  <label class="form-field"><span>Person</span><select id="settings-cafeteria-account" class="form-input" ${!cafeReady?'disabled':''}>${cafeOptions}</select></label>
  <small class="admin-account-status">${esc(cafeStatus)}</small><div class="admin-account-buttons">
  ${btn('Remove Account','settings-cafe-remove','btn-danger',!cafe||cafe.deleted_at||!cafeZero?'disabled':'')}
@@ -1385,12 +1400,12 @@ function adminAccountManagementCards(section='all'){
 function canUseOrderLists(){return Boolean(api.getSession()?.access_token&&['admin','staff'].includes(state.staff?.role));}
 function matchmakerCommissionSettings(){
  if(state.staff?.role!=='admin')return '';
- return `<article class="panel settings-box"><h3>Matchmaking commissions</h3><p>Set an independent commission policy for each matchmaker. New policies apply to newly recorded games.</p>${state.matchmakers.map(p=>`<div class="toolbar"><div><strong>${esc(p.name)}</strong><div class="hint">${esc(commissionModeLabel(p))}</div></div>${btn('Edit','edit-matchmaker-commission','btn-light',`data-id="${esc(p.id)}"`)}</div>`).join('')||'<div class="notice">No matchmakers loaded.</div>'}<div class="notice">Streak: 15% · 15% · 20% · 20% · 25% · 25% · 30%. Fixed: the same chosen percentage for each new game.</div></article>`;
+ return `<article id="po-settings-commissions" class="panel settings-box"><h3>Matchmaking commissions</h3><p>Set an independent commission policy for each matchmaker. New policies apply to newly recorded games.</p>${state.matchmakers.map(p=>`<div class="toolbar"><div><strong>${esc(p.name)}</strong><div class="hint">${esc(commissionModeLabel(p))}</div></div>${btn('Edit','edit-matchmaker-commission','btn-light',`data-id="${esc(p.id)}"`)}</div>`).join('')||'<div class="notice">No matchmakers loaded.</div>'}<div class="notice">Streak: 15% · 15% · 20% · 20% · 25% · 25% · 30%. Fixed: the same chosen percentage for each new game.</div></article>`;
 }
 function syncDiagnosticsCard(){
  if(state.staff?.role!=='admin'||!api.getNetworkDiagnostics)return '';
  const d=api.getNetworkDiagnostics(),size=bytes=>(bytes/1000000).toFixed(2)+' MB';
- return `<article class="panel settings-box"><h3>Sync diagnostics</h3><p>Local browser session only. Response sizes are decoded payload sizes, not billed Supabase egress. No additional requests are made to collect these counters.</p>
+ return `<article id="po-settings-diagnostics" class="panel settings-box"><h3>Sync diagnostics</h3><p>Local browser session only. Response sizes are decoded payload sizes, not billed Supabase egress. No additional requests are made to collect these counters.</p>
  <div class="notice">Realtime: ${esc(d.status)} · Connections: ${d.reconnects} · Version checks: ${d.checks}</div>
  <div class="toolbar"><div><strong>${d.reads}</strong><div class="hint">Read requests</div></div><div><strong>${d.hits}</strong><div class="hint">Cache hits</div></div><div><strong>${esc(size(d.bytes))}</strong><div class="hint">Response payloads</div></div></div>
  <p class="hint">All requests: ${d.calls} · Failed: ${d.errors} · Cache invalidations: ${d.invalidations} · Session minutes: ${Math.floor(d.elapsedMs/60000)}</p>
@@ -1401,8 +1416,8 @@ function settingsPage(){
  const admin=state.staff?.role==='admin';
  const listsEnabled=canUseOrderLists();
  const adminTools=admin?`<article class="panel settings-box"><h3>Team roster</h3><p>Add or update team members and their weekly allowances.</p>${btn(`${icon('plus')} Add Member`,'new-member','btn-primary',)}${btn(`${icon('edit')} Edit Member`,'choose-member-edit','btn-light',)}</article><article class="panel settings-box"><h3>Manual weekly reset</h3><p>Reset weekly benefit counters. Previous games are unaffected.</p>${btn('Reset One Member','reset-one','btn-light',)}${btn('Reset All Members','reset-all','btn-danger',)}</article>`:'';
- const orderListsCard=listsEnabled?'<article class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
- return `${heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(`${icon('logout')} Sign out`,'signout','btn-light'))}${admin?`<div class="settings-grid">${adminTools}</div>`:''}${admin||listsEnabled?`<div class="settings-followup-grid ${admin?'':'single-column'}">${admin?'<div class="settings-followup-column">'+matchmakerCommissionSettings()+adminAccountManagementCards('private')+'</div>':''}<div class="settings-followup-column">${orderListsCard}${admin?adminAccountManagementCards('cafeteria')+syncDiagnosticsCard():''}</div></div>`:''}`;
+ const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
+ return `${heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(`${icon('logout')} Sign out`,'signout','btn-light'))}${'<nav class="po-section-shortcuts" aria-label="Settings sections">'+(admin?[['po-settings-team','Team','users'],['po-settings-commissions','Commissions','wallet'],['po-settings-private','Private accounts','users'],['po-settings-cafe','Cafeteria accounts','coins'],...(api.getNetworkDiagnostics?[['po-settings-diagnostics','Sync diagnostics','activity']]:[])]:[]).concat(listsEnabled?[['po-settings-orders','Ordering','list']]:[]).map(([id,label,glyph])=>'<button type="button" data-action="workspace-section-jump" data-section="'+id+'">'+icon(glyph)+' '+label+'</button>').join('')+'</nav>'}${admin?`<div id="po-settings-team" class="settings-grid">${adminTools}</div>`:''}${admin||listsEnabled?`<div class="settings-followup-grid ${admin?'':'single-column'}">${admin?'<div class="settings-followup-column">'+matchmakerCommissionSettings()+adminAccountManagementCards('private')+'</div>':''}<div class="settings-followup-column">${orderListsCard}${admin?adminAccountManagementCards('cafeteria')+syncDiagnosticsCard():''}</div></div>`:''}`;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
 // Slow unrelated team/report feeds should not hold the workspace behind a splash.
@@ -1414,13 +1429,13 @@ function renderPage(){
  if(!initialSharedDataReady&&['dashboard','team','other','finance','activity','reports','settings','order-counter','reem-items'].includes(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
- switch(state.tab){case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?cafeteriaPayments.page()+cafeteriaTodo.page():dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderCounter.orderCounterPage(state.staff?.id||state.staff?.email):settingsPage();case'reem-items':return canUseOrderLists()?reemItems.reemItemsPage(state.staff?.id||state.staff?.email):settingsPage();default:return dashboard()}}
+ switch(state.tab){case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.orderCounterPage(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.reemItemsPage(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
 let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
- const selectors='.private-daily-table,.debt-daily-table,.debt-transactions,.private-ledger-table,.report-comparison-table,.po-overview-sessions';
+ const selectors='.private-daily-table,.debt-daily-table,.debt-transactions,.private-ledger-table,.report-comparison-table,.po-overview-sessions,.workspace[data-page="activity"] .data-table,.workspace[data-page="finance"] .data-table,.workspace[data-page="reports"] .data-table,.inv-table,.ctodo-table,.cpay-history .data-table';
  for(const table of root.querySelectorAll(selectors)){
-  if(!table.classList.contains('data-table'))continue;
+  if(!table.classList.contains('data-table')||table.querySelector('thead th[colspan],thead th[rowspan],tbody td[rowspan]'))continue;
   table.classList.add('po-mobile-card-table');
   const labels=[...table.querySelectorAll('thead tr:first-child th')].map(th=>th.textContent.trim());
   for(const row of table.querySelectorAll('tbody tr')){
@@ -1821,6 +1836,7 @@ function closeModal(){state.modal=null;document.getElementById('modal-root').inn
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  accountViews.debts='directory';accountViews['private-clients']='directory';
+ orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
@@ -2366,6 +2382,16 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'debt-retry':await loadDebtData();break;
  case 'debt-new-person':if(!state.debtLoaded||state.debtError)throw Error('Cafeteria debt records are unavailable. Try refreshing.');openModal('debt-person');break;
  case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
+ case 'order-workspace-view':{
+  if(!Object.hasOwn(orderViews,state.tab)||!['catalog','message'].includes(target.dataset.view)||!canUseOrderLists())break;
+  orderViews[state.tab]=target.dataset.view;render();
+  if(mobileNavigationViewport.matches){const panel=app.querySelector(target.dataset.view==='message'?'.order-preview-panel':'.order-layout>.order-panel:first-child');panel?.scrollIntoView({block:'start',behavior:'instant'});const head=panel?.querySelector('h2');if(head){head.tabIndex=-1;head.focus({preventScroll:true});}}
+  break;
+ }
+ case 'workspace-section-jump':{
+  const ids=state.tab==='settings'?['po-settings-team','po-settings-commissions','po-settings-private','po-settings-orders','po-settings-cafe','po-settings-diagnostics']:state.tab==='cafeteria-payments'?['po-payment-workspace','po-task-workspace']:[];
+  if(ids.includes(target.dataset.section))jumpWorkspaceSection(target.dataset.section);break;
+ }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
   accountViews[state.tab]=target.dataset.view;render();focusAccountWorkspace(state.tab,target.dataset.view);break;
