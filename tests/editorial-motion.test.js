@@ -6,7 +6,9 @@ test('editorial motion follows workspace styles, precedes the brand color lock a
  const boot=read('bootstrap.js'),css=read('styles/editorial-motion.css');
  assert.ok(boot.indexOf('styles/editorial-motion.css')>boot.indexOf('styles/responsive-audit.css'));
  assert.ok(boot.indexOf('styles/global-search.css')>boot.indexOf('styles/editorial-motion.css'));
- assert.match(boot, /'\.\/styles\/sidebar-forest-fixed\.css'\]\)/);
+ assert.ok(boot.indexOf('styles/sidebar-forest-fixed.css')>boot.indexOf('styles/global-search.css'));
+ assert.ok(boot.indexOf('styles/fluid-workspace.css')>boot.indexOf('styles/sidebar-forest-fixed.css'));
+ assert.match(read('styles/fluid-workspace.css'),/@media screen and \(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media screen and \(prefers-reduced-motion:no-preference\)/);
  assert.match(css,/@media screen and \(prefers-reduced-motion:reduce\)/);
  assert.doesNotMatch(css,/\.cafe-timeboard|\.cafe-booking|\.cafe-scheduler-lane/);
@@ -15,7 +17,7 @@ test('editorial motion follows workspace styles, precedes the brand color lock a
 test('navigation entry animations cover operational modules without repeating on polling',()=>{
  const app=read('app.js');
  for(const name of ['private-directory','debt-directory','cpay-card','inv-editor','tm-browser-card','other-card','report-comparison-panel']) assert.ok(app.includes('.'+name));
- assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)animateWorkspaceEntry\(\)/);
+ assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)\{[^{}]*animateWorkspaceEntry\(true\);/);
  assert.match(app,/const selected=new Set\(candidates\)/);
  assert.match(app,/node\.closest\('\.cafe-timeboard,\.cafe-scheduler-overlay/);
 });
