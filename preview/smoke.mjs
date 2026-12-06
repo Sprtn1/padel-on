@@ -89,6 +89,49 @@ try{
    await page.waitForTimeout(180);
    assert.equal(await page.locator('.topbar').isVisible(),true);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,tab+' overflow');
+   if(tab==='court-timetable'){
+    const scheduler=page.locator('.cafe-scheduler');
+    await scheduler.waitFor();
+    await scheduler.locator('[data-action="cafe-schedule-view"][data-view="agenda"]').click();
+    await page.waitForFunction(()=>document.querySelector('.cafe-scheduler')?.dataset.scheduleView==='agenda');
+    assert.equal(await scheduler.locator('.cafe-timeboard-scroll').isVisible(),false);
+    const rows=scheduler.locator('.po-schedule-agenda-row');
+    assert.equal(await rows.count(),2);
+    assert.match(await rows.first().textContent(),/Demo court booking/);
+    assert.match(await rows.last().textContent(),/Demo late booking/);
+    await rows.first().click();
+    await page.locator('[data-action="cafe-schedule-details-close"]').waitFor();
+    await page.locator('[data-action="cafe-schedule-details-close"]').first().click();
+    await scheduler.locator('[data-action="cafe-schedule-view"][data-view="grid"]').click();
+    await scheduler.locator('.cafe-timeboard-scroll').waitFor();
+    console.log('PASS M4 timetable',engine,width,colorScheme);
+   }
+   if(tab==='cafeteria-finances'){
+    const nav=page.locator('.po-ledger-shortcuts');
+    await nav.waitFor();
+    assert.equal(await nav.locator('button').count(),6);
+    await nav.locator('[data-index="1"]').click();
+    assert.equal(await page.locator('[data-cafe-fold="Products & rentals"]').evaluate(n=>n.open),true);
+    assert.equal(await page.locator('.po-ledger-close-workspace').count(),1);
+    console.log('PASS M4 cashbook',engine,width,colorScheme);
+   }
+   if(tab==='private-clients'||tab==='debts'){
+    const privatePage=tab==='private-clients';
+    const layout=page.locator('.po-account-layout');
+    const directory=layout.locator(privatePage?'.private-directory':'.debt-directory');
+    const detail=layout.locator(privatePage?'.po-private-account-panel':'.debt-details');
+    await directory.waitFor();
+    assert.equal(await detail.isVisible(),width>830);
+    await directory.locator(privatePage?'.private-client-row':'.debt-person-item').first().click();
+    await detail.waitFor();
+    assert.equal(await directory.isVisible(),width>830);
+    if(width<=830){
+     await page.locator('.po-account-view-switch [data-view="directory"]').click();
+     await directory.waitFor();
+     assert.equal(await detail.isVisible(),false);
+    }
+    console.log('PASS M4 accounts',engine,width,colorScheme,tab);
+   }
    console.log('PASS isolated preview',engine,width,colorScheme,tab);
   }
   const blocked=await page.evaluate(async()=>{const api=await import('/lib/api.js');try{await api.insert('team_members',{name:'not saved'});return false}catch(e){return e.message.includes('Read-only demo')}});
