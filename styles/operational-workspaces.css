@@ -35,6 +35,9 @@
  html[data-theme] .workspace[data-page] .po-account-layout {grid-template-columns:minmax(0,1fr);margin-top:8px}
  html[data-theme] .po-account-directory>:is(.po-private-account-panel,.debt-details) {display:none}
  html[data-theme] .po-account-detail>:is(.private-directory,.debt-directory) {display:none}
+ /* Mobile directories use the document scroll, not a clipped nested viewport. */
+ html[data-theme] .workspace[data-page="private-clients"] .private-directory,
+ html[data-theme] .workspace[data-page="debts"] .debt-directory {height:auto;max-height:none}
  html[data-theme] .po-account-layout :is(.private-client-list,.debt-people-list) {max-height:none;overflow:visible}
  html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) .btn {min-height:44px;white-space:normal}
