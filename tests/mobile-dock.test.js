@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mobileDockIndex,renderMobileDock} from '../lib/mobile-dock.js';
+import {mobileDockIndex,renderMobileDock,renderMobileExtraLinks} from '../lib/mobile-dock.js';
 const icon=name=>'<svg data-icon="'+name+'"></svg>';
 test('four direct shortcuts and More map to five positions',()=>{
  assert.deepEqual(['dashboard','court-timetable','cafeteria-finances','private-clients','settings','reports'].map(mobileDockIndex),[0,1,2,3,4,4]);
@@ -21,4 +21,11 @@ test('other pages highlight More without claiming a different current page',()=>
 test('permission-denied shortcuts are disabled',()=>{
  const html=renderMobileDock('dashboard',icon,key=>key==='dashboard');
  assert.equal((html.match(/ disabled/g)||[]).length,3);
+});
+
+test('ordering shortcuts obey permissions and mark the exact current route',()=>{
+ const html=renderMobileExtraLinks('reem-items',icon,()=>true);
+ assert.match(html,/data-tab="reem-items" aria-current="page"/);
+ assert.match(html,/data-tab="order-counter" aria-current="false"/);
+ assert.equal(renderMobileExtraLinks('dashboard',icon,()=>false),'');
 });
