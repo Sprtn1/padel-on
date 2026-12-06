@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -36,7 +36,8 @@ const [
  import(`./lib/global-search.js?v=${assetVersion}`),
  import(`./lib/navigation-motion.js?v=${assetVersion}`),
  import(`./lib/dashboard-motion.js?v=${assetVersion}`),
- import(`./lib/interaction-motion.js?v=${assetVersion}`)
+ import(`./lib/interaction-motion.js?v=${assetVersion}`),
+ import(`./lib/overlay-motion.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1374,7 +1375,7 @@ function renderPage(){
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
  switch(state.tab){case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?cafeteriaPayments.page()+cafeteriaTodo.page():dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderCounter.orderCounterPage(state.staff?.id||state.staff?.email):settingsPage();case'reem-items':return canUseOrderLists()?reemItems.reemItemsPage(state.staff?.id||state.staff?.email):settingsPage();default:return dashboard()}}
-let lastRenderedMarkup=null,lastRenderedTab=null;
+let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
  const selectors='.private-daily-table,.debt-daily-table,.debt-transactions,.private-ledger-table,.report-comparison-table,.po-overview-sessions';
@@ -1476,6 +1477,9 @@ function render(){
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&html===lastRenderedMarkup)return;
+ const hadModal=Boolean(app.querySelector('#modal-root > .modal-backdrop'));
+ const hadSearch=Boolean(app.querySelector('.global-search-layer'));
+ const previousModal=lastRenderedModal;
  const interactionTicket=interactionMotion.take();
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
@@ -1491,9 +1495,12 @@ function render(){
  enhanceResponsiveTables(app);
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
- lastRenderedMarkup=html;lastRenderedTab=state.tab;
+ lastRenderedMarkup=html;lastRenderedTab=state.tab;lastRenderedModal=state.modal;
  const navigationChanged=pageChanged&&!autoRefreshRunning;
  const motionAllowed=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const overlayEntries=overlayMotionModule.overlayEntryFlags({previousModal,nextModal:state.modal,hadModal,hadSearch,searchOpen:state.globalSearchOpen,autoRefresh:autoRefreshRunning,motionAllowed});
+ if(overlayEntries.modal)app.querySelector('#modal-root > .modal-backdrop')?.classList.add('po-overlay-enter');
+ if(overlayEntries.search)app.querySelector('.global-search-layer')?.classList.add('po-overlay-enter');
  navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:navigationChanged&&motionAllowed});
  if(navigationChanged&&motionAllowed&&oldTitle){
   const title=app.querySelector('.topbar-main');
@@ -1767,7 +1774,7 @@ function renderAuth(message=''){
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
- lastRenderedMarkup=null;lastRenderedTab=null;interactionMotion.reset();
+ lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
