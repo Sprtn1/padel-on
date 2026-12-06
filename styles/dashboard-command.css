@@ -1,0 +1,105 @@
+/* M3: new dashboard composition for desktop and mobile. All values come from the existing feeds. */
+@media screen {
+ html[data-theme] .workspace[data-page="dashboard"] {
+  --po-dash-space:clamp(14px,1.7vw,22px);
+ }
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row {
+  min-height:116px; padding:22px 26px; margin-bottom:var(--po-dash-space); border-radius:22px;
+  background:linear-gradient(115deg,#123b2c,#22634a 68%,#326951);
+  align-items:center;
+ }
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row h1 {font-size:clamp(27px,3.2vw,43px);margin-bottom:5px}
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row .eyebrow {margin-bottom:7px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command {
+  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+  grid-template-areas:"title title" "metrics metrics" "cash quick" "agenda attention" "coaching coaching";
+  align-items:start;gap:var(--po-dash-space);min-width:0;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command>* {min-width:0;max-width:100%;margin:0}
+ .po-dash-title {grid-area:title}
+ .po-dashboard-command>.management-summary {grid-area:metrics}
+ .po-dashboard-command>.po-dashboard-shortcuts {grid-area:quick}
+ .po-dashboard-command>.club-cash-overview {grid-area:cash}
+ .po-dashboard-command>.po-dashboard-agenda {grid-area:agenda}
+ .po-dashboard-command>.po-dash-attention {grid-area:attention}
+ .po-dashboard-command>.po-dash-coaching {grid-area:coaching}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command>.management-summary {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card {
+  min-height:120px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .card-top {margin-bottom:13px;align-items:flex-start}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .metric {font-size:clamp(23px,2.3vw,34px);line-height:1.12}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .submetric {font-size:12px;line-height:1.4;margin-top:7px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card.feature {background:linear-gradient(140deg,#176646,#0f503b);color:#fff}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .panel-head {padding:16px 18px 7px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .po-frost-quick-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 14px 14px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link {
+  min-height:64px;display:flex;align-items:center;gap:8px;padding:9px;box-shadow:none;border-radius:14px;
+  text-align:left;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-shortcut-icon {display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:11px;background:var(--frost-action);color:var(--frost-accent)}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link span {display:grid;gap:3px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link strong {font-size:13px;line-height:1.25}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link small {font-size:11px;line-height:1.3}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-cash-overview {padding:18px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-cash-overview .panel-head {padding:0;margin-bottom:12px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics article {padding:13px;min-height:88px;gap:6px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics article small {font-size:11px;line-height:1.35}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics article strong {font-size:18px;line-height:1.3}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dash-attention {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--po-dash-space)}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dash-attention>.panel {margin:0;min-width:0}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-agenda {padding-bottom:12px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-agenda-list {list-style:none;margin:0;padding:4px 18px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-agenda-list li {display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:center;padding:13px 0;border-top:1px solid var(--frost-line)}
+ html[data-theme] .workspace[data-page="dashboard"] .po-agenda-time {display:grid;gap:4px;color:var(--frost-accent);font-variant-numeric:tabular-nums}
+ html[data-theme] .workspace[data-page="dashboard"] .po-agenda-copy {display:grid;gap:4px;border-left:3px solid var(--frost-accent);padding:5px 10px;min-width:0;overflow-wrap:anywhere;color:var(--frost-text)}
+ html[data-theme] .workspace[data-page="dashboard"] :is(.po-agenda-time,.po-agenda-copy) small {font-size:12px;color:var(--frost-muted);line-height:1.35}
+ html[data-theme] .workspace[data-page="dashboard"] :is(.po-agenda-empty,.po-agenda-note) {padding:10px 18px;margin:0;font-size:13px;line-height:1.5;color:var(--frost-muted)}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dash-coaching>.management-section-label {margin-bottom:12px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dash-coaching>.panel {margin:0}
+ html[data-theme] .workspace[data-page="dashboard"] .po-week-label {margin-top:26px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-weekly {gap:12px}
+}
+@media screen and (max-width:1100px) {
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command {
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "metrics" "quick" "agenda" "cash" "attention" "coaching";
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .po-frost-quick-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media screen and (max-width:830px) {
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row {padding:17px;min-height:0;border-radius:20px;gap:14px}
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row h1 {font-size:26px;line-height:1.15}
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row p {font-size:13px}
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row .heading-actions {display:flex;width:100%}
+ html[data-theme] .workspace[data-page="dashboard"]>.heading-row .heading-actions .btn {width:100%}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command>.management-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card {padding:13px;min-height:108px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .metric {font-size:25px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .card-top {margin-bottom:9px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .label {font-size:12px;line-height:1.35}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .summary-card .submetric {font-size:11px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .po-frost-quick-grid {gap:7px;padding:8px 11px 12px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link {
+  min-height:79px;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:7px 2px;text-align:center;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link strong {font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link small {display:none}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .po-shortcut-icon {width:34px;height:34px;flex:0 0 34px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-cash-overview {padding:14px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics article {min-height:75px;padding:10px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command .club-insight-metrics article strong {font-size:17px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-weekly {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ html[data-theme] .workspace[data-page="dashboard"] .po-chart-legend {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme] .workspace[data-page="dashboard"] .po-chart-legend span {font-size:11px}
+}
+@media screen and (max-width:350px) {
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .po-frost-quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link {transition:transform 180ms ease,background-color 180ms ease,border-color 180ms ease}
+ html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-shortcuts .quick-link:active {transform:scale(.96)}
+}
