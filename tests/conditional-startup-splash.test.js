@@ -65,7 +65,7 @@ test('Neither periodic refresh nor navigation remount the startup splash',()=>{
 test('Navigation motion is gated by a changed page and respects reduced motion',()=>{
  const app=read('app.js');
  assert.match(app,/const pageChanged=lastRenderedTab!==state\.tab;/);
- assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)animateWorkspaceEntry\(\);/);
+ assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)\{[^{}]*animateWorkspaceEntry\(true\);/);
  assert.match(app,/if\(window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/);
  assert.match(app,/const animateLogin=!message&&!app\.querySelector\('\.po-frost-auth'\);/);
 });
