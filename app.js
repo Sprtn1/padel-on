@@ -1508,7 +1508,10 @@ function render(){
    playMotion(title,[{opacity:.75,translate:'0 4px'},{opacity:1,translate:'none'}],240);
  }
  if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;dashboardMotion.reset();}
- if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry(true);
+ if(pageChanged&&!autoRefreshRunning){
+  if(motionAllowed&&state.tab==='dashboard')app.querySelector('.workspace[data-page="dashboard"] > .heading-row')?.classList.add('po-fluid-hero-enter');
+  animateWorkspaceEntry(true);
+ }
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
  if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
