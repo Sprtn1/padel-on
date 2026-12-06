@@ -41,6 +41,18 @@ try{
   assert.equal(await page.locator('.top-right').evaluate(n=>getComputedStyle(n).display),'flex','Header actions layout missing');
   assert.equal(await page.locator('.quick-link').first().evaluate(n=>getComputedStyle(n).display),'flex','Quick action layout missing');
   assert.equal(await page.locator('.topbar').evaluate(n=>{const bounds=n.getBoundingClientRect();return [...n.querySelectorAll('.top-right button')].filter(b=>b.getClientRects().length).every(b=>{const r=b.getBoundingClientRect();return r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1&&r.left>=bounds.left-1&&r.right<=bounds.right+1})}),true,'Header actions overflow their container');
+  const command=page.locator('.po-dashboard-command');
+  assert.equal(await command.count(),1,'New dashboard composition missing');
+  assert.equal(await command.evaluate(n=>getComputedStyle(n).display),'grid');
+  const metrics=command.locator('.management-summary'), shortcuts=command.locator('.po-dashboard-shortcuts'),agenda=command.locator('.po-dashboard-agenda');
+  assert.equal(await metrics.locator('.summary-card').count(),4);
+  assert.equal(await shortcuts.locator('.quick-link').count(),8);
+  assert.equal(await agenda.count(),1);
+  assert.equal(await metrics.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),width<=830?2:4);
+  assert.equal(await shortcuts.evaluate(n=>getComputedStyle(n.querySelector('.po-frost-quick-grid')).gridTemplateColumns.split(' ').length),width<=1100?4:2);
+  assert.equal(await metrics.evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('.po-dashboard-shortcuts').getBoundingClientRect().top+1),true,'Metrics must precede shortcuts visually');
+  assert.match(await page.locator('[role="note"]').first().textContent(),/STAGING PREVIEW [0-9a-f]+/);
+  console.log('PASS dashboard composition',engine,width,colorScheme);
   assert.equal(await page.locator('.po-mobile-dock').isVisible(),width<=830,'Dock must be mobile-only');
   if(width<=830){
    const dock=page.locator('.po-mobile-dock');
