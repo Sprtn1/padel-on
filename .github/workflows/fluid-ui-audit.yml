@@ -1,0 +1,28 @@
+name: Fluid UI audit
+on:
+  push:
+    branches: [ui/fluid-motion-phase-1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Syntax checks
+        run: |
+          node --check app.js
+          node --check bootstrap.js
+          for file in lib/*motion.js; do node --check "$file"; done
+      - name: Install browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Local browser smoke tests
+        run: node tests/fluid-ui-browser-smoke.mjs
