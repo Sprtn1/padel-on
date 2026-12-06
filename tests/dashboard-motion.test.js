@@ -41,3 +41,12 @@ test('viewport observer waits for visibility and disconnects on redraw',()=>{
  instances[0].callback([{target:a,isIntersecting:true}]);assert.deepEqual(calls,[a]);
  motion.observe(root([card('A',metric('5'))]));assert.equal(instances[0].disconnected,true);assert.equal(instances[1].nodes.length,0);
 });
+test('stale observer callbacks cannot reveal obsolete dashboard values',()=>{
+ const instances=[],calls=[];
+ class Observer{constructor(callback){this.callback=callback;instances.push(this)}observe(){}unobserve(){}disconnect(){}}
+ const motion=createDashboardMotion({observer:Observer,play:n=>calls.push(n)});
+ const a=metric('4'),b=metric('8');
+ motion.observe(root([card('A',a)]));motion.observe(root([card('A',b)]));
+ instances[0].callback([{target:a,isIntersecting:true}]);assert.equal(calls.length,0);
+ instances[1].callback([{target:b,isIntersecting:true}]);assert.deepEqual(calls,[b]);
+});
