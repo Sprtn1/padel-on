@@ -1819,8 +1819,8 @@ function formActions(text,danger=false){return `<div class="modal-actions">${btn
 function openModal(type,id=null,more={}){state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();setTimeout(()=>{document.querySelector('#modal-root .form-input')?.focus();updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal(){state.modal=null;document.getElementById('modal-root').innerHTML=''}
 function renderAuth(message=''){
- accountViews.debts='directory';accountViews['private-clients']='directory';
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ accountViews.debts='directory';accountViews['private-clients']='directory';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
