@@ -212,3 +212,21 @@
 @media screen and (prefers-reduced-motion:reduce) {
  html[data-theme] .auth-wrap.po-frost-auth::before {animation:none!important}
 }
+
+/* Phase 6 audit: prevent recurring decorative motion and improve forest rail contrast. */
+@media screen {
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row::before,
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row::after {animation:none}
+ html[data-theme] :is(.sidebar,.mobile-drawer-panel) :is(button,a):focus-visible {
+  outline-color:#b4f3c7;
+ }
+ html[data-theme] .po-frost-auth .auth-card .form-input {min-width:0;max-width:100%}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row.po-fluid-hero-enter::before {
+  animation:po-lively-orbit 4s ease-in-out 1 alternate;
+ }
+ html[data-theme] .workspace[data-page="dashboard"] > .heading-row.po-fluid-hero-enter::after {
+  animation:po-lively-sweep 4s ease-in-out 1;
+ }
+}
