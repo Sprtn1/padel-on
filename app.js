@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -35,7 +35,8 @@ const [
  import(`./lib/sync-revisions.js?v=${assetVersion}`),
  import(`./lib/global-search.js?v=${assetVersion}`),
  import(`./lib/navigation-motion.js?v=${assetVersion}`),
- import(`./lib/dashboard-motion.js?v=${assetVersion}`)
+ import(`./lib/dashboard-motion.js?v=${assetVersion}`),
+ import(`./lib/interaction-motion.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1402,6 +1403,11 @@ function playMotion(node,frames,duration,delay=0){
  return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
 }
 const dashboardMotion=dashboardMotionModule.createDashboardMotion({play:playMotion});
+const interactionMotion=interactionMotionModule.createInteractionMotion({play:playMotion});
+function beginResultInteraction(event){
+ if(!state.staff||state.modal||state.globalSearchOpen||mobileMenuOpen)return;
+ interactionMotion.begin(event,app.querySelector('.workspace'),document.activeElement);
+}
 function animateWorkspaceEntry(animateNavigation=false){
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const workspace=app.querySelector('.workspace');
@@ -1470,6 +1476,7 @@ function render(){
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
  if(autoRefreshRunning&&lastRenderedTab===state.tab&&html===lastRenderedMarkup)return;
+ const interactionTicket=interactionMotion.take();
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const overlay=activeNavigationOverlay();
@@ -1499,6 +1506,14 @@ function render(){
  if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
+ if(!pageChanged&&!autoRefreshRunning&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen){
+  const workspace=app.querySelector('.workspace');
+  interactionMotion.finish(interactionTicket,workspace,{animate:motionAllowed,restoreFocus:id=>{
+   const control=document.getElementById(id);
+   if(control&&workspace?.contains(control)&&document.activeElement===document.body)control.focus({preventScroll:true});
+  }});
+ }
+ if(pageChanged)interactionMotion.reset();
  if(!autoRefreshRunning)observeDashboardChart();
  else {dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
  dashboardMotion.observe(app.querySelector('.workspace[data-page="dashboard"]'),{enabled:motionAllowed&&!autoRefreshRunning&&!state.globalSearchOpen&&!mobileMenuOpen});
@@ -1752,7 +1767,7 @@ function renderAuth(message=''){
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
- lastRenderedMarkup=null;lastRenderedTab=null;
+ lastRenderedMarkup=null;lastRenderedTab=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
@@ -2442,6 +2457,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
+ beginResultInteraction(e);
  if(e.target.id==='modal-backdrop'){closeModal();return;}
  const tab=e.target.closest('[data-tab]');if(tab){
   try{await navigateToTab(tab.dataset.tab);}catch(err){toast(err.message||'Navigation failed',true);}
@@ -2535,6 +2551,7 @@ document.addEventListener('submit',async e=>{
  }
 });
 document.addEventListener('input',e=>{
+ beginResultInteraction(e);
  if(e.target.id==='other-search'&&state.tab==='other'){
   const caret=e.target.selectionStart;
   state.otherSearch=e.target.value;
@@ -2658,6 +2675,7 @@ document.addEventListener('toggle',e=>{
   cafeteriaFinances.rememberNote(e.target.dataset.cafeNote,e.target.open);
 },true);
 document.addEventListener('change',e=>{
+ beginResultInteraction(e);
  if(state.tab==='other'&&e.target.id==='other-filter'){
   state.otherFilter=e.target.value;render();return;
  }
