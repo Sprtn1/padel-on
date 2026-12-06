@@ -100,3 +100,37 @@
   .po-benefit-percent {grid-column:2;grid-row:1}
  }
 }
+
+/* Phase 4: native form and disclosure feedback; no data or geometry changes. */
+@media screen {
+ html[data-theme] .workspace[data-page] :is(.search,.form-field,.ob-field,.private-filter-label):focus-within {
+  --po-field-focus:var(--frost-accent);
+ }
+ html[data-theme] .workspace[data-page] .search:focus-within {
+  outline:2px solid var(--po-field-focus);outline-offset:2px;
+ }
+ html[data-theme] :is(.workspace[data-page],#modal-root) :is(input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--frost-accent);outline-offset:2px;
+ }
+ html[data-theme] .workspace[data-page] :is(.private-client-row,.debt-person-item):focus-visible {
+  outline:2px solid var(--frost-accent);outline-offset:-2px;
+ }
+ html[data-theme] .workspace[data-page] .cafe-fold>summary {border-radius:17px}
+ html[data-theme] .workspace[data-page] .cafe-fold[open]>summary {border-radius:17px 17px 0 0}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ html[data-theme] .workspace[data-page] :is(.search,.form-input,.select,.private-client-row,.debt-person-item) {
+  transition:background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease;
+ }
+ html[data-theme] .workspace[data-page] :is(.cafe-fold,.private-client-notes,.tm-member-notes,.whish-group-details,.cafe-booking-notes)>summary {
+  transition:background-color 180ms ease,color 180ms ease,box-shadow 180ms ease,border-radius 180ms ease;
+ }
+ @media (hover:hover) and (pointer:fine) {
+  html[data-theme] .workspace[data-page] :is(.private-client-notes,.tm-member-notes,.whish-group-details)>summary:hover {
+   color:var(--frost-accent);
+  }
+ }
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ html[data-theme] .workspace[data-page] :is(.cafe-booking-notes,.cafe-court-note-collapsible)>summary::before {transition:none}
+}
