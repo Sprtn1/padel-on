@@ -1,0 +1,92 @@
+/* M5: remaining workspaces, scoped to screen. Existing records and actions are unchanged. */
+@media screen {
+ html[data-theme] .workspace[data-page] .po-section-shortcuts {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 18px}
+ html[data-theme] .po-section-shortcuts button {display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:10px;border:1px solid var(--frost-line);border-radius:12px;background:var(--frost-surface);color:var(--frost-text);font-weight:700;font-size:13px;white-space:normal}
+ html[data-theme] .po-section-shortcuts button svg {width:18px;height:18px;color:var(--frost-accent);flex:none}
+ html[data-theme] .po-section-shortcuts button:is(:hover,:focus-visible) {border-color:var(--frost-accent)}
+ html[data-theme] .workspace[data-page] :is([id^="po-settings-"],#po-payment-workspace,#po-task-workspace) {scroll-margin-top:110px;min-width:0}
+ html[data-theme] .workspace[data-page="team"] .po-roster-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+ html[data-theme] .po-roster-summary article {display:flex;flex-direction:column;gap:8px;padding:15px;border:1px solid var(--frost-line);border-radius:15px;background:var(--frost-surface);min-width:0}
+ html[data-theme] .po-roster-summary small {font-size:12px;font-weight:650;color:var(--frost-muted)}
+ html[data-theme] .po-roster-summary strong {font-size:26px;line-height:1;color:var(--frost-text);font-variant-numeric:tabular-nums}
+ html[data-theme] .po-roster-summary article:nth-child(2) strong {color:var(--frost-accent)}
+ html[data-theme] .workspace[data-page="team"] .po-roster-toolbar {padding:12px;border:1px solid var(--frost-line);border-radius:14px;background:var(--frost-surface)}
+ html[data-theme] .workspace[data-page="team"] .team-category-heading {border-bottom:0;padding:10px 2px 4px}
+ html[data-theme] .workspace[data-page="team"] .team-category-heading span {padding:5px 10px;background:var(--frost-action);border-radius:999px}
+ html[data-theme] .workspace[data-page="other"] .ob-toolbar {padding:12px;gap:10px}
+ html[data-theme] .workspace[data-page="finance"] .settlement {border-radius:16px;padding:18px;gap:14px}
+ html[data-theme] .workspace[data-page="finance"] .matchmaker-switch {border-radius:16px;padding:14px}
+ html[data-theme] .workspace[data-page="reports"] .report-mode {display:flex;gap:4px;padding:4px;border:1px solid var(--frost-line);background:var(--frost-action);border-radius:14px;max-width:560px}
+ html[data-theme] .workspace[data-page="reports"] .report-mode>.btn {flex:1;min-height:44px;white-space:normal}
+ html[data-theme] .workspace[data-page="reports"] .period-control {border-radius:16px}
+ html[data-theme] .workspace[data-page="activity"] .toolbar {padding:12px;background:var(--frost-surface);border:1px solid var(--frost-line);border-radius:14px}
+ html[data-theme] .workspace[data-page="settings"] .settings-box {padding:18px;min-width:0}
+ html[data-theme] .workspace[data-page="settings"] .order-list-options {gap:12px}
+ html[data-theme] .workspace[data-page="settings"] .order-list-option {padding:14px;border:1px solid var(--frost-line);border-radius:14px}
+ html[data-theme] .workspace[data-page="consignment"] .inv-toolbar {padding:14px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-surface)}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] #po-task-workspace {margin-top:24px}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar {padding:14px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-surface)}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-card {border-radius:16px}
+ html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tabs {padding:5px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-action)}
+ html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tab {min-height:44px;border-radius:11px}
+ html[data-theme] .workspace[data-page="tournament"] .tm-browser-card {border-radius:17px}
+ html[data-theme] .workspace[data-page] .po-order-view-switch {display:none}
+ html[data-theme] .workspace[data-page] .order-layout>.order-panel {border-radius:17px;min-width:0;scroll-margin-top:145px}
+ html[data-theme] .workspace[data-page] .order-item {gap:10px}
+ html[data-theme] .workspace[data-page] .order-stepper {height:44px}
+ html[data-theme] .workspace[data-page] .order-stepper :is(button,input) {height:44px}
+ html[data-theme] .workspace[data-page] .order-stepper button {width:44px}
+ html[data-theme] .workspace[data-page] .order-remove-btn {min-width:40px;min-height:40px}
+}
+@media screen and (min-width:1101px) {
+ html[data-theme] .workspace[data-page="cafeteria-payments"] #po-payment-workspace .cpay-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+ html[data-theme] .workspace[data-page="settings"] .settings-followup-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ html[data-theme] .workspace[data-page="settings"] .settings-followup-grid.single-column {grid-template-columns:1fr}
+ html[data-theme] .workspace[data-page] .order-layout {grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr)}
+}
+@media screen and (max-width:830px) {
+ html[data-theme] .workspace[data-page] .po-section-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ html[data-theme] .workspace[data-page="team"] .po-roster-summary {gap:7px}
+ html[data-theme] .workspace[data-page="team"] .po-roster-summary article {padding:11px;gap:6px}
+ html[data-theme] .po-roster-summary small {font-size:11px;line-height:1.35}
+ html[data-theme] .po-roster-summary strong {font-size:23px}
+ html[data-theme] .workspace[data-page="team"] .po-roster-toolbar .toolbar-left {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
+ html[data-theme] .workspace[data-page="team"] .po-roster-toolbar .toolbar-left .search {grid-column:1/-1}
+ html[data-theme] .workspace[data-page="team"] .po-roster-toolbar select {width:100%;min-width:0;min-height:44px}
+ html[data-theme] .workspace[data-page="team"] .member-card {padding:15px}
+ html[data-theme] .workspace[data-page="other"] .ob-mobile-card {border-radius:15px;padding:14px}
+ html[data-theme] .workspace[data-page="other"] .ob-actions .btn {min-height:44px}
+ html[data-theme] .workspace[data-page="finance"] .matchmaker-tabs {display:flex;overflow-x:auto;gap:8px;scroll-snap-type:x proximity;padding:4px}
+ html[data-theme] .workspace[data-page="finance"] .matchmaker-tab {min-height:44px;flex:none;scroll-snap-align:start}
+ html[data-theme] .workspace[data-page="finance"] .settlement {padding:14px}
+ html[data-theme] .workspace[data-page="reports"] .report-mode {max-width:100%}
+ html[data-theme] .workspace[data-page="reports"] .report-mode>.btn {font-size:12px;padding:8px 5px}
+ html[data-theme] .workspace[data-page="reports"] .period-buttons .btn {min-height:44px;min-width:44px}
+ html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tabs {display:flex;overflow-x:auto;scroll-snap-type:x proximity}
+ html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tab {flex:none;scroll-snap-align:start}
+ html[data-theme] .workspace[data-page="consignment"] .inv-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-theme] .workspace[data-page="consignment"] .inv-toolbar>label:first-child {grid-column:1/-1}
+ html[data-theme] .workspace[data-page="consignment"] .inv-toolbar .form-input {width:100%;min-height:44px}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar .form-input {min-height:44px;width:100%}
+ html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-card-actions .btn {min-height:44px;white-space:normal}
+ html[data-theme] .workspace[data-page] .po-order-view-switch {display:flex;gap:4px;padding:4px;margin:12px 0;background:var(--frost-action);border:1px solid var(--frost-line);border-radius:14px;position:sticky;top:100px;z-index:24}
+ html[data-theme] .po-order-view-switch button {flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;color:var(--frost-muted);background:transparent;font-weight:750}
+ html[data-theme] .po-order-view-switch button[aria-pressed="true"] {background:var(--frost-surface);color:var(--frost-accent)}
+ html[data-theme] .order-layout[data-order-view="catalog"]>.order-preview-panel {display:none}
+ html[data-theme] .order-layout[data-order-view="message"]>.order-panel:not(.order-preview-panel) {display:none}
+ html[data-theme] .workspace[data-page] .order-layout {grid-template-columns:minmax(0,1fr)}
+ html[data-theme] .workspace[data-page] .order-item {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:12px}
+ html[data-theme] .workspace[data-page] .order-product-info {grid-column:1/-1;min-width:0}
+ html[data-theme] .workspace[data-page] .order-stepper {margin:0;justify-self:start}
+ html[data-theme] .workspace[data-page] .order-remove-btn {justify-self:end;min-height:44px;min-width:44px}
+ html[data-theme] .workspace[data-page] .order-actions .btn {min-height:44px}
+ html[data-theme] .workspace[data-page] .order-filter {min-height:44px}
+ html[data-theme] .workspace[data-page] .po-mobile-card-table tbody tr {background:var(--frost-surface);border-color:var(--frost-line)}
+ html[data-theme] .workspace[data-page] .po-mobile-card-table tbody td {border-color:var(--frost-line)}
+ html[data-theme] .workspace[data-page] .po-mobile-card-table tbody td:before {color:var(--frost-muted)}
+}
+@media print {.po-section-shortcuts,.po-order-view-switch {display:none!important}}
+@media screen and (prefers-reduced-motion:no-preference) {
+ .po-section-shortcuts button,.po-order-view-switch button {transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease}
+}
