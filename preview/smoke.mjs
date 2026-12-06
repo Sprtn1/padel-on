@@ -144,7 +144,7 @@ try{
     const table=page.locator('.workspace[data-page="activity"] .data-table');
     await table.waitFor();
     assert.equal(await table.evaluate(n=>n.classList.contains('po-mobile-card-table')),true);
-    assert.equal(await table.evaluate(n=>getComputedStyle(n).display),width<=830?'block':'table');
+    assert.equal(await table.evaluate(n=>getComputedStyle(n).display),width<=650?'block':'table');
     console.log('PASS M5 activity',engine,width,colorScheme);
    }
    if(tab==='reports'){
