@@ -148,6 +148,9 @@ test('To-do SQL is admin-only, records removals and does not mutate financial ta
  assert.match(sql,/revoke all on function public\.cafeteria_todo_change/);
  assert.doesNotMatch(sql,/(?:update|delete from|insert into)\s+public\.(?:cafeteria_payables|cafeteria_payable_payments|cafeteria_finances|whish_ledger)/i);
  const app=read('../app.js');
- assert.match(app,/cafeteriaPayments\.page\(\)\+cafeteriaTodo\.page\(\)/);
- assert.match(app,/state\.staff\?\.role==='admin'\?cafeteriaPayments\.page\(\)\+cafeteriaTodo\.page\(\):dashboard\(\)/);
+ const route=app.slice(app.indexOf("case'cafeteria-payments':return"),app.indexOf("case'debts':return"));
+ assert.match(route,/state\.staff\?\.role==='admin'\?/);
+ assert.match(route,/id="po-payment-workspace">'\+cafeteriaPayments\.page\(\)/);
+ assert.match(route,/id="po-task-workspace">'\+cafeteriaTodo\.page\(\)/);
+ assert.match(route,/:dashboard\(\)/);
 });
