@@ -2385,8 +2385,13 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
  case 'order-workspace-view':{
   if(!Object.hasOwn(orderViews,state.tab)||!['catalog','message'].includes(target.dataset.view)||!canUseOrderLists())break;
-  orderViews[state.tab]=target.dataset.view;render();
-  if(mobileNavigationViewport.matches){const panel=app.querySelector(target.dataset.view==='message'?'.order-preview-panel':'.order-layout>.order-panel:first-child');panel?.scrollIntoView({block:'start',behavior:'instant'});const head=panel?.querySelector('h2');if(head){head.tabIndex=-1;head.focus({preventScroll:true});}}
+  const view=target.dataset.view;
+  orderViews[state.tab]=view;
+  const layout=app.querySelector('.order-layout');
+  if(layout)layout.dataset.orderView=view;
+  for(const button of app.querySelectorAll('.po-order-view-switch button'))button.setAttribute('aria-pressed',String(button.dataset.view===view));
+  lastRenderedMarkup=null;
+  if(mobileNavigationViewport.matches){const panel=app.querySelector(view==='message'?'.order-preview-panel':'.order-layout>.order-panel:first-child');panel?.scrollIntoView({block:'start',behavior:'instant'});const head=panel?.querySelector('h2');if(head){head.tabIndex=-1;head.focus({preventScroll:true});}}
   break;
  }
  case 'workspace-section-jump':{
