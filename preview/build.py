@@ -9,11 +9,14 @@ dest.mkdir()
 for name in ('assets','styles','lib','vendor'):
     src=root/name
     if src.exists(): shutil.copytree(src,dest/name)
-for name in ('index.html','app.js','bootstrap.js'):
+for name in ('index.html','app.js','bootstrap.js','styles.css'):
     shutil.copy2(root/name,dest/name)
 for name in ('api.js','staff-realtime.js'):
     shutil.copy2(root/'preview'/name,dest/'lib'/name)
 (dest/'config.js').write_text("export const SUPABASE_URL='https://preview.invalid';\nexport const SUPABASE_PUBLISHABLE_KEY='PREVIEW_ONLY';\n")
+# Fail closed if any stylesheet declared by the bootstrap is missing.
+for asset in re.findall(r"['\"]\./([^'\"]+\.css)['\"]", (dest/'bootstrap.js').read_text()):
+    if not (dest/asset).is_file(): raise RuntimeError(f'Missing stylesheet: {asset}')
 p=dest/'index.html'
 html=p.read_text()
 html,n=re.subn(r"connect-src [^;]+;", "connect-src 'none';",html)
