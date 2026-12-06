@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import re
+import subprocess
 root=Path(__file__).resolve().parents[1]
 dest=root/'preview-dist'
 if dest.exists(): shutil.rmtree(dest)
@@ -22,7 +23,11 @@ html=p.read_text()
 html,n=re.subn(r"connect-src [^;]+;", "connect-src 'none';",html)
 assert n==1, 'Missing CSP connect restriction'
 html=html.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:10px 14px;text-align:center;font:600 13px system-ui">STAGING PREVIEW | Synthetic data, read-only | Login: demo@example.invalid / preview</div>\n  <div id="app">')
+revision=subprocess.check_output(['git','rev-parse','--short','HEAD'],cwd=root,text=True).strip()
 html=html.replace('PADEL ON · Management','PADEL ON | Staging preview')
+html=html.replace('STAGING PREVIEW | Synthetic data','STAGING PREVIEW '+revision+' | Synthetic data')
+html,n=re.subn(r'(src="\./bootstrap\.js\?v=)[^"]+',lambda m:m.group(1)+revision,html)
+assert n==1, 'Missing versioned bootstrap'
 # A local HTTP server is required for ES modules; no HTTPS redirect in the offline package.
 html=html.replace('; upgrade-insecure-requests','')
 p.write_text(html)
