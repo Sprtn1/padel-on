@@ -1393,7 +1393,7 @@ function playMotion(node,frames,duration,delay=0){
  if(!node||typeof node.animate!=='function')return;
  return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
 }
-function animateWorkspaceEntry(){
+function animateWorkspaceEntry(animateNavigation=false){
  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const workspace=app.querySelector('.workspace');
  if(!workspace)return;
@@ -1407,10 +1407,28 @@ function animateWorkspaceEntry(){
  const nodes=candidates.filter(node=>{for(let parent=node.parentElement;parent&&parent!==workspace;parent=parent.parentElement){if(selected.has(parent))return false;}return true;}).slice(0,26);
  nodes.forEach((node,index)=>{
   const heading=node.matches('.heading-row');
-  playMotion(node,[{opacity:heading?.38:.24,transform:heading?'translateY(20px) scale(.985)':'translateY(26px) scale(.965)'},{opacity:1,transform:'none'}],heading?540:620,Math.min(index*48,320));
+  // Keep headings and operational screens stationary; controls remain readable
+  // and the entrance never blocks input or changes booking dimensions.
+  if(node.contains(document.activeElement))return;
+  const stationary=heading||operational;
+  const frames=stationary?[{opacity:.82},{opacity:1}]:
+   [{opacity:.76,transform:'translateY(9px)'},{opacity:1,transform:'none'}];
+  const animation=playMotion(node,frames,stationary?220:340,Math.min(index*24,120));
+  // A keyboard or pointer interaction ends the cosmetic animation immediately.
+  if(animation){
+   const finish=()=>{animation.cancel();cleanup();};
+   const cleanup=()=>{node.removeEventListener('focusin',finish);node.removeEventListener('pointerdown',finish);};
+   node.addEventListener('focusin',finish,{once:true});
+   node.addEventListener('pointerdown',finish,{once:true});
+   animation.finished.then(cleanup,cleanup);
+  }
  });
- const activeIcon=app.querySelector('.sidebar .nav-item.active svg');
- playMotion(activeIcon,[{transform:'scale(.6) rotate(-12deg)',opacity:.55},{transform:'scale(1.16) rotate(3deg)',opacity:1,offset:.65},{transform:'none',opacity:1}],490);
+ if(animateNavigation){
+  for(const active of app.querySelectorAll('.sidebar .nav-item.active,.mobile-drawer-links .nav-item.active')){
+   active.classList.add('po-fluid-nav-arrived');
+   playMotion(active.querySelector('svg'),[{transform:'scale(.85)',opacity:.8},{transform:'scale(1.08)',opacity:1,offset:.65},{transform:'none',opacity:1}],300);
+  }
+ }
 }
 function observeDashboardChart(){
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;
@@ -1457,7 +1475,7 @@ function render(){
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;
  if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;}
- if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry();
+ if(pageChanged&&!autoRefreshRunning)animateWorkspaceEntry(true);
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
  if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
