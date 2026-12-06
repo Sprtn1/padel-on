@@ -61,3 +61,17 @@
     animation:po-fluid-marker-in 280ms cubic-bezier(.22,1,.36,1) both;
   }
 }
+
+/* Phase 2: the accent travels between visible rows, without moving buttons or text. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  @keyframes po-fluid-marker-travel {
+    from {transform:translateY(var(--po-nav-travel));opacity:.85}
+    to {transform:translateY(0);opacity:1}
+  }
+  html[data-theme] .sidebar .nav-item.active.po-fluid-nav-travel::before {
+    animation:po-fluid-marker-travel 360ms cubic-bezier(.22,1,.36,1) both;
+    z-index:2;
+  }
+  html[data-theme] .sidebar .nav-item.active.po-fluid-nav-travel {overflow:visible}
+  html[data-theme] .sidebar .nav-item.active.po-fluid-nav-travel:focus-visible::before {animation:none}
+}
