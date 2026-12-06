@@ -41,6 +41,36 @@ try{
   assert.equal(await page.locator('.top-right').evaluate(n=>getComputedStyle(n).display),'flex','Header actions layout missing');
   assert.equal(await page.locator('.quick-link').first().evaluate(n=>getComputedStyle(n).display),'flex','Quick action layout missing');
   assert.equal(await page.locator('.topbar').evaluate(n=>{const bounds=n.getBoundingClientRect();return [...n.querySelectorAll('.top-right button')].filter(b=>b.getClientRects().length).every(b=>{const r=b.getBoundingClientRect();return r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1&&r.left>=bounds.left-1&&r.right<=bounds.right+1})}),true,'Header actions overflow their container');
+  assert.equal(await page.locator('.po-mobile-dock').isVisible(),width<=830,'Dock must be mobile-only');
+  if(width<=830){
+   const dock=page.locator('.po-mobile-dock');
+   assert.equal(await dock.locator('button').count(),5);
+   assert.equal(await dock.locator('[aria-current="page"]').getAttribute('data-tab'),'dashboard');
+   assert.equal(await dock.evaluate(n=>{const r=n.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&[...n.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)}),true,'Dock geometry and touch targets');
+   assert.equal(await page.locator('.po-sync-indicator>span').evaluate(n=>getComputedStyle(n).clipPath),'none');
+   await page.evaluate(()=>window.scrollTo(0,Math.min(600,document.documentElement.scrollHeight-innerHeight)));
+   await page.waitForTimeout(120);
+   assert.equal(await page.locator('.topbar').evaluate(n=>n.getBoundingClientRect().top>=-1&&n.getBoundingClientRect().top<100),true,'Sticky header lost');
+   await dock.locator('[data-tab="court-timetable"]').click();
+   await page.locator('.workspace[data-page="court-timetable"]').waitFor();
+   await page.waitForTimeout(250);
+   assert.equal(await dock.locator('[aria-current="page"]').getAttribute('data-tab'),'court-timetable');
+   await dock.locator('[data-action="mobile-menu-toggle"]').click();
+   await page.waitForFunction(()=>document.querySelector('#mobile-drawer').getAttribute('aria-hidden')==='false');
+   assert.equal(await page.locator('.app-layout>.main').evaluate(n=>n.inert),true,'Background must be inert');
+   assert.equal(await page.locator('.mobile-menu-close').evaluate(n=>n===document.activeElement),true,'Sheet focus');
+   assert.equal(await page.locator('.mobile-drawer-panel').evaluate(n=>Math.abs(n.getBoundingClientRect().bottom-innerHeight)<=2),true,'More sheet must open at bottom');
+   await page.locator('.mobile-drawer-links [data-tab="reem-items"]').click();
+   await page.locator('.workspace[data-page="reem-items"]').waitFor();
+   await page.waitForTimeout(250);
+   assert.equal(await page.locator('#mobile-drawer').getAttribute('aria-hidden'),'true');
+   assert.equal(await dock.locator('[data-action="mobile-menu-toggle"]').evaluate(n=>n.classList.contains('active')),true);
+   await dock.locator('[data-action="mobile-menu-toggle"]').click();
+   await page.locator('.mobile-menu-close').click();
+   assert.equal(await page.locator('.app-layout>.main').evaluate(n=>n.inert),false);
+   assert.equal(await dock.locator('[data-action="mobile-menu-toggle"]').getAttribute('aria-expanded'),'false');
+   console.log('PASS mobile navigation',engine,width,colorScheme);
+  }
   for(const [hash,tab] of tabs){
    await page.evaluate(hash=>{location.hash=hash},hash);
    await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
