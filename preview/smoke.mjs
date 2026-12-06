@@ -151,6 +151,19 @@ try{
     const detail=layout.locator(privatePage?'.po-private-account-panel':'.debt-details');
     await directory.waitFor();
     assert.equal(await detail.isVisible(),width>830);
+    if(width<=830){
+     const rows=directory.locator(privatePage?'.private-client-row':'.debt-person-item');
+     assert.equal(await rows.count(),106);
+     assert.equal(await directory.evaluate(n=>getComputedStyle(n).maxHeight),'none','Directory height must be uncapped');
+     assert.equal(await directory.evaluate(n=>n.scrollHeight<=n.clientHeight+2),true,'Directory content must not be clipped');
+     await rows.last().evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
+     assert.equal(await rows.last().evaluate(n=>{const r=n.getBoundingClientRect(),dock=document.querySelector('.po-mobile-dock').getBoundingClientRect();return scrollY>0&&r.top>=document.querySelector('.topbar').getBoundingClientRect().bottom-1&&r.bottom<=dock.top+1&&n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),true,'Last client must be visible and reachable');
+     await rows.last().click();
+     await detail.waitFor();
+     await page.locator('.po-account-view-switch [data-view="directory"]').click();
+     await directory.waitFor();
+     console.log('PASS long directory',engine,width,colorScheme,tab);
+    }
     await directory.locator(privatePage?'.private-client-row':'.debt-person-item').first().click();
     await detail.waitFor();
     assert.equal(await directory.isVisible(),width>830);
