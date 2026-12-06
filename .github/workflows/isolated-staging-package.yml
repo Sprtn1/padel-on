@@ -1,0 +1,28 @@
+name: Isolated staging package
+on:
+  push:
+    branches: [staging/fluid-ui-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 preview/build.py
+      - run: node --check preview-dist/lib/api.js && node --check preview-dist/lib/staff-realtime.js
+      - run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - run: node preview/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: padel-on-isolated-preview
+          path: preview-dist/
+          retention-days: 14
+          if-no-files-found: error
