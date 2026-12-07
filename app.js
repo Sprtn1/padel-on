@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -44,7 +44,8 @@ const [
  import(`./lib/form-motion.js?v=${assetVersion}`),
  import(`./lib/workspace-renderer.js?v=${assetVersion}`),
  import(`./lib/motion-engine.js?v=${assetVersion}`),
- import(`./lib/native-workspace.js?v=${assetVersion}`)
+ import(`./lib/native-workspace.js?v=${assetVersion}`),
+ import(`./lib/microinteractions.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -92,14 +93,14 @@ function accountViewControls(page,selected){
 }
 function accountViewClass(page,selected){return ' po-account-layout po-account-'+operationalLayoutModule.accountLayoutMode(accountViews[page],Boolean(selected));}
 function focusAccountWorkspace(page,view){
- if(!mobileNavigationViewport.matches)return;
  const selector=page==='debts'?(view==='detail'?'.debt-details':'.debt-directory'):(view==='detail'?'.private-detail':'.private-directory');
  const panel=app.querySelector(selector),heading=panel?.querySelector('h2');
+ if(!mobileNavigationViewport.matches){if(panel&&view==='detail')playMotion(panel,[{opacity:.76},{opacity:1}],microModule.MICRO.account);return;}
  const saved=view==='directory'?directoryScroll.take(page):undefined;
  if(saved!==undefined)window.scrollTo({top:saved,behavior:'instant'});
  else panel?.scrollIntoView({block:'start',behavior:'instant'});
  if(heading&&saved===undefined){heading.tabIndex=-1;heading.focus({preventScroll:true});}
- if(panel&&view==='detail')playMotion(panel,[{opacity:.78},{opacity:1}],240);
+ if(panel&&view==='detail')playMotion(panel,[{opacity:.78},{opacity:1}],microModule.MICRO.account);
 }
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 let themeStorage=null;
@@ -607,8 +608,10 @@ function updateSyncIndicator(status){
  const info=staffRealtimeModule.syncStatusInfo(status,navigator.onLine!==false);
  const node=app.querySelector('[data-sync-status]');
  if(!node)return;
+ const changed=microModule.statusChanged(node.dataset.syncStatus,info.tone);
  node.dataset.syncStatus=info.tone;node.title=info.detail;node.setAttribute('aria-label',info.label+'. '+info.detail);
  const label=node.querySelector('span');if(label&&label.textContent!==info.label)label.textContent=info.label;
+ if(changed)animateSyncStatus(node);
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
@@ -703,7 +706,7 @@ function dashboardAgenda(){
 function dashboardOccupancy(){
  const occupancy=dashboardLayoutModule.plannedCourtOccupancy(cafeteriaFinances.dashboardReservations(),today());
  return '<article class="panel po-v3-occupancy"><div class="panel-head"><div><div class="eyebrow">Court usage</div><h2>Occupancy</h2></div><button class="link" data-tab="court-timetable" aria-label="Open court timetable">'+icon('arrow')+'</button></div>'+
- (occupancy?'<div class="po-v3-occupancy-body"><div class="po-v3-ring" style="--occupied:'+occupancy.percent+'%" role="img" aria-label="'+occupancy.percent+' percent of planned court capacity occupied"><div><strong>'+occupancy.percent+'%</strong><small>scheduled</small></div></div><div class="po-v3-court-list">'+occupancy.courts.map(c=>'<div class="po-v3-court-row"><span>'+esc(c.label)+'</span><b>'+c.percent+'%</b><span class="po-v3-court-track"><i style="width:'+c.percent+'%"></i></span></div>').join('')+'</div></div>':'<div class="panel-empty">Today’s court schedule is not available yet.</div>')+
+ (occupancy?'<div class="po-v3-occupancy-body"><div class="po-v3-ring" style="--occupied:'+occupancy.percent+'%" role="img" aria-label="'+occupancy.percent+' percent of planned court capacity occupied"><div><strong>'+occupancy.percent+'%</strong><small>scheduled</small></div></div><div class="po-v3-court-list">'+occupancy.courts.map(c=>'<div class="po-v3-court-row" data-motion-court="'+esc(c.sport+'-'+c.court)+'"><span>'+esc(c.label)+'</span><b>'+c.percent+'%</b><span class="po-v3-court-track"><i style="width:'+c.percent+'%"></i></span></div>').join('')+'</div></div>':'<div class="panel-empty">Today’s court schedule is not available yet.</div>')+
  '<p class="po-v3-occupancy-note">09:00 to 01:00 · scheduled bookings and blocks, not paid play.</p></article>';
 }
 function overviewExtra(quickActions='',activityPanel=''){
@@ -760,7 +763,7 @@ function activityVisualization(){
   const subtitle=[day.team+' team',day.special+' benefits',day.matchmaking+' matchmaking',day.sessions+' training'].join(', ');
   const segments=[['team',day.team],['special',day.special],['matchmaking',day.matchmaking],['sessions',day.sessions]]
    .filter(([,count])=>count>0).map(([kind,count])=>'<i class="po-chart-segment po-chart-'+kind+'" style="flex:'+count+'"></i>').join('');
-  return '<div class="po-chart-day"><div class="po-chart-count">'+day.total+'</div>'+
+  return '<div class="po-chart-day" data-motion-day="'+esc(day.date)+'"><div class="po-chart-count">'+day.total+'</div>'+
    '<div class="po-chart-track"><div class="po-chart-bar" style="height:'+Math.round(day.total/maximum*100)+'%" title="'+esc(day.date+' — '+subtitle)+'" aria-label="'+esc(day.date+' — '+subtitle)+'">'+segments+'</div></div>'+
    '<span>'+weekday+'</span></div>';
  }).join('');
@@ -1488,6 +1491,7 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const motionEngine=motionEngineModule.createMotionEngine({reduced:()=>reducedMotion.matches});
 const {MOTION,entryFrames,staggerDelay,routeMotionAllowed,updateRailMarker}=motionEngineModule;
 function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}
+function animateSyncStatus(node){playMotion(node?.querySelector('i'),[{opacity:.4,scale:'.7'},{opacity:1,scale:'1'}],microModule.MICRO.status);}
 reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)motionEngine.cancelAll();});
 let markerFrame=0;
 function scheduleRailMarker(){
@@ -1495,6 +1499,8 @@ function scheduleRailMarker(){
  markerFrame=requestAnimationFrame(()=>{markerFrame=0;updateRailMarker(app);});
 }
 window.addEventListener('resize',scheduleRailMarker,{passive:true});
+let selectionResizeFrame=0;
+window.addEventListener('resize',()=>{cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=requestAnimationFrame(()=>microModule.syncSelectionMarkers(app.querySelector('.workspace'),null,{enabled:false}));},{passive:true});
 const railResize=typeof ResizeObserver==='function'?new ResizeObserver(scheduleRailMarker):null;
 let observedRail=null;
 function syncRailMarker(){
@@ -1515,7 +1521,7 @@ function animateWorkspaceEntry(){
  const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
  // Never apply a transform to booking lanes, drag targets, fixed actions or payment tables.
  const selectors=operational?'.heading-row,.cafe-datebar,.cafe-scheduler-toolbar,.cafe-summary>article':
-  '.heading-row,.management-section-label,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.member-card,.other-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel,.private-directory,.private-detail,.private-daily-panel,.debt-directory,.debt-details,.debt-daily-panel,.cpay-card,.cpay-form,.inv-editor,.inv-table-panel,.tm-browser-card,.tm-workspace-panel,.order-lists-box,.report-comparison-panel,.consolidated-finance-panel';
+  '.heading-row,.management-section-label,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.po-v3-occupancy,.po-activity-panel,.member-card,.other-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel,.private-directory,.private-detail,.private-daily-panel,.debt-directory,.debt-details,.debt-daily-panel,.cpay-card,.cpay-form,.inv-editor,.inv-table-panel,.tm-browser-card,.tm-workspace-panel,.order-lists-box,.report-comparison-panel,.consolidated-finance-panel';
  const candidates=[...workspace.querySelectorAll(selectors)].filter(node=>!node.closest('.cafe-timeboard,.cafe-scheduler-overlay,.modal,.global-search-dialog')&&!node.matches('.po-frost-quick')&&node.getBoundingClientRect().top<window.innerHeight+160);
  // Animate the outer surface only when a selected component contains another selected component.
  const selected=new Set(candidates);
@@ -1578,6 +1584,8 @@ function render(){
  const interactionTicket=interactionMotion.take();
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
+ const oldSync=app.querySelector('[data-sync-status]')?.dataset.syncStatus;
+ const microBefore=pageChanged?null:microModule.captureMicroState(app.querySelector('.workspace'));
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
@@ -1614,6 +1622,10 @@ function render(){
  if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady&&regionChanges.workspaceChanged)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
+ const microAllowed=motionAllowed&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen&&!document.hidden;
+ microModule.applyMicroChanges(app.querySelector('.workspace'),microBefore,{play:playMotion,enabled:microAllowed,animateSelection:!autoRefreshRunning});
+ const syncNode=app.querySelector('[data-sync-status]');
+ if(microModule.statusChanged(oldSync,syncNode?.dataset.syncStatus))animateSyncStatus(syncNode);
  if(!pageChanged&&!autoRefreshRunning&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen){
   const workspace=app.querySelector('.workspace');
   interactionMotion.finish(interactionTicket,workspace,{animate:motionAllowed,restoreFocus:id=>{
