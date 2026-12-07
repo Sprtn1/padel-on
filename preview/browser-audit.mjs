@@ -61,6 +61,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
        await page.waitForFunction(()=>{const b=document.querySelector('[data-action="report-export-open"]');return b&&!b.disabled;},{},{timeout:15000});
        for(const format of ['pdf','xlsx','csv']){
         await open.click();const dialog=page.locator('#modal-root .modal');
+        assert.equal(await dialog.locator('[name="report-section"][value="whish-details"]').isChecked(),true);
         await dialog.locator('[name="report-format"][value="'+format+'"]').check();
         const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-action="report-export-generate"]').click()]);
         const filename='audit-results/export-'+format+'.'+format;await download.saveAs(filename);
@@ -80,8 +81,8 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
          await compare.click();const dialog=page.locator('#modal-root .modal');
          await dialog.locator('[name="report-format"][value="'+format+'"]').check();
          assert.equal(await dialog.locator('[name="report-section"][value="comparison"]').isChecked(),true);
-         assert.equal(await dialog.locator('[name="report-section"][value="whish-compare"]').isChecked(),true);
-         for(const id of ['summary','daily','categories','whish','whish-details','team','matches','compared-summary','compared-daily','compared-categories','compared-whish','compared-team','compared-matches','compare-categories','compare-team',...(mode==='month'?['club','compared-club','accounts','matchmaking','compared-matchmaking','compare-club','compare-matchmaking']:[])]){
+         assert.equal(await dialog.locator('[name="report-section"][value="whish-compare"],[name="report-section"][value="whish-details"],[name="report-section"][value="compared-whish-details"]').count(),0);
+         for(const id of ['summary','daily','categories','whish','team','matches','compared-summary','compared-daily','compared-categories','compared-whish','compared-team','compared-matches','compare-categories','compare-team',...(mode==='month'?['club','compared-club','accounts','matchmaking','compared-matchmaking','compare-club','compare-matchmaking']:[])]){
           assert.equal(await dialog.locator('[name="report-section"][value="'+id+'"]').isChecked(),true,mode+' '+id);
          }
          const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-action="report-export-generate"]').click()]);
@@ -90,7 +91,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
          const bytes=await readFile(filename);
          if(format==='pdf')assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');
          if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
-         if(format==='csv'){const csv=bytes.toString('utf8');assert.match(csv,/Comparison start/);assert.match(csv,/Selected \| Executive summary/);assert.match(csv,/Compared \| Executive summary/);assert.match(csv,/Income and expense comparison/);if(mode==='day')assert.match(csv,/Demo Whish court payment/);if(mode==='month')assert.match(csv,/Compared \| Club financial overview/);}
+         if(format==='csv'){const csv=bytes.toString('utf8');assert.match(csv,/Comparison start/);assert.match(csv,/Selected \| Executive summary/);assert.match(csv,/Compared \| Executive summary/);assert.match(csv,/Income and expense comparison/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer|Whish transaction details|Compared Whish transactions/);assert.match(csv,/Whish deposits/);assert.match(csv,/Whish withdrawals/);if(mode==='month')assert.match(csv,/Compared \| Club financial overview/);}
          await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:mode+' '+format+' comparison export',passed:true});
         }
        }
