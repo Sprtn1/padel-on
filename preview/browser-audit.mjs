@@ -68,7 +68,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
         const bytes=await readFile(filename);
         if(format==='pdf'){assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.4'));assert.ok(bytes.includes(Buffer.from('/Count ')));}
         if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
-        if(format==='csv'){const csv=bytes.toString('utf8');assert.ok(csv.includes('"Report start"'));assert.match(csv,/Whish payment summary/);assert.match(csv,/"Description","Padel Courts","text"/);assert.match(csv,/"Deposit \(USD\)","50","USD"/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer/);}
+        if(format==='csv'){const csv=bytes.toString('utf8');assert.ok(csv.includes('"Report start"'));assert.match(csv,/Whish payment summary/);assert.match(csv,/Private account balance top-ups/);assert.match(csv,/Cafeteria account payments/);assert.match(csv,/Account payment methods/);assert.match(csv,/"Description","Padel Courts","text"/);assert.match(csv,/"Deposit \(USD\)","50","USD"/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer/);}
         await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:'actual '+format+' report download',passed:true});
        }
        for(const mode of ['day','week','month']){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reportCSV,reportXLSX,selectedSections,reportFilename,col,section,usd,displayValue,comparisonSection,whishTransactionSection,comparisonExportReady,fullComparisonSections} from '../lib/report-export.js';
+import {reportCSV,reportXLSX,selectedSections,reportFilename,col,section,usd,displayValue,comparisonSection,whishTransactionSection,comparisonExportReady,fullComparisonSections,accountPaymentSection} from '../lib/report-export.js';
 const sample={mode:'weekly',start:'2026-12-07',end:'2026-12-13',generated:'07/12/2026, 14:00',sections:[
  section('summary','Executive summary',[col('Metric'),col('Value','number'),col('Unit')],[['Goods Sold',-12.34,'USD'],['Days',3,'days']],'Missing counts excluded.'),
  section('detail','Daily cash breakdown',[col('Date','date'),col('Name'),col('Amount','usd')],[['2026-12-07','=HYPERLINK("bad")',-1.25],['2026-12-08','عميل',null]])]};
@@ -88,4 +88,14 @@ test('full comparisons include all original sections except detailed Whish ledge
  const names=[...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(names).size,names.length);assert.ok(names.every(n=>n.length<=31));
  assert.ok(names.includes('A - Executive summary')&&names.includes('B - Executive summary'));
+});
+
+test('Account payment method section exports numeric channel totals and comparison deltas',async()=>{
+ const doc={...sample,comparison:{start:'2026-11-30',end:'2026-12-06'}};
+ const a=accountPaymentSection([{name:'Private balance top-ups',cash:1000,whish:90800,unknown:0,total:91800}]);
+ const b=accountPaymentSection([{name:'Private balance top-ups',cash:0,whish:80000,unknown:0,total:80000}]);
+ const sections=fullComparisonSections([a],[b],comparisonSection([],'A','B'),doc);
+ assert.deepEqual(sections.find(s=>s.id==='compare-account-payments').rows.find(r=>r[1]==='Whish').slice(2),[908,800,108,'USD']);
+ assert.match(reportCSV({...doc,sections}),/Account payment methods/);
+ const files=unzipStored(new Uint8Array(await reportXLSX({...doc,sections}).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Account payment comparison/);
 });
