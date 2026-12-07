@@ -10,7 +10,7 @@ create table public.whish_ledger_entries(id uuid primary key,entry_date date not
 create table public.audit_logs(actor uuid,action text,entity text,entity_id text,after_data jsonb);
 insert into public.cafeteria_debt_people(id,name) values('00000000-0000-0000-0000-000000000001','Synthetic');
 insert into public.cafeteria_debt_entries(id,person_id,entry_type,amount_cents,entry_date,created_by) values('00000000-0000-0000-0000-000000000010','00000000-0000-0000-0000-000000000001','payment',100,current_date,'00000000-0000-0000-0000-000000000002');
-\ir ../supabase/pending/cafeteria_account_payment_channels.sql
+\ir ../supabase/migrations/20261207162810_cafeteria_account_payment_channels.sql
 select set_config('test.uid','00000000-0000-0000-0000-000000000002',false);
 select set_config('test.staff','yes',false);
 set role authenticated;

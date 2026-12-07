@@ -4,7 +4,7 @@ on:
     branches: [v3-fluid-workspace]
   pull_request:
     paths:
-      - 'supabase/pending/cafeteria_account_payment_channels.sql'
+      - 'supabase/migrations/20261207162810_cafeteria_account_payment_channels.sql'
       - 'tests/account-payment-channels.sql'
       - '.github/workflows/account-payment-db-audit.yml'
   workflow_dispatch:
