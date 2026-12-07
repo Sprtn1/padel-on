@@ -18,7 +18,11 @@
 @media screen and (max-width:830px){
  html[data-theme] .po-workspace-tabs{grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:4px;margin:8px 0 12px}
  html[data-theme] .po-workspace-tabs>button{font-size:12px}
- html[data-theme] .workspace[data-page="reports"] .period-buttons{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;width:100%;gap:5px}
+ html[data-theme] .workspace[data-page="reports"] .period-control{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:10px;min-width:0;max-width:100%}
+ html[data-theme] .workspace[data-page="reports"] .period-control>div{min-width:0;max-width:100%}
+ html[data-theme] .workspace[data-page="reports"] .period-buttons{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;width:100%;min-width:0;gap:5px}
+ html[data-theme] .workspace[data-page="reports"] .report-compare-picker{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;width:100%;min-width:0;gap:5px}
+ html[data-theme] .workspace[data-page="reports"] :is(.period-buttons,.report-compare-picker) input{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
  html[data-theme] .workspace[data-page="reports"] #report-primary-period{width:100%}
  .po-report-trend-row{grid-template-columns:84px repeat(2,minmax(0,1fr));font-size:11px}
 }
