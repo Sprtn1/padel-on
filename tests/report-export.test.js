@@ -37,21 +37,21 @@ test('Excel is a real OOXML workbook with typed money, freeze panes, filter and 
  assert.match(files['xl/worksheets/sheet2.xml'],/عميل/);
 });
 
-test('standalone reports preserve individual Whish transactions in every period mode; comparisons retain totals and dates',async()=>{
- const t={start:'2026-11-01',end:'2026-11-30',whishDeposits:1250,whishWithdrawals:400,whishTransactions:[{date:'2026-11-02',description:'Court <A>',source:'Court payment',type:'deposit',amountCents:1250},{date:'2026-11-03',description:'Transfer',source:'Manual wallet entry',type:'withdrawal',amountCents:400}]};
+test('standalone reports group Whish payments in every period mode; comparisons retain totals and dates',async()=>{
+ const t={start:'2026-11-01',end:'2026-11-30',whishDeposits:1250,whishWithdrawals:400,whishTransactions:[{date:'2026-11-02',description:'Court <A>',source:'Court payment',type:'deposit',amountCents:750},{date:'2026-11-03',description:'court <a>',source:'Manual wallet entry',type:'deposit',amountCents:500},{date:'2026-11-03',description:'Transfer',source:'Manual wallet entry',type:'withdrawal',amountCents:400}]};
  for(const mode of ['daily','weekly','monthly']){
   const ledger=whishTransactionSection(t);
   const wallet=section('whish','Whish wallet',[col('Movement'),col('Amount','usd')],[['Deposits',12.5],['Withdrawals',4],['Net movement',8.5]]);
   const single={...sample,mode,sections:[wallet,ledger]};
-  const csv=reportCSV(single);assert.match(csv,/Court <A>/);assert.match(csv,/"Deposit \(USD\)","12.5","USD"/);
-  const files=unzipStored(new Uint8Array(await reportXLSX(single).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Whish transaction details/);assert.match(files['xl/worksheets/sheet2.xml'],/Court &lt;A&gt;/);
+  const csv=reportCSV(single);assert.match(csv,/Court <A>/);assert.match(csv,/"Deposit \(USD\)","12.5","USD"/);assert.doesNotMatch(csv,/Transfer|2026-11-02/);assert.deepEqual(ledger.rows,[['Court <A>',2,12.5,null],['Withdrawal',1,null,4]]);
+  const files=unzipStored(new Uint8Array(await reportXLSX(single).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Whish payment summary/);assert.match(files['xl/worksheets/sheet2.xml'],/Court &lt;A&gt;/);
   const metadata={...sample,mode,comparison:{start:t.start,end:t.end}};
   const overview=comparisonSection([{label:'Whish deposits',kind:'money',primary:2000,comparison:1250}],'Selected','Compared');
   const doc={...metadata,sections:fullComparisonSections([wallet,ledger],[wallet,ledger],overview,metadata)};
   assert.deepEqual(doc.sections.map(s=>s.id),['comparison','whish','compared-whish']);
-  const compareCSV=reportCSV(doc);assert.match(compareCSV,/"Comparison start","Comparison end"/);assert.match(compareCSV,/"2026-11-01","2026-11-30"/);assert.match(compareCSV,/Whish deposits/);assert.doesNotMatch(compareCSV,/Court <A>|Whish transaction details|Transfer/);
+  const compareCSV=reportCSV(doc);assert.match(compareCSV,/"Comparison start","Comparison end"/);assert.match(compareCSV,/"2026-11-01","2026-11-30"/);assert.match(compareCSV,/Whish deposits/);assert.doesNotMatch(compareCSV,/Court <A>|Whish payment summary|Transfer/);
   assert.match(reportFilename(doc,'pdf'),/-vs-2026-11-01-to-2026-11-30\.pdf$/);
-  const compareFiles=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));assert.doesNotMatch(Object.values(compareFiles).join(' '),/Court &lt;A&gt;|Whish transaction details|Compared Whish transactions/);
+  const compareFiles=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));assert.doesNotMatch(Object.values(compareFiles).join(' '),/Court &lt;A&gt;|Whish payment summary|Compared Whish transactions/);
  }
  const ready={enabled:true,loading:false,primary:{},compared:{},primaryCash:{},comparedCash:{}};
  assert.equal(comparisonExportReady(ready),true);for(const key of ['primary','compared','primaryCash','comparedCash','enabled'])assert.equal(comparisonExportReady({...ready,[key]:null}),false);
