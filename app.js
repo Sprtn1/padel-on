@@ -1491,7 +1491,7 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const motionEngine=motionEngineModule.createMotionEngine({reduced:()=>reducedMotion.matches});
 const {MOTION,entryFrames,staggerDelay,routeMotionAllowed,updateRailMarker}=motionEngineModule;
 function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}
-function animateSyncStatus(node){playMotion(node?.querySelector('i'),[{opacity:.4,scale:'.7'},{opacity:1,scale:'1'}],microModule.MICRO.status);}
+function animateSyncStatus(node){if(document.hidden)return;playMotion(node?.querySelector('i'),[{opacity:.4,scale:'.7'},{opacity:1,scale:'1'}],microModule.MICRO.status);}
 reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)motionEngine.cancelAll();});
 let markerFrame=0;
 function scheduleRailMarker(){
@@ -1585,7 +1585,7 @@ function render(){
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const oldSync=app.querySelector('[data-sync-status]')?.dataset.syncStatus;
- const microBefore=pageChanged?null:microModule.captureMicroState(app.querySelector('.workspace'));
+ const microBefore=pageChanged||reducedMotion.matches||document.hidden||state.modal||state.globalSearchOpen||mobileMenuOpen?null:microModule.captureMicroState(app.querySelector('.workspace'));
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
@@ -1903,7 +1903,7 @@ function renderAuth(message=''){
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
- motionEngine.reset();railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
+ motionEngine.reset();cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=0;railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
  workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
