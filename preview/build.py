@@ -55,7 +55,10 @@ for file in dest.rglob('*'):
             if secret and secret in data: raise RuntimeError(f'Production configuration in {file.relative_to(dest)}')
 for name in ('app.js','lib/workspace-renderer.js','lib/motion-engine.js','lib/microinteractions.js','lib/native-workspace.js','lib/dashboard-layout.js','lib/club-finance-insights.js','lib/mobile-dock.js','lib/api.js','lib/staff-realtime.js'):
     subprocess.run(['node','--check',str(app/name)],check=True)
-subprocess.run(['npm','test'],cwd=root,check=True)
+suite=subprocess.run(['node','--test','--test-reporter=tap',*[str(p) for p in sorted((root/'tests').glob('*.test.js'))]],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+for line in suite.stdout.splitlines():
+    if line.startswith(('not ok ','# tests ','# pass ','# fail ','# cancelled ','# skipped ','# todo ')): print(line,flush=True)
+if suite.returncode: raise RuntimeError('Repository regression suite failed')
 # Serve self-contained browser identity tests alongside the actual app.
 for name in ('renderer-test.html','renderer-test.js'):
     source=root/'preview'/name
