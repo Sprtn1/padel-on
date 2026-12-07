@@ -1286,8 +1286,8 @@ function privateDailySessionsPanel(){
 function privateScheduledTrainingPanel(client){
  const bookings=state.privateBookings.filter(b=>
   b.private_client_id===client.id&&b.status!=='cancelled')
-  .sort((a,b)=>a.business_date.localeCompare(b.business_date)||
-    String(a.booking_start_time).localeCompare(String(b.booking_start_time)));
+  .sort((a,b)=>b.business_date.localeCompare(a.business_date)||
+    String(b.booking_start_time).localeCompare(String(a.booking_start_time)));
  if(!bookings.length)return '';
  const current=today();
  const options=value=>'<option value="">Choose coach</option>'+state.privateCoaches.filter(c=>c.active)
