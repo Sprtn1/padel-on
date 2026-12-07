@@ -37,7 +37,14 @@ for name in ('api.js','staff-realtime.js'):
 (app/'config.js').write_text("export const SUPABASE_URL='https://preview.invalid';\nexport const SUPABASE_PUBLISHABLE_KEY='PREVIEW_ONLY';\n")
 for asset in re.findall(r"['\"]\./([^'\"]+\.css)['\"]",(app/'bootstrap.js').read_text()):
     assert (app/asset).is_file(),f'Missing stylesheet: {asset}'
+# Sandbox-only: strip external font stylesheet imports. Local/system font fallbacks
+# preserve the design without allowing third-party requests. Production files are untouched.
+for css in app.rglob('*.css'):
+    source=css.read_text(encoding='utf-8')
+    cleaned=re.sub(r"@import\s+(?:url\(\s*)?['\"]https://fonts\.googleapis\.com/[^'\"]+['\"]\s*\)?\s*;",'',source)
+    if cleaned!=source: css.write_text(cleaned,encoding='utf-8')
 p=app/'index.html';page=p.read_text()
+page=page.replace(' https://fonts.googleapis.com','').replace(' https://fonts.gstatic.com','')
 page,n=re.subn(r'connect-src [^;]+;', "connect-src 'none';",page);assert n==1
 revision=subprocess.check_output(['git','rev-parse','--short','HEAD'],cwd=root,text=True).strip()
 page=page.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:8px;text-align:center;font:600 12px system-ui">V3.7 '+revision+' | Read-only demo | Login: demo@example.invalid / preview</div>\n  <div id="app">')
