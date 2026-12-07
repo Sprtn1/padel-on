@@ -87,6 +87,23 @@ try{
      const visible=el=>el.getClientRects().length&&rect(el).width>0&&rect(el).height>0;
      if(document.documentElement.scrollWidth>document.documentElement.clientWidth+3)problems.push('document horizontal overflow');
      if(root.scrollWidth>root.clientWidth+4)problems.push('workspace horizontal overflow');
+     if(key==='dashboard'){
+      const grid=root.querySelector('.po-dashboard-command');
+      const r=rect(grid),css=getComputedStyle(grid),columns=css.gridTemplateColumns.trim().split(/\s+/);
+      const contentWidth=root.clientWidth-parseFloat(getComputedStyle(root).paddingLeft)-parseFloat(getComputedStyle(root).paddingRight);
+      if(r.width<contentWidth*.95)problems.push('dashboard grid collapsed');
+      if(window.innerWidth<=1100){
+       if(columns.length!==1)problems.push('unexpected implicit dashboard column: '+css.gridTemplateColumns);
+       const panels=[...grid.children].filter(visible);
+       for(const panel of panels){
+        const p=rect(panel);
+        if(p.width<r.width*.95||Math.abs(p.left-r.left)>3)problems.push('collapsed dashboard region: '+panel.className+' ('+p.width+'/'+r.width+')');
+       }
+       for(const card of grid.querySelectorAll('.management-summary>.summary-card')){
+        if(visible(card)&&rect(card).width<Math.min(110,r.width*.34))problems.push('unreadably narrow dashboard metric');
+       }
+      }else if(columns.length!==2)problems.push('unexpected desktop dashboard columns: '+css.gridTemplateColumns);
+     }
      for(const el of root.querySelectorAll('.private-training-item,.private-history-filters,.private-calendar-days,.panel-head,.heading-actions,.toolbar')){
       if(!visible(el))continue;
       const r=rect(el);
