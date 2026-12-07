@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -42,7 +42,8 @@ const [
  import(`./lib/dashboard-layout.js?v=${assetVersion}`),
  import(`./lib/operational-layout.js?v=${assetVersion}`),
  import(`./lib/form-motion.js?v=${assetVersion}`),
- import(`./lib/workspace-renderer.js?v=${assetVersion}`)
+ import(`./lib/workspace-renderer.js?v=${assetVersion}`),
+ import(`./lib/motion-engine.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -598,7 +599,7 @@ function updateSyncIndicator(status){
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -1462,9 +1463,23 @@ function enhanceResponsiveTables(root){
 }
 // Lively UI: stagger real components on navigation, not polling. Keep values and court geometry intact.
 let lastAnimatedContentReady=false,dashboardChartAnimated=false,dashboardChartObserver=null;
-function playMotion(node,frames,duration,delay=0){
- if(!node||typeof node.animate!=='function')return;
- return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionEngine=motionEngineModule.createMotionEngine({reduced:()=>reducedMotion.matches});
+const {MOTION,entryFrames,staggerDelay,routeMotionAllowed,updateRailMarker}=motionEngineModule;
+function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)motionEngine.cancelAll();});
+let markerFrame=0;
+function scheduleRailMarker(){
+ cancelAnimationFrame(markerFrame);
+ markerFrame=requestAnimationFrame(()=>{markerFrame=0;updateRailMarker(app);});
+}
+window.addEventListener('resize',scheduleRailMarker,{passive:true});
+const railResize=typeof ResizeObserver==='function'?new ResizeObserver(scheduleRailMarker):null;
+let observedRail=null;
+function syncRailMarker(){
+ const rail=app.querySelector('.sidebar .menu');
+ if(rail!==observedRail){railResize?.disconnect();observedRail=rail;if(rail)railResize?.observe(rail);}
+ updateRailMarker(app);
 }
 const dashboardMotion=dashboardMotionModule.createDashboardMotion({play:playMotion});
 const interactionMotion=interactionMotionModule.createInteractionMotion({play:playMotion});
@@ -1472,8 +1487,8 @@ function beginResultInteraction(event){
  if(!state.staff||state.modal||state.globalSearchOpen||mobileMenuOpen)return;
  interactionMotion.begin(event,app.querySelector('.workspace'),document.activeElement);
 }
-function animateWorkspaceEntry(animateNavigation=false){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+function animateWorkspaceEntry(){
+ if(reducedMotion.matches)return;
  const workspace=app.querySelector('.workspace');
  if(!workspace)return;
  const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
@@ -1490,9 +1505,8 @@ function animateWorkspaceEntry(animateNavigation=false){
   // and the entrance never blocks input or changes booking dimensions.
   if(node.contains(document.activeElement))return;
   const stationary=heading||operational;
-  const frames=stationary?[{opacity:.82},{opacity:1}]:
-   [{opacity:.76,transform:'translateY(9px)'},{opacity:1,transform:'none'}];
-  const animation=playMotion(node,frames,stationary?220:340,Math.min(index*24,120));
+  const frames=entryFrames({stationary:operational,title:heading&&!operational});
+  const animation=playMotion(node,frames,stationary?MOTION.title:MOTION.page,staggerDelay(index));
   // A keyboard or pointer interaction ends the cosmetic animation immediately.
   if(animation){
    const finish=()=>{animation.cancel();cleanup();};
@@ -1502,12 +1516,7 @@ function animateWorkspaceEntry(animateNavigation=false){
    animation.finished.then(cleanup,cleanup);
   }
  });
- if(animateNavigation){
-  for(const active of app.querySelectorAll('.sidebar .nav-item.active,.mobile-drawer-links .nav-item.active')){
-   active.classList.add('po-fluid-nav-arrived');
-   playMotion(active.querySelector('svg'),[{transform:'scale(.85)',opacity:.8},{transform:'scale(1.08)',opacity:1,offset:.65},{transform:'none',opacity:1}],300);
-  }
- }
+
 }
 function observeDashboardChart(){
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;
@@ -1537,6 +1546,7 @@ function render(){
     ((state.tab==='cafeteria-finances'&&cafeteriaFinances.isTimetableMounted())||
      (state.tab==='court-timetable'&&cafeteriaFinances.schedulerMounted())))return;
  const pageChanged=lastRenderedTab!==state.tab;
+ if(pageChanged)motionEngine.beginRoute(state.tab);
  formMotion.begin(state.modal);
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
@@ -1545,7 +1555,6 @@ function render(){
  const hadSearch=Boolean(app.querySelector('.global-search-layer'));
  const previousModal=lastRenderedModal;
  const interactionTicket=interactionMotion.take();
- const previousDockIndex=lastRenderedTab===null?null:mobileDockModule.mobileDockIndex(lastRenderedTab);
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const overlay=activeNavigationOverlay();
@@ -1556,35 +1565,32 @@ function render(){
  const scroll=lastRenderedTab===state.tab?
   scrollPreservation.captureScrollPosition(app,window):null;
  const regionChanges=workspaceRenderer.render(html,{forceModal:previousModal!==state.modal});
+ motionEngine.sweep();
  noteInitialViewRendered();
  if(regionChanges.workspaceChanged)enhanceResponsiveTables(app.querySelector('.workspace'));
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;lastRenderedModal=state.modal;
- const navigationChanged=pageChanged&&!autoRefreshRunning;
- const motionAllowed=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const motionAllowed=!reducedMotion.matches;
+ const navigationChanged=routeMotionAllowed({changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted});
  const overlayEntries=overlayMotionModule.overlayEntryFlags({previousModal,nextModal:state.modal,hadModal,hadSearch,searchOpen:state.globalSearchOpen,autoRefresh:autoRefreshRunning,motionAllowed});
- if(overlayEntries.modal)app.querySelector('#modal-root > .modal-backdrop')?.classList.add('po-overlay-enter');
- if(overlayEntries.search)app.querySelector('.global-search-layer')?.classList.add('po-overlay-enter');
- navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:navigationChanged&&motionAllowed});
- if(navigationChanged&&motionAllowed&&mobileNavigationViewport.matches&&!mobileMenuOpen&&!state.globalSearchOpen&&!state.modal&&previousDockIndex!==null){
-  const dock=app.querySelector('.po-mobile-dock');
-  const indicator=dock?.querySelector('.po-mobile-dock-indicator');
-  const offset=(previousDockIndex-mobileDockModule.mobileDockIndex(state.tab))*(dock?.clientWidth||0)/mobileDockModule.MOBILE_DOCK_COUNT;
-  if(indicator&&offset)playMotion(indicator,[{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],280);
+ const overlayFrames=[{opacity:.86,translate:mobileNavigationViewport.matches?'0 16px':'0 8px'},{opacity:1,translate:'0 0'}];
+ if(overlayEntries.modal)playMotion(app.querySelector('#modal-root > .modal-backdrop > .modal'),overlayFrames,MOTION.overlay);
+ if(overlayEntries.search){
+  playMotion(app.querySelector('.global-search-layer > .global-search-dialog'),overlayFrames,MOTION.overlay);
+  playMotion(app.querySelector('.global-search-backdrop'),[{opacity:.45},{opacity:1}],180);
  }
+ navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:false});
+ syncRailMarker();
  if(navigationChanged&&motionAllowed&&oldTitle){
   const title=app.querySelector('.topbar-main');
   if(title&&title.textContent!==oldTitle&&!pageFocus&&!state.globalSearchOpen&&!mobileMenuOpen)
-   playMotion(title,[{opacity:.75,translate:'0 4px'},{opacity:1,translate:'none'}],240);
+   playMotion(title,entryFrames({title:true}),MOTION.title);
  }
  if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;dashboardMotion.reset();}
- if(pageChanged&&!autoRefreshRunning){
-  if(motionAllowed&&state.tab==='dashboard')app.querySelector('.workspace[data-page="dashboard"] > .heading-row')?.classList.add('po-fluid-hero-enter');
-  animateWorkspaceEntry(true);
- }
+ if(navigationChanged)animateWorkspaceEntry();
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
- if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
+ if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady&&regionChanges.workspaceChanged)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
  if(!pageChanged&&!autoRefreshRunning&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen){
@@ -1864,6 +1870,7 @@ function renderAuth(message=''){
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
+ motionEngine.reset();railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
  workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
