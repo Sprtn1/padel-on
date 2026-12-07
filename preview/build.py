@@ -11,7 +11,7 @@ dest = root / "preview-dist"
 html = source.read_text(encoding="utf-8")
 assert 'No database connection.' in html
 assert not re.search(r'https?://|\bfetch\s*\(|\bWebSocket\s*\(|\bXMLHttpRequest\b', html), "Unexpected external connection"
-for name in ("overview", "courts", "finance", "clients", "more"):
+for name in ("overview", "courts", "finance", "debts", "clients", "more"):
     assert f'class="panel" id="{name}"' in html, name
 assert "prefers-reduced-motion" in html
 assert "safe-area-inset-bottom" in html
