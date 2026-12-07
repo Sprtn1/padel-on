@@ -36,3 +36,10 @@ test('desktop style is loaded after native mobile style and print stays isolated
  assert.match(css,/@media screen and \(min-width:831px\)/);
  assert.match(css,/@media print\{\.po-v3-account-avatar\{display:none!important\}\}/);
 });
+
+test('single-column dashboard declares all nine named areas, including activity, without a competing mobile template',()=>{
+ const native=read('styles/v3-native-workspace.css');
+ assert.doesNotMatch(native,/\.po-dashboard-command\{[^}]*grid-template-areas/);
+ assert.match(css,/grid-template-columns:minmax\(0,1fr\);grid-template-areas:"title" "cash" "occupancy" "metrics" "agenda" "activity" "quick" "attention" "coaching"/);
+ assert.match(css,/grid-auto-columns:minmax\(0,1fr\)/);
+});

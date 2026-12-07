@@ -70,10 +70,6 @@
  .po-v3-court-track{grid-column:1/-1;height:4px;background:var(--v3-edge);border-radius:99px;overflow:hidden}
  .po-v3-court-track i{display:block;height:100%;background:var(--v3-chart);border-radius:99px}
  .po-v3-occupancy-note{font-size:11px;line-height:1.4;margin:14px 0 0;color:var(--v3-muted)}
- html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command{grid-template-areas:"title title" "cash occupancy" "metrics metrics" "quick agenda" "attention attention" "coaching coaching"}
-}
-@media screen and (min-width:831px) and (max-width:1100px){
- html[data-theme] .workspace[data-page="dashboard"] .po-dashboard-command{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "cash" "occupancy" "metrics" "quick" "agenda" "attention" "coaching"}
 }
 @media screen and (max-width:830px){
  html[data-theme] .po-v3-bottom-shell,html[data-theme] .po-v3-bottom-shell>.main{background:radial-gradient(ellipse at 15% 0%,#a8c8a53b,transparent 45%),radial-gradient(ellipse at 95% 100%,#99b9b42c,transparent 50%),var(--v3-page)}
@@ -100,7 +96,7 @@
  html[data-theme] .po-v3-bottom-shell .workspace[data-page]>.heading-row .heading-actions .btn-primary{background:var(--v3-accent);color:var(--v3-onaccent);border-color:transparent;box-shadow:none}
  html[data-theme] .po-v3-bottom-shell .workspace[data-page] :is(.panel,.summary-card:not(.feature),.member-card,.other-card,.settings-box){background:var(--v3-surface);border:1px solid transparent;box-shadow:var(--v3-shadow);border-radius:22px}
  html[data-theme] .po-v3-bottom-shell .workspace[data-page] .summary-card.feature{border-radius:22px}
- html[data-theme] .po-v3-bottom-shell .workspace[data-page="dashboard"] .po-dashboard-command{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "cash" "occupancy" "metrics" "agenda" "quick" "attention" "coaching";gap:12px}
+ html[data-theme] .po-v3-bottom-shell .workspace[data-page="dashboard"] .po-dashboard-command{gap:12px}
  html[data-theme] .po-v3-bottom-shell .workspace[data-page="dashboard"] .po-dash-title{background:transparent;border:0;padding:0 2px;margin:0}
  html[data-theme] .po-v3-bottom-shell .workspace[data-page="dashboard"] .po-dashboard-command>.club-cash-overview{
   background:radial-gradient(ellipse at 100% 0%,#83bc7b44,transparent 65%),#234537;color:#f4f8ec;padding:18px;border:0;border-radius:24px
