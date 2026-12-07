@@ -87,6 +87,9 @@ try{
      const visible=el=>el.getClientRects().length&&rect(el).width>0&&rect(el).height>0;
      if(document.documentElement.scrollWidth>document.documentElement.clientWidth+3)problems.push('document horizontal overflow');
      if(root.scrollWidth>root.clientWidth+4)problems.push('workspace horizontal overflow');
+     const brand=document.querySelector('.topbar .po-v3-header-brand'),logo=brand?.querySelector('img'),brandText=brand?.querySelector('strong');
+     if(brandText?.textContent!=='Padel On'||!logo?.complete||!logo.naturalWidth||rect(logo).width<=0)problems.push('header brand or logo missing');
+     if(brand&&rect(brand).right>rect(document.querySelector('.topbar')).right)problems.push('header brand overflow');
      if(key==='dashboard'){
       const grid=root.querySelector('.po-dashboard-command');
       const r=rect(grid),css=getComputedStyle(grid),columns=css.gridTemplateColumns.trim().split(/\s+/);
