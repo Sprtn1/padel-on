@@ -1,6 +1,6 @@
 import { chromium, webkit } from 'playwright';
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 const routes=['overview','court-timetable','cafeteria-finances','debts','private-clients','team','other','matchmaking','tournament','activity','reports','settings','consignment','cafeteria-payments','order-counter','reem-items'];
 const profiles=[['desktop',1440,900],['mobile',390,844],['small-mobile',320,640]];
 const base='http://127.0.0.1:8765';
@@ -56,6 +56,21 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
        interactions.push({engine,profile,theme,check:tab+'/'+choice,passed:true});
       }
       await nav.locator('button[data-view="'+choices[0]+'"]').click();
+      if(tab==='reports'&&theme==='light'&&engine==='chromium'&&profile==='desktop'){
+       const open=page.locator('[data-action="report-export-open"]');
+       await page.waitForFunction(()=>{const b=document.querySelector('[data-action="report-export-open"]');return b&&!b.disabled;},{},{timeout:15000});
+       for(const format of ['pdf','xlsx','csv']){
+        await open.click();const dialog=page.locator('#modal-root .modal');
+        await dialog.locator('[name="report-format"][value="'+format+'"]').check();
+        const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-action="report-export-generate"]').click()]);
+        const filename='audit-results/export-'+format+'.'+format;await download.saveAs(filename);
+        const bytes=await readFile(filename);
+        if(format==='pdf'){assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.4'));assert.ok(bytes.includes(Buffer.from('/Count ')));}
+        if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
+        if(format==='csv')assert.ok(bytes.toString('utf8').includes('"Report start"'));
+        await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:'actual '+format+' report download',passed:true});
+       }
+      }
      }
      await page.waitForTimeout(450);
      const info=await page.evaluate(()=>{

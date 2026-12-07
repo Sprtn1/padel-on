@@ -2639,10 +2639,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'report-export-generate':{
   if(state.modal?.type!=='report-export')throw Error('Open the report export dialog first.');
   const doc=reportDocument();if(doc.start!==state.modal.reportStart||doc.end!==state.modal.reportEnd)throw Error('Report period changed. Reopen export.');
-  const dialog=app.querySelector('.modal[data-report-export]')||app.querySelector('#modal-root .modal');
+  const dialog=app.querySelector('#modal-root .modal');if(!dialog)throw Error('Export dialog is unavailable.');
   const format=dialog.querySelector('[name="report-format"]:checked')?.value;
   const ids=[...dialog.querySelectorAll('[name="report-section"]:checked')].map(el=>el.value);
-  target.disabled=true;try{await exportReport(format,ids);closeModal({force:true});toast('Report generated locally.');}finally{if(target.isConnected)target.disabled=false;}break;
+  target.disabled=true;try{await exportReport(format,ids);if(state.modal?.type==='report-export')closeModal({force:true});toast('Report generated locally.');}finally{if(target.isConnected)target.disabled=false;}break;
  }
  case 'record-team':openModal('team',id);break;
  case 'record-other':openModal('other-game',id);break;
