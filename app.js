@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -43,7 +43,8 @@ const [
  import(`./lib/operational-layout.js?v=${assetVersion}`),
  import(`./lib/form-motion.js?v=${assetVersion}`),
  import(`./lib/workspace-renderer.js?v=${assetVersion}`),
- import(`./lib/motion-engine.js?v=${assetVersion}`)
+ import(`./lib/motion-engine.js?v=${assetVersion}`),
+ import(`./lib/native-workspace.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -72,6 +73,8 @@ const formMotion=formMotionModule.createFormMotionState();
 let modalReturnTarget=null;
 const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
+const directoryScroll=nativeWorkspaceModule.createDirectoryScrollMemory();
+function rememberDirectory(page){if(mobileNavigationViewport.matches&&accountViews[page]==='directory')directoryScroll.save(page,window.scrollY);}
 const orderViews={'order-counter':'catalog','reem-items':'catalog'};
 function orderWorkspace(page,markup){
  const view=orderViews[page];
@@ -92,8 +95,11 @@ function focusAccountWorkspace(page,view){
  if(!mobileNavigationViewport.matches)return;
  const selector=page==='debts'?(view==='detail'?'.debt-details':'.debt-directory'):(view==='detail'?'.private-detail':'.private-directory');
  const panel=app.querySelector(selector),heading=panel?.querySelector('h2');
- panel?.scrollIntoView({block:'start',behavior:'instant'});
- if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ const saved=view==='directory'?directoryScroll.take(page):undefined;
+ if(saved!==undefined)window.scrollTo({top:saved,behavior:'instant'});
+ else panel?.scrollIntoView({block:'start',behavior:'instant'});
+ if(heading&&saved===undefined){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ if(panel&&view==='detail')playMotion(panel,[{opacity:.78},{opacity:1}],240);
 }
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 let themeStorage=null;
@@ -347,7 +353,7 @@ async function navigateToTab(tab){
  const fromOverlay=mobileMenuOpen||state.globalSearchOpen||Boolean(document.activeElement?.closest('.po-mobile-dock'));
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
- if(tab!==state.tab&&Object.hasOwn(accountViews,tab))accountViews[tab]='directory';
+ if(tab!==state.tab&&Object.hasOwn(accountViews,tab)){accountViews[tab]='directory';directoryScroll.clear(tab);}
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
@@ -428,6 +434,18 @@ function setMobileMenuOpen(open,{restoreFocus=true}={}){
  else if(restoreFocus)trigger?.focus();
 }
 // The shared bottom navigation stays available when resizing between desktop and mobile.
+let drawerGesture=null;
+function gesturePoint(e){return {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};}
+document.addEventListener('pointerdown',e=>{
+ if(!mobileMenuOpen||!e.isPrimary||e.pointerType==='mouse'||!e.target.closest('.mobile-drawer-header')||e.target.closest('button,a,input'))return;
+ drawerGesture=gesturePoint(e);
+},{passive:true});
+document.addEventListener('pointerup',e=>{
+ if(!drawerGesture)return;
+ const start=drawerGesture;drawerGesture=null;
+ if(mobileMenuOpen&&nativeWorkspaceModule.isDrawerDismissGesture(start,gesturePoint(e)))setMobileMenuOpen(false);
+},{passive:true});
+document.addEventListener('pointercancel',()=>{drawerGesture=null;},{passive:true});
 function toggleDesktopSidebar(){
  // Change layout in place to preserve forms, drafts, and scroll positions.
  sidebarCollapsed=!sidebarCollapsed;
@@ -1866,7 +1884,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  formMotion.reset();modalReturnTarget=null;
- accountViews.debts='directory';accountViews['private-clients']='directory';
+ accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
@@ -2414,7 +2432,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   document.getElementById('debt-account-details')?.scrollIntoView({behavior:'smooth',block:'start'});break;
  case 'debt-retry':await loadDebtData();break;
  case 'debt-new-person':if(!state.debtLoaded||state.debtError)throw Error('Cafeteria debt records are unavailable. Try refreshing.');openModal('debt-person');break;
- case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
+ case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');rememberDirectory('debts');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
  case 'order-workspace-view':{
   if(!Object.hasOwn(orderViews,state.tab)||!['catalog','message'].includes(target.dataset.view)||!canUseOrderLists())break;
   const view=target.dataset.view;
@@ -2432,6 +2450,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
+  if(target.dataset.view==='detail')rememberDirectory(state.tab);
   accountViews[state.tab]=target.dataset.view;render();focusAccountWorkspace(state.tab,target.dataset.view);break;
  }
  case 'debt-edit-person':if(!state.debtSelected)throw Error('Select a person.');openModal('debt-person',null,{personId:state.debtSelected});break;
@@ -2487,7 +2506,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-retry':await loadPrivateClients();break;
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
- case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
+ case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');
