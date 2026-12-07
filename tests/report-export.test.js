@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reportCSV,reportXLSX,selectedSections,reportFilename,col,section,usd,displayValue,comparisonSection,whishTransactionSection,comparisonExportReady} from '../lib/report-export.js';
+import {reportCSV,reportXLSX,selectedSections,reportFilename,col,section,usd,displayValue,comparisonSection,whishTransactionSection,comparisonExportReady,fullComparisonSections} from '../lib/report-export.js';
 const sample={mode:'weekly',start:'2026-12-07',end:'2026-12-13',generated:'07/12/2026, 14:00',sections:[
  section('summary','Executive summary',[col('Metric'),col('Value','number'),col('Unit')],[['Goods Sold',-12.34,'USD'],['Days',3,'days']],'Missing counts excluded.'),
  section('detail','Daily cash breakdown',[col('Date','date'),col('Name'),col('Amount','usd')],[['2026-12-07','=HYPERLINK("bad")',-1.25],['2026-12-08','عميل',null]])]};
@@ -48,4 +48,36 @@ test('comparison-only exports include both exact periods and separate individual
  const ready={enabled:true,loading:false,primary:{},compared:{},primaryCash:{},comparedCash:{}};
  assert.equal(comparisonExportReady(ready),true);for(const key of ['primary','compared','primaryCash','comparedCash','enabled'])assert.equal(comparisonExportReady({...ready,[key]:null}),false);
  assert.equal(comparisonExportReady({...ready,loading:true}),false);
+});
+
+test('full comparisons include every original section twice except live balances, and item-level deltas',async()=>{
+ const metadata={mode:'monthly',start:'2026-12-01',end:'2026-12-31',generated:'now',comparison:{start:'2026-11-01',end:'2026-11-30'}};
+ const sections=(v)=>[
+  section('summary','Executive summary',[col('Metric'),col('Value','number'),col('Unit')],[['Income',v,'USD']]),
+  section('daily','Daily cash breakdown',[col('Date')],[[v===100?'2026-12-01':'2026-11-01']]),
+  section('categories','Income and expenses',[col('Category'),col('Type'),col('Total','usd')],[['Padel','Income',v],...(v===100?[['Only selected','Income',10]]:[])]),
+  section('whish','Whish wallet',[col('Metric'),col('Value','usd')],[['Net',v]]),
+  section('whish-details','Whish transaction details',[col('Description')],[[v===100?'Selected entry':'Compared entry']]),
+  section('team','Team benefits',[col('Member'),col('Category'),col('Logged'),col('Free'),col('Half'),col('Used')],[['Demo','Team',v/10,1,2,3]]),
+  section('matches','Match register',[col('Match')],[['Match '+v]]),
+  section('club','Club financial overview',[col('Metric'),col('Amount','usd')],[['Charges',v],['Missing',null]]),
+  section('accounts','Current account balances',[col('Balance')],[['Live']]),
+  section('matchmaking','Matchmaking',[col('Name'),col('Games'),col('Revenue'),col('Rule'),col('Commission')],[['Demo',2,v,'Fixed',v/5],['Total',2,v,'',v/5]])
+ ];
+ const a=sections(100),b=sections(40),overview=comparisonSection([],'Dec','Nov');
+ const result=fullComparisonSections(a,b,overview,metadata),doc={...metadata,sections:result};
+ assert.equal(result.filter(s=>s.periodRole?.startsWith('Selected')).length,9);
+ assert.equal(result.filter(s=>s.periodRole?.startsWith('Compared')).length,9);
+ assert.equal(result.filter(s=>s.id==='accounts').length,1);
+ assert.deepEqual(result.find(s=>s.id==='compare-categories').rows.find(r=>r[0]==='Padel · Income').slice(2),[100,40,60,'USD']);
+ assert.deepEqual(result.find(s=>s.id==='compare-categories').rows.find(r=>r[0]==='Only selected · Income').slice(2),[10,0,10,'USD']);
+ assert.deepEqual(result.find(s=>s.id==='compare-club').rows.find(r=>r[0]==='Missing').slice(2),[null,null,null,'USD']);
+ assert.equal(result.find(s=>s.id==='whish-compare').rows[0][0],'Compared entry');
+ assert.equal(result.find(s=>s.id==='compare-matchmaking').rows.length,3);
+ assert.ok(selectedSections(doc,['compared-daily']).comparison);
+ const csv=reportCSV(doc);assert.match(csv,/Section period/);assert.match(csv,/Selected entry/);assert.match(csv,/Compared entry/);
+ const files=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));
+ const names=[...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(new Set(names).size,names.length);assert.ok(names.every(n=>n.length<=31));
+ assert.ok(names.includes('A - Executive summary')&&names.includes('B - Executive summary'));
 });

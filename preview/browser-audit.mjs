@@ -81,13 +81,16 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
          await dialog.locator('[name="report-format"][value="'+format+'"]').check();
          assert.equal(await dialog.locator('[name="report-section"][value="comparison"]').isChecked(),true);
          assert.equal(await dialog.locator('[name="report-section"][value="whish-compare"]').isChecked(),true);
+         for(const id of ['summary','daily','categories','whish','whish-details','team','matches','compared-summary','compared-daily','compared-categories','compared-whish','compared-team','compared-matches','compare-categories','compare-team',...(mode==='month'?['club','compared-club','accounts','matchmaking','compared-matchmaking','compare-club','compare-matchmaking']:[])]){
+          assert.equal(await dialog.locator('[name="report-section"][value="'+id+'"]').isChecked(),true,mode+' '+id);
+         }
          const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-action="report-export-generate"]').click()]);
          assert.match(download.suggestedFilename(),/-vs-/);
          const filename='audit-results/comparison-'+mode+'.'+format;await download.saveAs(filename);
          const bytes=await readFile(filename);
          if(format==='pdf')assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');
          if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
-         if(format==='csv'){assert.match(bytes.toString('utf8'),/Comparison start/);if(mode==='day')assert.match(bytes.toString('utf8'),/Demo Whish court payment/);}
+         if(format==='csv'){const csv=bytes.toString('utf8');assert.match(csv,/Comparison start/);assert.match(csv,/Selected \| Executive summary/);assert.match(csv,/Compared \| Executive summary/);assert.match(csv,/Income and expense comparison/);if(mode==='day')assert.match(csv,/Demo Whish court payment/);if(mode==='month')assert.match(csv,/Compared \| Club financial overview/);}
          await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:mode+' '+format+' comparison export',passed:true});
         }
        }
