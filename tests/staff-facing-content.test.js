@@ -16,10 +16,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs',
   isolated+'\nreturn settingsPage();');
  return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS');
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>');
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
