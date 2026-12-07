@@ -48,3 +48,14 @@
  .po-report-export input{accent-color:var(--v3-accent);margin:0;width:17px;height:17px}
 }
 @media screen and (max-width:440px){.po-export-formats{grid-template-columns:1fr}.po-export-formats label{grid-template-columns:20px 50px minmax(0,1fr);align-items:center;padding:9px}}
+
+@media screen{
+ .po-whish-report-detail{min-width:0;padding:14px 18px}
+ .po-whish-report-detail h3{font-size:15px;margin:0 0 6px;color:var(--v3-ink)}
+ .po-whish-report-detail .data-table{min-width:580px}
+ .po-whish-report-detail .data-table td:nth-child(2){overflow-wrap:anywhere;white-space:normal;min-width:140px}
+ .po-whish-report-detail tfoot{background:var(--v3-glass)}
+ .po-whish-report-detail tfoot th{color:var(--v3-ink)}
+ .po-compare-whish{min-width:0}
+}
+@media screen and (max-width:830px){.po-whish-report-detail{padding:10px 12px}}
