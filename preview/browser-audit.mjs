@@ -33,6 +33,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
       await page.locator('#mobile-drawer .nav-item[data-tab="'+tab+'"]').click();
      }
      await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
+     if(tab==='dashboard')await page.locator('.workspace[data-page="dashboard"] .po-dashboard-command').waitFor({state:'visible',timeout:15000});
      await page.waitForTimeout(450);
      const info=await page.evaluate(()=>{
       const r=document.querySelector('.po-mobile-dock').getBoundingClientRect(),h=document.querySelector('.topbar').getBoundingClientRect();
