@@ -942,18 +942,18 @@ function consolidatedFinancePanel(ym){
  const rows=[
  ['Private session fees',data.privateCharges,'Service value recorded; not necessarily paid'],
  ['Paid at private sessions',data.privatePaid,'Money received during coaching sessions'],
- ['Private client top-ups',data.privateTopups,'Cash received as prepaid balance (not new revenue)'],
+ ['Private client top-ups',data.privateTopups,'Payment received as prepaid balance (not new revenue)'],
  ['Cafeteria purchases charged',data.cafeteriaCharges,'Value of items placed on accounts'],
  ['Cafeteria payments received',data.cafeteriaPaid,'Money paid against cafeteria balances'],
  ['Matchmaking game value',data.matchmakingCollected,'Includes full court totals already recorded in Cafeteria Finances'],
   ['Standalone matchmaking collections',data.matchmakingStandaloneCollected,'Manual matchmaking receipts not linked to court payments'],
  ['Matchmaking commissions',data.commissionTotal,'Commission payable, not cash received']
  ].map(([label,value,desc])=>line(label,value,desc)).join('');
- return `<article class="panel consolidated-finance-panel"><div class="panel-head"><div><h2>Club financial overview</h2><p>${monthLabel(ym)} · separate charges, cash receipts and commissions</p></div></div>
+ return `<article class="panel consolidated-finance-panel"><div class="panel-head"><div><h2>Club financial overview</h2><p>${monthLabel(ym)} · separate charges, receipts and commissions</p></div></div>
  ${!ready?'<div class="notice finance-loading">Private and cafeteria records are still loading or unavailable. Missing figures are shown as —, not zero.</div>':''}
  <div class="consolidated-finance-grid">
- <div class="consolidated-finance-total"><small>Cash collected outside the court cashbook</small><strong>${data.collected===null?'—':amount(data.collected)}</strong><p>Session payments + balance top-ups + cafeteria payments + standalone matchmaking receipts. Linked court amounts are recorded in Cafeteria Finances.</p></div>
- <div class="consolidated-finance-total secondary"><small>Matchmaking commissions</small><strong>${amount(data.commissionTotal)}</strong><p>Separate estimated payment obligation, not deducted from cash collected</p></div></div>
+ <div class="consolidated-finance-total"><small>Account and standalone receipts (all methods)</small><strong>${data.collected===null?'—':amount(data.collected)}</strong><p>Session payments + balance top-ups + cafeteria payments + standalone matchmaking receipts. Linked court amounts are recorded in Cafeteria Finances.</p></div>
+ <div class="consolidated-finance-total secondary"><small>Matchmaking commissions</small><strong>${amount(data.commissionTotal)}</strong><p>Separate estimated payment obligation, not deducted from receipts</p></div></div>
  <div class="consolidated-finance-rows">${rows}</div>
  <p class="management-note consolidated-note">Balances show what clients owe or have prepaid today. Payments and deposits are separate from new sales.</p>
  </article>`;
@@ -984,11 +984,16 @@ function reportComparisonHTML(){
  return `<article class="panel report-comparison-panel"><div class="panel-head"><div><h2>Period comparison</h2><p>Difference = selected period minus comparison period</p></div></div><div class="data-table-wrap"><table class="data-table report-comparison-table"><thead><tr><th>Metric</th><th>${esc(selected)}</th><th>${esc(compared)}</th><th>Difference</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.label)}</strong></td><td class="num">${shown(row.primary,row.kind)}</td><td class="num">${shown(row.comparison,row.kind)}</td><td class="num report-difference">${difference(row)}</td></tr>`).join('')}</tbody></table></div>${clubInsights.reportTotals(...reportRange())&&compareClubInsights.reportTotals(...reportRange(true))?'':'<p class="report-comparison-loading">Financial comparison is still loading; activity totals are already shown.</p>'}</article>`;
 }
 function comparisonExportReady(){
- return (state.reportMode!=='month'||(state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError))&&reportExportModule.comparisonExportReady({enabled:state.reportCompare,loading:state.reportLoading,primary:reportMetrics(),compared:reportCompareMetrics(),primaryCash:clubInsights.reportTotals(...reportRange()),comparedCash:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null});
+ return (state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError)&&reportExportModule.comparisonExportReady({enabled:state.reportCompare,loading:state.reportLoading,primary:reportMetrics(),compared:reportCompareMetrics(),primaryCash:clubInsights.reportTotals(...reportRange()),comparedCash:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null});
+}
+function reportAccountChannels(start,end){return clubInsightsModule.accountPaymentChannels(start,end,state.privateLoaded&&!state.privateError?state.privateEntries:null,state.debtLoaded&&!state.debtError?state.debtEntries:null);}
+function accountPaymentChannelHTML(start,end){
+ const s=reportExportModule.accountPaymentSection(reportAccountChannels(start,end));
+ return '<article class="panel"><div class="panel-head"><div><h2>Account payment methods</h2><p>'+esc(s.note)+'</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr>'+s.columns.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.map(r=>'<tr>'+r.map((v,i)=>'<td>'+esc(reportExportModule.displayValue(v,s.columns[i]))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></article>';
 }
 function reportExportReady(){
  const monthly=state.reportMode==='month';
- return operationalLayoutModule.fullReportReady({metrics:reportMetrics(),financial:clubInsights.reportTotals(...reportRange()),comparison:state.reportCompare,compareMetrics:reportCompareMetrics(),compareFinancial:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null,monthly,accountsReady:state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError,loading:state.reportLoading});
+ return state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError&&operationalLayoutModule.fullReportReady({metrics:reportMetrics(),financial:clubInsights.reportTotals(...reportRange()),comparison:state.reportCompare,compareMetrics:reportCompareMetrics(),compareFinancial:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null,monthly,accountsReady:state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError,loading:state.reportLoading});
 }
 function reportAccountSnapshot(){
  const b=clubBalanceSnapshot();
@@ -1019,7 +1024,7 @@ ${!m?`<div class="panel-empty">${state.reportLoading?'Loading report…':'No rep
 <section class="po-workspace-content po-report-view" data-report-view="summary" ${view==='summary'?'':'hidden'}>${financial?`<section class="finance-grid four-up">${summaryCard('Recorded income',amount(financial.recordedIncome),'Cafeteria ledger · selected period','wallet',true)}${summaryCard('Expenses',amount(financial.expenses),'Recorded payments','coins')}${summaryCard('Generated (counted days)',amount(financial.generated),'Only reconciled cash counts','activity')}${summaryCard('Court booking amounts',amount(financial.courtRevenue),'Included in recorded income','calendar')}</section>${reportTrendMarkup(financial)}`:'<div class="notice">Financial records are loading or unavailable.</div>'}<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section></section>
 <section class="po-workspace-content po-report-view" data-report-view="finances" ${view==='finances'?'':'hidden'}>
 ${daily?'':weekly?`<div class="notice">Past weeks use current member allowances and include recorded resets.</div>`:`<section class="finance-grid">${summaryCard('Matchmaking revenue',amount(m.monthFinance.total),'All matchmaking personnel','wallet',true)}${summaryCard('Total commissions',amount(m.monthFinance.fee),'Sum of independent monthly commissions','coins')}${summaryCard('Other benefit games',m.special,'Special-player entries this month','users')}</section>${matchmakingBreakdownHTML(m.breakdown)}${consolidatedFinancePanel(state.reportMonth)}`}
-${clubInsights.reportHTML(start,end)}</section>
+${clubInsights.reportHTML(start,end)}${accountPaymentChannelHTML(start,end)}</section>
 <section class="po-workspace-content po-report-view" data-report-view="operations" ${view==='operations'?'':'hidden'}><section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,'Selected period','gift')}${summaryCard('Other benefit games',m.special,'Selected period','users')}</section><article class="panel"><div class="panel-head"><div><h2>Team member breakdown</h2><p>${title} · ${m.rows.length} members with activity</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Category</th><th>Games logged</th><th>Free</th><th>Half-price</th><th>${weekly?'Week used':daily?'Daily total':'Monthly total'}</th>${weekly?'<th>Remaining*</th>':''}</tr></thead><tbody>${m.rows.length?m.rows.map(r=>`<tr><td><strong>${esc(r.member.name)}</strong></td><td>${esc(groupLabel(r.member.team_category))}</td><td>${r.played}</td><td>${r.free}</td><td>${r.half}</td><td><strong>${r.used}</strong></td>${weekly?`<td>${r.member.unlimited?'Unlimited':r.remaining}</td>`:''}</tr>`).join(''):`<tr><td colspan="${weekly?7:6}" class="panel-empty">No benefits recorded for this period.</td></tr>`}</tbody></table></div></article>
 <div class="archive-note">${weekly?'* Remaining benefits use current allowances.':'Game counts exclude starting balances.'}</div></section>
 <section class="po-workspace-content po-report-view" data-report-view="accounts" data-print-accounts="${!weekly&&!daily}" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
@@ -1039,13 +1044,14 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
   S('categories','Income and expenses',[C('Category','text',2.1),C('Type','text',1),C('Total (USD)','usd',1)],t.categories.map(([name,cents])=>[label(name),clubInsightsModule.CASH_EXPENSE_IDS.has(name)?'Expense':'Income',U(cents)]),'Category totals exclude separate private ledger receipts included in recorded income.'),
   S('whish','Whish wallet',[C('Movement','text',2),C('Amount (USD)','usd',1)],[['Deposits',U(t.whishDeposits)],['Withdrawals',U(t.whishWithdrawals)],['Net movement',U(t.whishNet)]],'Electronic wallet movements are not physical cash receipts.'),
   reportExportModule.whishTransactionSection(t),
+  reportExportModule.accountPaymentSection(reportAccountChannels(start,end)),
   S('team','Team benefits',[C('Member','text',2),C('Category','text',1.3),C('Logged games','number'),C('Free','number',.7),C('Half-price','number',.8),C(weekly?'Week used':monthly?'Monthly total':'Daily total','number'),...(weekly?[C('Remaining','text',1)]:[])],m.rows.map(r=>[r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]),weekly?'Remaining benefits use current allowances.':'Game counts exclude starting balances.'),
   S('matches','Match register',[C('Date','date',1.1),C('Team members','text',3),C('Match benefit','text',1.1),C('Non-team players','number',1)], [...m.validMatches].sort((a,b)=>a.played_on.localeCompare(b.played_on)).map(match=>[match.played_on,m.games.filter(g=>g.match_id===match.id).map(g=>state.members.find(x=>x.id===g.member_id)?.name||'Unknown').join('; '),match.benefit_type,match.non_team_count??null]))
  ];
  if(monthly){
   const f=clubFinancialSnapshot(period,'month'),b=includeAccounts?clubBalanceSnapshot():null;
   sections.push(S('club','Club financial overview',[C('Metric','text',2.5),C('Amount (USD)','usd',1)],[
-   ['Cash received outside court cashbook',U(f.collected)],['Private session fees (charges)',U(f.privateCharges)],['Private payments at sessions',U(f.privatePaid)],['Private balance top-ups',U(f.privateTopups)],['Cafeteria purchases charged',U(f.cafeteriaCharges)],['Cafeteria payments received',U(f.cafeteriaPaid)],['Matchmaking game value (includes court bookings)',U(f.matchmakingCollected)],['Standalone matchmaking collections',U(f.matchmakingStandaloneCollected)],['Matchmaking commissions',U(f.commissionTotal)]],'Linked court amounts are already in the cashbook. Charges, top-ups and payments are not interchangeable revenue.'));
+   ['Account and standalone receipts (all methods)',U(f.collected)],['Private session fees (charges)',U(f.privateCharges)],['Private payments at sessions',U(f.privatePaid)],['Private balance top-ups',U(f.privateTopups)],['Cafeteria purchases charged',U(f.cafeteriaCharges)],['Cafeteria payments received',U(f.cafeteriaPaid)],['Matchmaking game value (includes court bookings)',U(f.matchmakingCollected)],['Standalone matchmaking collections',U(f.matchmakingStandaloneCollected)],['Matchmaking commissions',U(f.commissionTotal)]],'Linked court amounts are already in the cashbook. Charges, top-ups and payments are not interchangeable revenue.'));
   if(includeAccounts)sections.push(S('accounts','Current account balances',[C('Balance','text',2.5),C('Amount (USD)','usd',1)],[['Private coaching outstanding',U(b.privateOwed)],['Cafeteria outstanding',U(b.cafeteriaOwed)],['Private prepaid credit',U(b.privateCredit)],['Cafeteria prepaid credit',U(b.cafeteriaCredit)]],'Live snapshot as of generation time; not historical month-end balances.'));
   sections.push(S('matchmaking','Matchmaking',[C('Matchmaker','text',1.5),C('Games','number',.7),C('Revenue (USD)','usd',1),C('Commission rule','text',1.2),C('Commission (USD)','usd',1),C('Settlement','text',1)], [...m.breakdown.map(x=>[x.person.name,x.games,U(x.total),commissionPeriodLabel(x.rows),U(x.fee),commissionSettlement(period,x.person).status]),['Total',m.monthFinance.games,U(m.monthFinance.total),'',U(m.monthFinance.fee),'']],'Revenue includes court-linked values; do not add it to cashbook income.'));
  }
@@ -1153,7 +1159,7 @@ function debtDailyPanel(){
   const account=person&&!person.deleted_at
    ?btn('View account','debt-day-open-account','btn-light btn-xs',`data-id="${esc(person.id)}"`)
    :'<span class="tiny">Unavailable</span>';
-  return `<tr><td><strong>${esc(person?.name||'Unknown account')}</strong></td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')}</td><td class="num"><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${esc(e.notes||'—')}</td><td>${account}</td></tr>`;
+  return `<tr><td><strong>${esc(person?.name||'Unknown account')}</strong></td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td class="num"><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${esc(e.notes||'—')}</td><td>${account}</td></tr>`;
  }).join('');
  const controls=`<div class="debt-daily-nav">
  <button type="button" class="btn btn-light btn-icon" data-action="debt-day-prev" aria-label="Previous day" title="Previous day">${icon('chevronLeft')}</button>
@@ -1195,7 +1201,7 @@ function debtPage(){
  <div class="debt-info-text">${balance>0?'Unpaid balance. Partial payments are accepted.':balance<0?'Prepaid credit will be used for future purchases.':'No outstanding balance.'}</div>
  <div class="panel-head"><div><h2>Purchases & payments</h2><p>${history.length} recorded transactions · latest first</p></div></div>
  <div class="data-table-wrap"><table class="data-table debt-transactions"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Remaining after</th><th>Notes</th><th>Correction</th></tr></thead><tbody>
- ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
+ ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
  </tbody></table></div></article>`;
  return `${prefix}${accountViewControls("debts",selected)}<div class="debt-layout${accountViewClass("debts",selected)}">${directory}${details}</div>`;
 }
@@ -1203,9 +1209,9 @@ function debtPage(){
 function debtExport(){
  const person=state.debtPeople.find(p=>p.id===state.debtSelected);
  if(!person||!state.debtLoaded||state.debtError)throw Error('Select a person with loaded history.');
- const rows=[['PADEL ON','Cafeteria Debt Statement'],['Person',person.name],[],['Purchase / Payment Date','Type','Amount USD','Signed Balance USD (negative means credit)','Notes']];
+ const rows=[['PADEL ON','Cafeteria Debt Statement'],['Person',person.name],[],['Purchase / Payment Date','Type','Payment method','Amount USD','Signed Balance USD (negative means credit)','Notes']];
  let balance=0;
- for(const e of debtPersonTransactions(person.id)){balance+=e.entry_type==='charge'?Number(e.amount_cents):-Number(e.amount_cents);rows.push([e.entry_date,e.entry_type,(Number(e.amount_cents)/100).toFixed(2),(balance/100).toFixed(2),e.notes]);}
+ for(const e of debtPersonTransactions(person.id)){balance+=e.entry_type==='charge'?Number(e.amount_cents):-Number(e.amount_cents);rows.push([e.entry_date,e.entry_type,e.entry_type==='payment'?(e.payment_channel||'unspecified'):'',(Number(e.amount_cents)/100).toFixed(2),(balance/100).toFixed(2),e.notes]);}
  rows.push([],['Final status',debtBalanceLabel(balance)],['Signed balance USD',(balance/100).toFixed(2)]);
  downloadCSV(rows,'padel-on-cafeteria-'+person.name.replace(/[^a-z0-9_-]+/gi,'-')+'.csv');
 }
@@ -1726,6 +1732,7 @@ function debtModal(type,m){
   const content=`<form id="modal-form" data-save="${isCharge?'save-debt-charge':'save-debt-payment'}">
     ${field('entry_date',isCharge?'Purchase date':'Payment date',today(),'date',`required max="${today()}"`)}
     ${field('amount',isCharge?'Amount to add to debt ($)':'Amount received ($)','','number',`required min="0.01" max="1000000000" step="0.01" placeholder="${isCharge?'25.00':'11.00'}"`)}
+    ${isCharge?'':selectField('payment_channel','Payment method',[['cash','Cash'],['whish','Whish']],'cash')}
     ${textareaField('notes',isCharge?'Items purchased / notes':'Payment notes (optional)')}
     <div class="notice">${isCharge?'Adds to the existing amount owed. Previous payments remain recorded.':`Current account: ${debtBalanceLabel(due)}. You can pay less than you owe or add extra prepaid credit for future purchases.`}</div>
     ${formActions(isCharge?'Add Debt':'Record Payment')}</form>`;
@@ -2197,7 +2204,8 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   const isCharge=form.dataset.save==='save-debt-charge';
   const cents=parseUSD(data.amount);
   if(cents<=0)throw Error('Enter an amount greater than zero.');
-  await api.rpc('cafeteria_record_entry',{p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim()});
+  if(!isCharge&&!['cash','whish'].includes(data.payment_channel))throw Error('Select a payment method.');
+  await api.rpc('cafeteria_record_entry_with_channel',{p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim(),p_payment_channel:isCharge?null:data.payment_channel});
   state.debtSelected=person.id;
   if(!isCharge)state.debtFilter='all'; // Keep prepaid-credit and settled accounts visible.
   else state.debtFilter='open';

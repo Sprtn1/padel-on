@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeCashPeriod,createCashInsights} from '../lib/club-finance-insights.js';
+import {summarizeCashPeriod,createCashInsights,accountPaymentChannels} from '../lib/club-finance-insights.js';
 
 const start='2026-10-21',end='2026-10-22';
 function sample(){
@@ -166,7 +166,7 @@ test('Whish reports group repeated descriptions, keep exact totals and filter da
  assert.equal(t.whishTransactions.find(e=>e.id==='d').source,'Private session / top-up');
  const html=tool.reportHTML(start,end);assert.match(html,/Whish payment summary/);assert.match(html,/Court &lt;A&gt;/);assert.match(html,/\$17\.25/);assert.doesNotMatch(html,/VOID|OUTSIDE/);
  assert.deepEqual(tool.csvRows(start,end).find(r=>r[0]==='Court <A>'),['Court <A>','deposit',2,'17.25']);
- assert.deepEqual(t.whishGroups.map(g=>[g.name,g.type,g.amountCents,g.count]),[['Court <A>','deposit',1725,2],['Deposit','deposit',999,1],['Withdrawal','withdrawal',250,1]]);
+ assert.deepEqual(t.whishGroups.map(g=>[g.name,g.type,g.amountCents,g.count]),[['Court <A>','deposit',1725,2],['Private account payments (unclassified)','deposit',999,1],['Withdrawal','withdrawal',250,1]]);
  assert.equal(calls.length,5);assert.equal(calls.filter(c=>c[0]==='whish_ledger_entries').length,1);
  assert.equal(tool.whishDetailHTML('2026-01-01','2026-01-01'),'');
 });
@@ -195,4 +195,17 @@ test('Whish payment summaries normalize safe name variations across dates, never
  assert.equal(t.whishGroups.reduce((s,g)=>s+g.count,0),input.length);
  assert.equal(JSON.stringify(input),original);
  assert.deepEqual(summarizeCashPeriod(start,end,[],[],[],[],[]).whishGroups,[]);
+});
+
+test('Account payment categories survive unique client names; linked wallet movements reconcile without double counting',()=>{
+ const priv=[{id:'s',entry_type:'session',entry_date:start,paid_cents:16000,payment_channel:'whish'},{id:'d',entry_type:'deposit',entry_date:end,deposit_cents:90800,payment_channel:'whish'},{id:'c',entry_type:'deposit',entry_date:start,deposit_cents:2500,payment_channel:'cash'},{id:'r',entry_type:'balance_close',entry_date:end,session_fee_cents:500,payment_channel:'whish'}];
+ const debt=[{id:'a',entry_type:'payment',entry_date:start,amount_cents:3200,payment_channel:'whish'},{id:'b',entry_type:'payment',entry_date:end,amount_cents:4000,payment_channel:'cash'},{id:'l',entry_type:'payment',entry_date:end,amount_cents:2100},{id:'v',entry_type:'payment',entry_date:end,amount_cents:99999,payment_channel:'whish',voided_at:'yes'}];
+ const wallet=[{source_private_entry_id:'s',entry_type:'deposit',entry_date:start,name:'Unique A',amount_cents:16000},{source_private_entry_id:'d',entry_type:'deposit',entry_date:end,name:'Unique B',amount_cents:90800},{source_private_entry_id:'r',entry_type:'withdrawal',entry_date:end,name:'Unique C',amount_cents:500},{source_cafeteria_debt_entry_id:'a',entry_type:'deposit',entry_date:start,name:'Unique D',amount_cents:3200}];
+ const t=summarizeCashPeriod(start,end,[],[],priv,wallet,[]);
+ assert.equal(t.whishDeposits,110000);assert.equal(t.whishWithdrawals,500);assert.equal(t.recordedIncome,2500);
+ const groups=new Map(t.whishGroups.map(g=>[g.name,g.amountCents]));
+ assert.equal(groups.get('Private session payments'),16000);assert.equal(groups.get('Private account balance top-ups'),90800);assert.equal(groups.get('Cafeteria account payments'),3200);assert.equal(groups.get('Private account balance refunds'),500);
+ const channels=accountPaymentChannels(start,end,priv,debt);
+ assert.deepEqual(channels.map(r=>[r.cash,r.whish,r.unknown,r.total]),[[0,16000,0,16000],[2500,90800,0,93300],[4000,3200,2100,9300],[0,500,0,500]]);
+ assert.equal(accountPaymentChannels(start,end,null,null)[0].cash,null);
 });
