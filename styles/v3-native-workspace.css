@@ -5,6 +5,8 @@
  html[data-theme="dark"]{--v3-page:#151e1b;--v3-surface:#232e29;--v3-glass:#28332ded;--v3-ink:#edf2e9;--v3-muted:#a1b2a8;--v3-edge:#3d4c43;--v3-accent:#b8e39d;--v3-onaccent:#203624;--v3-chart:#81b994;--v3-shadow:0 10px 32px #0003}
  html[data-theme] .po-v3-bottom-shell{display:block;min-height:100dvh;--v3-dock-clearance:calc(94px + env(safe-area-inset-bottom,0px));--po-dock-clearance:var(--v3-dock-clearance)}
  html[data-theme] .po-v3-bottom-shell>.sidebar{display:none!important}
+ html[data-theme] body.mobile-menu-open:has(.po-v3-bottom-shell){overflow:hidden}
+ html[data-theme]:has(.po-v3-bottom-shell){scroll-padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
  html[data-theme] .po-v3-bottom-shell>.main{width:100%;max-width:100%;min-width:0;margin:0;min-height:100dvh}
  html[data-theme] .po-v3-bottom-shell>.main>.workspace[data-page]{padding-bottom:calc(var(--v3-dock-clearance) + 24px);min-width:0}
  html[data-theme] .po-v3-bottom-shell>.main>.workspace[data-page="cafeteria-finances"]{padding-bottom:calc(var(--v3-dock-clearance) + 160px)}
