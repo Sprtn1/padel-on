@@ -52,8 +52,8 @@
 @media screen{
  .po-whish-report-detail{min-width:0;padding:14px 18px}
  .po-whish-report-detail h3{font-size:15px;margin:0 0 6px;color:var(--v3-ink)}
- .po-whish-report-detail .data-table{min-width:580px}
- .po-whish-report-detail .data-table td:nth-child(2){overflow-wrap:anywhere;white-space:normal;min-width:140px}
+ .po-whish-report-detail .data-table{min-width:360px}
+ .po-whish-report-detail .data-table td:first-child{overflow-wrap:anywhere;white-space:normal;min-width:140px}
  .po-whish-report-detail tfoot{background:var(--v3-glass)}
  .po-whish-report-detail tfoot th{color:var(--v3-ink)}
  .po-compare-whish{min-width:0}

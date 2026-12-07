@@ -178,7 +178,7 @@ test('Whish payment summaries normalize safe name variations across dates, never
   ['Padel Courts','withdrawal',400],['PADEL COURTS','withdrawal',500],
   ['Client 1','deposit',111],['Client 2','deposit',222],['','deposit',333],['Deposit','deposit',444],
   ['Unknown A','withdrawal',555],['Unknown B','withdrawal',666],
-  ['علي','deposit',75],['علي','deposit',125]
+  ['علي','deposit',75],['علي','deposit',125],['constructor','deposit',99],['Constructor','deposit',1]
  ].map(([name,entry_type,amount_cents],i)=>({id:String(i),entry_date:i%2?start:end,name,entry_type,amount_cents}));
  const original=JSON.stringify(input);
  const t=summarizeCashPeriod(start,end,[],[],[],input,[]);
@@ -189,6 +189,7 @@ test('Whish payment summaries normalize safe name variations across dates, never
  assert.equal(find('Deposit','deposit').amountCents,1110);
  assert.equal(find('Withdrawal','withdrawal').amountCents,1221);
  assert.equal(find('علي','deposit').amountCents,200);
+ assert.equal(find('constructor','deposit').amountCents,100);
  assert.equal(t.whishGroups.filter(g=>g.type==='deposit').reduce((s,g)=>s+g.amountCents,0),t.whishDeposits);
  assert.equal(t.whishGroups.filter(g=>g.type==='withdrawal').reduce((s,g)=>s+g.amountCents,0),t.whishWithdrawals);
  assert.equal(t.whishGroups.reduce((s,g)=>s+g.count,0),input.length);

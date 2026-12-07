@@ -24,7 +24,7 @@ const data={
  cafeteria_debt_people:[{id:id(50),name:'Morgan Demo',active:true,notes:'Example account'},...Array.from({length:105},(_,i)=>({id:id(2000+i),name:'Synthetic Account '+String(i+1).padStart(3,'0'),active:true,notes:''}))],
  cafeteria_debt_entries:[{id:id(51),person_id:id(50),entry_type:'charge',entry_date:prior,amount_cents:1250,created_at:prior+'T10:00:00Z'}],
  cafeteria_finance_entries:[{id:id(60),entry_date:day,category:'other_income',name:'Demo sale',amount_cents:4500,created_at:day+'T10:00:00Z'}],
- whish_ledger_entries:[{id:id(62),entry_date:day,entry_type:'deposit',name:'Demo Whish court payment',amount_cents:1250,source_court_split_id:id(63),created_at:day+'T12:00:00Z'},{id:id(64),entry_date:prior,entry_type:'withdrawal',name:'Demo Whish transfer',amount_cents:400,created_at:prior+'T09:00:00Z'}],
+ whish_ledger_entries:[{id:id(62),entry_date:day,entry_type:'deposit',name:'Demo Whish court payment',amount_cents:1250,source_court_split_id:id(63),created_at:day+'T12:00:00Z'},{id:id(65),entry_date:day,entry_type:'deposit',name:'Padel Courts',amount_cents:2000,created_at:day+'T12:10:00Z'},{id:id(66),entry_date:day,entry_type:'deposit',name:'padel court',amount_cents:3000,created_at:day+'T12:11:00Z'},{id:id(64),entry_date:prior,entry_type:'withdrawal',name:'Demo Whish transfer',amount_cents:400,created_at:prior+'T09:00:00Z'}],
  whish_wallet_settings:[{id:id(61),opening_balance_cents:3500}]
 };
 let session=null;
