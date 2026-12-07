@@ -150,15 +150,16 @@ try{
     host.innerHTML='<aside class="sidebar"></aside><main class="main"><nav class="po-mobile-dock" style="--po-dock-left:0%"><i class="po-mobile-dock-indicator"></i><button class="po-mobile-dock-item active">Home</button><button class="po-mobile-dock-item">Courts</button><button class="po-mobile-dock-item">Finance</button><button class="po-mobile-dock-item">Debts</button><button class="po-mobile-dock-item">Clients</button><button class="po-mobile-dock-item">More</button></nav></main><div class="mobile-drawer is-open"><aside class="mobile-drawer-panel"><nav class="mobile-drawer-links"><button class="nav-item active">Overview</button><button class="nav-item">Courts</button></nav></aside></div>';
     document.body.append(host);
     const dock=host.querySelector('.po-mobile-dock'),active=dock.querySelector('.active'),marker=dock.querySelector('i'),panel=host.querySelector('.mobile-drawer-panel'),link=panel.querySelector('.nav-item.active');
-    const rgba=s=>(s.match(/[\\d.]+/g)||[]).map(Number);
-    const lum=s=>rgba(s).slice(0,3).map(v=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+    const rgba=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+    const lum=s=>{const channels=rgba(s);if(channels.length<3)throw Error('Cannot parse computed color: '+s);return channels.slice(0,3).map(v=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);};
     const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
     const style=getComputedStyle(dock),rect=dock.getBoundingClientRect(),info={sidebar:getComputedStyle(host.querySelector('.sidebar')).display,display:style.display,rect:rect.toJSON(),active:contrast(getComputedStyle(active).color,getComputedStyle(marker).backgroundColor),drawer:contrast(getComputedStyle(link).color,getComputedStyle(link).backgroundColor)};
     host.remove();return info;
    },theme);
    assert.equal(nav.sidebar,'none','Legacy sidebar stays hidden');
    assert.ok(nav.rect.width>0&&nav.rect.left>=-1&&nav.rect.right<=width+1,'V3 dock fits viewport');
-   assert.ok(nav.active>=4.5&&nav.drawer>=4.5,'V3 active navigation text must meet contrast threshold');
+   console.log('V3 active navigation contrast',width,theme,nav.active.toFixed(2),nav.drawer.toFixed(2));
+   assert.ok(nav.active>=4.5&&nav.drawer>=4.5,'V3 active navigation text must meet contrast threshold: '+JSON.stringify(nav));
   }
   const originals=new Map();
   for(const theme of ['light','dark','light']){
