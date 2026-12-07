@@ -36,11 +36,14 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
      await page.waitForTimeout(450);
      const info=await page.evaluate(()=>{
       const r=document.querySelector('.po-mobile-dock').getBoundingClientRect(),h=document.querySelector('.topbar').getBoundingClientRect();
-      return {width:innerWidth,scrollWidth:document.documentElement.scrollWidth,dock:r.toJSON(),header:h.toJSON(),sidebar:getComputedStyle(document.querySelector('.sidebar')).display,identity:window.auditHeader===document.querySelector('.topbar')&&window.auditDock===document.querySelector('.po-mobile-dock'),text:document.querySelector('.workspace').innerText.slice(0,300),loading:/^Loading/.test(document.querySelector('.workspace').innerText.trim())};
+      const workspace=document.querySelector('.workspace'),grid=workspace.querySelector('.po-dashboard-command');
+      const dashboard=grid?{width:grid.getBoundingClientRect().width,columns:getComputedStyle(grid).gridTemplateColumns,children:[...grid.children].filter(el=>el.getClientRects().length).map(el=>({name:el.className,width:el.getBoundingClientRect().width,left:el.getBoundingClientRect().left-grid.getBoundingClientRect().left}))}:null;
+      return {dashboard,width:innerWidth,scrollWidth:document.documentElement.scrollWidth,dock:r.toJSON(),header:h.toJSON(),sidebar:getComputedStyle(document.querySelector('.sidebar')).display,identity:window.auditHeader===document.querySelector('.topbar')&&window.auditDock===document.querySelector('.po-mobile-dock'),text:document.querySelector('.workspace').innerText.slice(0,300),loading:/^Loading/.test(document.querySelector('.workspace').innerText.trim())};
      });
      const label=[engine,profile,theme,route].join('/');
      results.push({label,...info});
      if(!info.identity||info.sidebar!=='none'||info.dock.width<=0||info.dock.bottom>height+2||info.dock.left<0||info.dock.right>width+2||info.scrollWidth>width+2)failures.push({label,reason:'shell or horizontal overflow',info});
+     if(route==='overview'&&width<=1100){const d=info.dashboard;if(!d||d.width<width*.85||d.columns.trim().split(/\s+/).length!==1||d.children.some(c=>c.width<d.width*.95||Math.abs(c.left)>3))failures.push({label,reason:'dashboard collapsed or unexpected implicit columns',dashboard:d});}
      if(route==='overview'||route==='debts'||route==='private-clients'||route==='court-timetable')await page.screenshot({path:'audit-results/'+label.replaceAll('/','-')+'.png'});
     }
    }
