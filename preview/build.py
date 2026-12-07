@@ -1,4 +1,4 @@
-"""Publish both V3.1 design and V3.7 real-app preview, with no production access."""
+"""Publish both V3.1 design and V3.9.7 real-app preview, with no production access."""
 from pathlib import Path
 import re
 import shutil
@@ -25,7 +25,7 @@ html=html.replace('<head>','<head>\n'+policy,1)
 (dest/'index.html').write_text(html,encoding='utf-8')
 (dest/'v3').mkdir()
 (dest/'v3/index.html').write_text(html,encoding='utf-8')
-# V3.7 runs the existing operational pages with the new region renderer.
+# V3.9.7 runs the existing operational pages with the new region renderer.
 app=dest/'app';app.mkdir()
 for name in ('assets','styles','lib','vendor'):
     src=root/name
@@ -47,8 +47,8 @@ p=app/'index.html';page=p.read_text()
 page=page.replace(' https://fonts.googleapis.com','').replace(' https://fonts.gstatic.com','')
 page,n=re.subn(r'connect-src [^;]+;', "connect-src 'none';",page);assert n==1
 revision=subprocess.check_output(['git','rev-parse','--short','HEAD'],cwd=root,text=True).strip()
-page=page.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:8px;text-align:center;font:600 12px system-ui">V3.7 '+revision+' | Read-only demo | Login: demo@example.invalid / preview</div>\n  <div id="app">')
-page=page.replace('PADEL ON · Management','PADEL ON | V3.7 staging')
+page=page.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:8px;text-align:center;font:600 12px system-ui">V3.9.7 '+revision+' | Read-only demo | Login: demo@example.invalid / preview</div>\n  <div id="app">')
+page=page.replace('PADEL ON · Management','PADEL ON | V3.9.7 staging')
 page,n=re.subn(r'(src="\./bootstrap\.js\?v=)[^"]+',lambda m:m.group(1)+revision,page);assert n==1
 page=page.replace('; upgrade-insecure-requests','')
 p.write_text(page)
@@ -70,4 +70,4 @@ if suite.returncode: raise RuntimeError('Repository regression suite failed')
 for name in ('renderer-test.html','renderer-test.js'):
     source=root/'preview'/name
     if source.exists(): shutil.copy2(source,app/name)
-print('V3.7 isolated application and V3.1 reference built. Syntax, full repository regression suite, and production-config isolation passed.')
+print('V3.9.7 isolated application and V3.1 reference built. Syntax, full repository regression suite, and production-config isolation passed.')

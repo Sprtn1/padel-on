@@ -74,6 +74,11 @@ const formMotion=formMotionModule.createFormMotionState();
 let modalReturnTarget=null;
 const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
+const pageViews={'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'};
+function pageWorkspaceTabs(page){return operationalLayoutModule.workspaceTabs(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
+function workspaceMode(page){return operationalLayoutModule.workspaceMode(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
+function focusWorkspaceView(){window.scrollTo({top:0,behavior:'instant'});const section=app.querySelector('.po-workspace-content');if(section)playMotion(section,[{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],220);}
+
 const directoryScroll=nativeWorkspaceModule.createDirectoryScrollMemory();
 function rememberDirectory(page){if(mobileNavigationViewport.matches&&accountViews[page]==='directory')directoryScroll.save(page,window.scrollY);}
 const orderViews={'order-counter':'catalog','reem-items':'catalog'};
@@ -355,6 +360,7 @@ async function navigateToTab(tab){
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
  if(tab!==state.tab&&Object.hasOwn(accountViews,tab)){accountViews[tab]='directory';directoryScroll.clear(tab);}
+ if(tab!==state.tab&&Object.hasOwn(pageViews,tab))pageViews[tab]=operationalLayoutModule.workspaceMode(tab,'',{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
@@ -731,7 +737,7 @@ function overviewExtra(quickActions='',activityPanel=''){
   const client=state.privateClients.find(c=>c.id===e.client_id);
   return `<tr><td>${esc(client?.name||'Unknown client')}<br/><small>${esc(client?.client_code||'No client ID')}</small></td><td>${esc(privateCoachName(e.coach_id))}</td><td>${amount(e.session_fee_cents)}</td><td>${amount(e.paid_cents)}</td></tr>`;
  }).join('');
- const todayPanel=`<article class="panel"><div class="panel-head"><div><h2>Today's private sessions</h2><p>${niceDay(todayDate,{weekday:'long',month:'short',day:'numeric'})} · session fees and amounts received</p></div><button class="link" data-tab="private-clients">View daily log ${icon('arrow')}</button></div>
+ const todayPanel=`<article class="panel"><div class="panel-head"><div><h2>Today's private sessions</h2><p>${niceDay(todayDate,{weekday:'long',month:'short',day:'numeric'})} · session fees and amounts received</p></div><button class="link" data-action="overview-private-history">View daily log ${icon('arrow')}</button></div>
  <div class="data-table-wrap"><table class="data-table po-overview-sessions"><thead><tr><th>Client</th><th>Coach</th><th>Charge</th><th>Paid</th></tr></thead>
  <tbody>${!state.privateLoaded?'<tr><td colspan="4" class="panel-empty">'+(state.privateError?'Private sessions unavailable':'Loading private sessions…')+'</td></tr>':rows||'<tr><td colspan="4" class="panel-empty">No private sessions recorded today.</td></tr>'}</tbody></table></div></article>`;
  const commissions=`<article class="panel"><div class="panel-head"><div><h2>Pending matchmaking commissions</h2><p>${monthLabel(month)} · includes carried balances</p></div><button class="link" data-tab="finance">Matchmaking ${icon('arrow')}</button></div><div class="panel-body">
@@ -741,14 +747,14 @@ function overviewExtra(quickActions='',activityPanel=''){
  </div></article>`;
  return `<div class="po-dashboard-command" aria-label="Daily operations">
  <div class="management-section-label po-dash-title"><h2>Today's club operations</h2><span>${niceDay(todayDate,{weekday:'long',month:'long',day:'numeric'})} · Asia/Beirut</span></div>
- ${overviewMetrics}
+ <div class="management-panels po-dash-attention">${managementAlertPanel()}${commissions}</div>
  ${quickActions}
  ${clubInsights.overviewHTML()}
+ ${overviewMetrics}
  ${dashboardOccupancy()}
  ${dashboardAgenda()}
- ${activityPanel}
- <div class="management-panels po-dash-attention">${managementAlertPanel()}${commissions}</div>
  <div class="po-dash-coaching"><div class="management-section-label"><h2>Daily coaching activity</h2></div>${todayPanel}</div>
+ ${activityPanel}
  </div>`;
 }
 // Small-screen activity chart shares the same seven-day period for all four ledgers.
@@ -972,28 +978,47 @@ function reportComparisonHTML(){
  const difference=(row)=>{const value=row.primary-row.comparison;if(value===0)return '—';return (value>0?'+':'−')+shown(Math.abs(value),row.kind)};
  return `<article class="panel report-comparison-panel"><div class="panel-head"><div><h2>Period comparison</h2><p>Difference = selected period minus comparison period</p></div></div><div class="data-table-wrap"><table class="data-table report-comparison-table"><thead><tr><th>Metric</th><th>${esc(selected)}</th><th>${esc(compared)}</th><th>Difference</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.label)}</strong></td><td class="num">${shown(row.primary,row.kind)}</td><td class="num">${shown(row.comparison,row.kind)}</td><td class="num report-difference">${difference(row)}</td></tr>`).join('')}</tbody></table></div>${clubInsights.reportTotals(...reportRange())&&compareClubInsights.reportTotals(...reportRange(true))?'':'<p class="report-comparison-loading">Financial comparison is still loading; activity totals are already shown.</p>'}</article>`;
 }
+function reportExportReady(){
+ const monthly=state.reportMode==='month';
+ return operationalLayoutModule.fullReportReady({metrics:reportMetrics(),financial:clubInsights.reportTotals(...reportRange()),comparison:state.reportCompare,compareMetrics:reportCompareMetrics(),compareFinancial:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null,monthly,accountsReady:state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError,loading:state.reportLoading});
+}
+function reportAccountSnapshot(){
+ const b=clubBalanceSnapshot();
+ return '<section class="panel"><div class="panel-head"><div><h2>Current account balances</h2><p>Live balances today, not the selected period end.</p></div></div><div class="panel-body finance-grid four-up">'+
+ [['Private coaching owed',b.privateOwed],['Cafeteria outstanding',b.cafeteriaOwed],['Private prepaid credit',b.privateCredit],['Cafeteria prepaid credit',b.cafeteriaCredit]].map(([label,v])=>summaryCard(label,v===null?'—':amount(v),'Current snapshot','wallet')).join('')+'</div></section>';
+}
+function reportTrendMarkup(t){
+ const days=t.days||[];if(!days.length)return '';
+ const max=Math.max(1,...days.flatMap(d=>[Math.abs(d.income),Math.abs(d.expenses)]));
+ return '<section class="panel po-report-trend"><div class="panel-head"><div><h2>Income & expenses</h2><p>Recorded daily amounts, not profit.</p></div></div><div class="po-report-trend-list">'+days.map(d=>'<div class="po-report-trend-row"><span>'+esc(d.date)+'</span><div><i style="--bar:'+Math.max(0,d.income/max*100)+'%"></i><small>'+amount(d.income)+'</small></div><div class="expense"><i style="--bar:'+Math.max(0,d.expenses/max*100)+'%"></i><small>'+amount(d.expenses)+'</small></div></div>').join('')+'</div><p class="management-note">Green: income · Amber: expenses</p></section>';
+}
 function reportsPage(){
  const [start,end]=reportRange();
  const weekly=state.reportMode==='week',daily=state.reportMode==='day',m=reportMetrics(),cm=reportCompareMetrics();
  const title=reportPeriodTitle(false),comparisonTitle=reportPeriodTitle(true);
- const exportDisabled=!m||(state.reportCompare&&!cm);
+ const view=workspaceMode('reports'),financial=clubInsights.reportTotals(start,end);
+ const exportDisabled=!reportExportReady();
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
- return `${heading('Operations overview','Operations & Financial Reports','',btn(`${icon('download')} Export CSV`,'export-report','btn-primary',exportDisabled?'disabled':'')+btn('Print / Save PDF','print-report','btn-light',exportDisabled?'disabled':''))}
+ return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Export CSV`,'export-report','btn-primary',exportDisabled?'disabled':'')+btn('Print / Save PDF','print-report','btn-light',exportDisabled?'disabled':''))}
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
-<div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
-<div class="report-compare-toolbar"><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
+<div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
+${pageWorkspaceTabs('reports')}
+<section class="po-workspace-content po-report-view" data-report-view="compare" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
 ${state.reportCompare?`<div class="period-control report-compare-control"><div><strong>${icon('calendar')} Compare with ${esc(comparisonTitle)}</strong><small>${weekly?'Choose the Monday of another week':'Choose any other '+(daily?'day':'month')} · Asia/Beirut dates</small></div><div class="report-compare-picker"><button class="btn btn-light" data-action="report-compare-prev" aria-label="Earlier comparison period">${icon('chevronLeft')}</button><input id="report-compare-period" type="${compareInputType}" value="${esc(reportPeriodValue(true))}" max="${compareMax}" aria-label="Comparison period"/><button class="btn btn-light" data-action="report-compare-next" aria-label="Later comparison period" ${shiftedComparison(1)?'':'disabled'}>${icon('chevronRight')}</button></div></div>`:''}
-${reportComparisonHTML()}
+${reportComparisonHTML()}</section>
 ${!m?`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
-<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section>
+<section class="po-workspace-content po-report-view" data-report-view="summary" ${view==='summary'?'':'hidden'}>${financial?`<section class="finance-grid four-up">${summaryCard('Recorded income',amount(financial.recordedIncome),'Cafeteria ledger · selected period','wallet',true)}${summaryCard('Expenses',amount(financial.expenses),'Recorded payments','coins')}${summaryCard('Generated (counted days)',amount(financial.generated),'Only reconciled cash counts','activity')}${summaryCard('Court booking amounts',amount(financial.courtRevenue),'Included in recorded income','calendar')}</section>${reportTrendMarkup(financial)}`:'<div class="notice">Financial records are loading or unavailable.</div>'}<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section></section>
+<section class="po-workspace-content po-report-view" data-report-view="finances" ${view==='finances'?'':'hidden'}>
 ${daily?'':weekly?`<div class="notice">Past weeks use current member allowances and include recorded resets.</div>`:`<section class="finance-grid">${summaryCard('Matchmaking revenue',amount(m.monthFinance.total),'All matchmaking personnel','wallet',true)}${summaryCard('Total commissions',amount(m.monthFinance.fee),'Sum of independent monthly commissions','coins')}${summaryCard('Other benefit games',m.special,'Special-player entries this month','users')}</section>${matchmakingBreakdownHTML(m.breakdown)}${consolidatedFinancePanel(state.reportMonth)}`}
-${clubInsights.reportHTML(start,end)}
-<article class="panel"><div class="panel-head"><div><h2>Team member breakdown</h2><p>${title} · ${m.rows.length} members with activity</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Category</th><th>Games logged</th><th>Free</th><th>Half-price</th><th>${weekly?'Week used':'Monthly total'}</th>${weekly?'<th>Remaining*</th>':''}</tr></thead><tbody>${m.rows.length?m.rows.map(r=>`<tr><td><strong>${esc(r.member.name)}</strong></td><td>${esc(groupLabel(r.member.team_category))}</td><td>${r.played}</td><td>${r.free}</td><td>${r.half}</td><td><strong>${r.used}</strong></td>${weekly?`<td>${r.member.unlimited?'Unlimited':r.remaining}</td>`:''}</tr>`).join(''):`<tr><td colspan="${weekly?7:6}" class="panel-empty">No benefits recorded for this period.</td></tr>`}</tbody></table></div></article>
-<div class="archive-note">${weekly?'* Remaining benefits use current allowances.':'Monthly game counts exclude starting balances.'}</div>
+${clubInsights.reportHTML(start,end)}</section>
+<section class="po-workspace-content po-report-view" data-report-view="operations" ${view==='operations'?'':'hidden'}><section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,'Selected period','gift')}${summaryCard('Other benefit games',m.special,'Selected period','users')}</section><article class="panel"><div class="panel-head"><div><h2>Team member breakdown</h2><p>${title} · ${m.rows.length} members with activity</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Category</th><th>Games logged</th><th>Free</th><th>Half-price</th><th>${weekly?'Week used':daily?'Daily total':'Monthly total'}</th>${weekly?'<th>Remaining*</th>':''}</tr></thead><tbody>${m.rows.length?m.rows.map(r=>`<tr><td><strong>${esc(r.member.name)}</strong></td><td>${esc(groupLabel(r.member.team_category))}</td><td>${r.played}</td><td>${r.free}</td><td>${r.half}</td><td><strong>${r.used}</strong></td>${weekly?`<td>${r.member.unlimited?'Unlimited':r.remaining}</td>`:''}</tr>`).join(''):`<tr><td colspan="${weekly?7:6}" class="panel-empty">No benefits recorded for this period.</td></tr>`}</tbody></table></div></article>
+<div class="archive-note">${weekly?'* Remaining benefits use current allowances.':'Game counts exclude starting balances.'}</div></section>
+<section class="po-workspace-content po-report-view" data-report-view="accounts" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
 `}`;
 }
 function exportReport(){
+ if(!reportExportReady())throw Error('Wait for all selected report data to load before exporting.');
  const m=reportMetrics();if(!m)throw Error('Load the report before exporting.');
  const weekly=state.reportMode==='week',daily=state.reportMode==='day',period=daily?state.reportDay:weekly?state.reportWeek:state.reportMonth;
  const rows=[['PADEL ON',state.reportMode==='day'?'Daily Operations Report':weekly?'Weekly Game Report':'Monthly Game Report',period],
@@ -1126,14 +1151,15 @@ function debtPage(){
  const header=heading('Cafeteria / running balances','Cafeteria Debts','Track unpaid purchases, partial payments, and prepaid cafeteria credit in one account.',btn(`${icon('plus')} New Person`,'debt-new-person','btn-primary',ready?'':'disabled')+(ready?btn(`${icon('download')} Export Statement`,'debt-export','btn-light',selected?'':'disabled'):''));
  if(!ready)return `${header}<article class="panel"><div class="empty-prompt"><strong>${state.debtLoading?'Loading cafeteria debt records…':state.debtError?'Unable to load cafeteria debts':'Loading cafeteria debts…'}</strong><span>${state.debtError?esc(state.debtError):'Track cafeteria purchases, payments, and outstanding balances.'}</span>${state.debtError?btn('Retry','debt-retry','btn-light'):''}</div></article>`;
  const metrics=`<section class="finance-grid four-up">${summaryCard('Outstanding debt',amount(owed),'Amount customers still owe','wallet',true)}${summaryCard('Prepaid credit',amount(credit),'Available for future purchases','gift')}${summaryCard('People owing',open.length,'Accounts with balance due','users')}${summaryCard('Payments received',amount(paidTotal),'All recorded payments','activity')}</section>`;
- const daily=debtDailyPanel();
+ const prefix=header+pageWorkspaceTabs('debts')+metrics;
+ if(workspaceMode('debts')==='transactions')return prefix+'<section class="po-workspace-content">'+debtDailyPanel()+'</section>';
  const displayed=all.filter(p=>(state.debtFilter!=='open'||debtOutstanding(p.id)>0)&&(state.debtFilter!=='settled'||debtOutstanding(p.id)===0)&&(state.debtFilter!=='credit'||debtOutstanding(p.id)<0)).filter(p=>!state.debtSearch||p.name.toLowerCase().includes(state.debtSearch.toLowerCase())).sort((a,b)=>debtOutstanding(b.id)-debtOutstanding(a.id)||a.name.localeCompare(b.name));
  const filters=`<div class="debt-filter-controls"><label class="search">${icon('search')}<input id="debt-search" autocomplete="off" placeholder="Find a person…" value="${esc(state.debtSearch)}"/></label><select id="debt-filter" class="select" aria-label="Debt status"><option value="all" ${state.debtFilter==='all'?'selected':''}>All people</option><option value="open" ${state.debtFilter==='open'?'selected':''}>Unpaid</option><option value="credit" ${state.debtFilter==='credit'?'selected':''}>Prepaid credit</option><option value="settled" ${state.debtFilter==='settled'?'selected':''}>Paid in full</option></select></div>`;
  const directory=`<article class="panel debt-directory"><div class="panel-head"><div><h2>Cafeteria accounts</h2><p>${open.length} unpaid · ${all.length} total</p></div></div>${filters}<div class="debt-people-list">${displayed.map(p=>{
  const remaining=debtOutstanding(p.id);
  return `<button class="debt-person-item ${selected?.id===p.id?'selected':''}" data-action="debt-select-person" data-id="${p.id}"><span class="po-v3-account-avatar" aria-hidden="true">${esc(initials(p.name))}</span><div><strong>${esc(p.name)}</strong>${p.active?'':tag('Inactive','amber')}</div><span class="debt-person-sub">${remaining>0?'Remaining to pay':remaining<0?'Prepaid credit':'Paid in full'}</span><b class="${remaining>0?'debt-owing':'debt-clear'}">${remaining<0?amount(-remaining)+' credit':amount(remaining)}</b></button>`;
  }).join('')||'<div class="panel-empty">No matching people.</div>'}</div></article>`;
- if(!selected)return `${header}${metrics}${daily}<div class="debt-layout">${directory}<article class="panel"><div class="empty-prompt"><strong>No cafeteria accounts yet</strong><span>Add someone along with their starting debt to begin.</span>${btn(`${icon('plus')} Add First Person`,'debt-new-person','btn-primary')}</div></article></div>`;
+ if(!selected)return `${prefix}<div class="debt-layout">${directory}<article class="panel"><div class="empty-prompt"><strong>No cafeteria accounts yet</strong><span>Add someone along with their starting debt to begin.</span>${btn(`${icon('plus')} Add First Person`,'debt-new-person','btn-primary')}</div></article></div>`;
  const balance=debtOutstanding(selected.id);
  let accumulated=0;
  const history=debtPersonTransactions(selected.id).map(e=>{accumulated+=e.entry_type==='charge'?Number(e.amount_cents):-Number(e.amount_cents);return {e,running:accumulated}}).reverse();
@@ -1145,7 +1171,7 @@ function debtPage(){
  <div class="data-table-wrap"><table class="data-table debt-transactions"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Remaining after</th><th>Notes</th><th>Correction</th></tr></thead><tbody>
  ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
  </tbody></table></div></article>`;
- return `${header}${metrics}${daily}${accountViewControls("debts",selected)}<div class="debt-layout${accountViewClass("debts",selected)}">${directory}${details}</div>`;
+ return `${prefix}${accountViewControls("debts",selected)}<div class="debt-layout${accountViewClass("debts",selected)}">${directory}${details}</div>`;
 }
 
 function debtExport(){
@@ -1325,8 +1351,11 @@ function privateClientsPage(){
  const controls=btn(`${icon('plus')} Add Client`,'private-add-client','btn-primary')+(ready?btn(`${icon('download')} Export Client CSV`,'private-export','btn-light',!selected?'disabled':''):'');
  const headline=heading('Client coaching','Private Sessions','Track client IDs, coaching sessions, payments, prepaid credit, and outstanding balances.',controls);
  if(!ready)return `${headline}<div class="panel"><div class="panel-body"><div class="empty-prompt"><strong>${state.privateLoading?'Loading private sessions…':state.privateError?'Private Sessions unavailable':'Loading client records…'}</strong><span>${state.privateError?esc(state.privateError):'Client and coach records are visible only to authorized staff.'}</span>${state.privateError?btn('Try again','private-retry','btn-light'):''}</div></div></div>`;
- const upcomingTrainingPanel=upcomingPrivateTrainingsPanel();
+ const view=workspaceMode('private-clients'),tabs=pageWorkspaceTabs('private-clients');
  const intro=`<section class="finance-grid four-up">${summaryCard('Active clients',active.length,'Client profiles','users',true)}${summaryCard('Sessions recorded',activeSessions.length,'Across all recorded dates','calendar')}${summaryCard('Client credit',amount(credit),'Prepaid balances','wallet')}${summaryCard('Outstanding',amount(owed),'Total amount owed','activity')}</section>`;
+ const prefix=headline+tabs+intro;
+ if(view==='schedule')return prefix+'<section class="po-workspace-content">'+(upcomingPrivateTrainingsPanel()||'<div class="panel panel-empty">No upcoming private training scheduled.</div>')+'<p class="management-note">Open a client to manage or complete their booked training.</p></section>';
+ if(view==='history')return prefix+'<section class="po-workspace-content">'+privateDailySessionsPanel()+'</section>';
  const search=`<div class="private-directory-head">
  <label class="search">${icon('search')}<input id="private-client-search" placeholder="Search by name or client ID…" autocomplete="off" value="${esc(state.privateSearch)}"/></label>
  <div class="private-directory-selects">
@@ -1342,7 +1371,7 @@ function privateClientsPage(){
  }).join('')||'<div class="panel-empty">No matching clients.</div>';
  const panel=`<article class="panel private-directory"><div class="panel-head"><div><h2>Clients</h2><p>${rows.length} shown · ${active.length} active${state.privateListFilter==='owing'?' · outstanding balances only':state.privateListFilter==='credit'?' · credit balances only':''}</p></div></div>${search}<div class="private-client-list">${clientButtons}</div></article>`;
  if(!selected){
-  return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Try All clients or clear the search to see the full list.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
+  return `${prefix}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Try All clients or clear the search to see the full list.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
  let running=Number(selected.opening_balance_cents||0);
@@ -1358,7 +1387,7 @@ function privateClientsPage(){
  ${history.length?history.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
- return `${headline}${intro}${upcomingTrainingPanel}${privateDailySessionsPanel()}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
+ return `${prefix}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
 }
 
 function exportPrivateClientCSV(){
@@ -1450,7 +1479,9 @@ function settingsPage(){
  const diagnostics=admin?syncDiagnosticsCard():'';
  const adminTools=admin?`<article class="panel settings-box"><h3>Team roster</h3><p>Add or update team members and their weekly allowances.</p>${btn(`${icon('plus')} Add Member`,'new-member','btn-primary',)}${btn(`${icon('edit')} Edit Member`,'choose-member-edit','btn-light',)}</article><article class="panel settings-box"><h3>Manual weekly reset</h3><p>Reset weekly benefit counters. Previous games are unaffected.</p>${btn('Reset One Member','reset-one','btn-light',)}${btn('Reset All Members','reset-all','btn-danger',)}</article>`:'';
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
- return `${heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(`${icon('logout')} Sign out`,'signout','btn-light'))}${'<nav class="po-section-shortcuts" aria-label="Settings sections">'+(admin?[['po-settings-team','Team','users'],['po-settings-commissions','Commissions','wallet'],['po-settings-private','Private accounts','users'],['po-settings-cafe','Cafeteria accounts','coins'],...(diagnostics?[['po-settings-diagnostics','Sync diagnostics','activity']]:[])]:[]).concat(listsEnabled?[['po-settings-orders','Ordering','list']]:[]).map(([id,label,glyph])=>'<button type="button" data-action="workspace-section-jump" data-section="'+id+'">'+icon(glyph)+' '+label+'</button>').join('')+'</nav>'}${admin?`<div id="po-settings-team" class="settings-grid">${adminTools}</div>`:''}${admin||listsEnabled?`<div class="settings-followup-grid ${admin?'':'single-column'}">${admin?'<div class="settings-followup-column">'+matchmakerCommissionSettings()+adminAccountManagementCards('private')+'</div>':''}<div class="settings-followup-column">${orderListsCard}${admin?adminAccountManagementCards('cafeteria')+diagnostics:''}</div></div>`:''}`;
+ const view=workspaceMode('settings');
+ const content=view==='club'&&admin?'<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>':view==='accounts'&&admin?'<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>':view==='commissions'&&admin?matchmakerCommissionSettings():view==='ordering'&&listsEnabled?orderListsCard:view==='diagnostics'&&admin?diagnostics:'<div class="panel panel-empty">No settings available.</div>';
+ return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+'<section class="po-workspace-content">'+content+'</section>';
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
 // Slow unrelated team/report feeds should not hold the workspace behind a splash.
@@ -1897,7 +1928,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  formMotion.reset();modalReturnTarget=null;
- accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();
+ accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
@@ -2123,7 +2154,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   }else{
    const initial=parseUSD(data.initial_debt);
    const created=await api.rpc('cafeteria_add_person',{p_person_id:m.requestId,p_name:name,p_initial_debt_cents:initial,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim()});
-   state.debtSelected=typeof created==='string'?created:m.requestId;accountViews.debts='detail';
+   state.debtSelected=typeof created==='string'?created:m.requestId;pageViews.debts='accounts';accountViews.debts='detail';
    if(initial===0)state.debtFilter='all';
    else state.debtFilter='open';
   }
@@ -2169,7 +2200,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
      }else{
        const created=await api.rpc('private_add_client',{p_name:name,p_client_code:clientCode||null,p_contact:data.contact?.trim()||'',p_opening_balance_cents:0,p_notes:data.notes?.trim()||''});
        if(typeof created==='string'){
-         state.privateSelected=created;accountViews['private-clients']='detail';
+         state.privateSelected=created;pageViews['private-clients']='clients';accountViews['private-clients']='detail';
          state.privateNotesOpen=false;
          if(arabicName){
            try{await api.rpc('private_set_arabic_name',{p_client_id:created,p_arabic_name:arabicName});}
@@ -2350,12 +2381,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(kind==='private'){
    const client=state.privateClients.find(x=>x.id===personId&&!x.deleted_at);
    if(!client)throw Error('Private client not found.');
-   state.tab='private-clients';accountViews['private-clients']='detail';state.privateSelected=personId;state.privateNotesOpen=false;
+   state.tab='private-clients';pageViews['private-clients']='clients';accountViews['private-clients']='detail';state.privateSelected=personId;state.privateNotesOpen=false;
    state.privateSearch='';state.privateListFilter='all';
    state.privateShowArchived=!client.active;
   }else if(kind==='debt'){
    if(!state.debtPeople.some(x=>x.id===personId&&!x.deleted_at))throw Error('Cafeteria account not found.');
-   state.tab='debts';accountViews.debts='detail';state.debtSelected=personId;state.debtSearch='';state.debtFilter='all';
+   state.tab='debts';pageViews.debts='accounts';accountViews.debts='detail';state.debtSelected=personId;state.debtSearch='';state.debtFilter='all';
   }else throw Error('Unknown alert type.');
   render();window.scrollTo({top:0,behavior:'instant'});break;
  }
@@ -2414,12 +2445,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(!state.privateLoaded)await loadPrivateClients();
    const client=state.privateClients.find(x=>x.id===id);
    if(!client)throw Error('Client could not be loaded.');
-   state.tab='private-clients';accountViews['private-clients']='detail';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
+   state.tab='private-clients';pageViews['private-clients']='clients';accountViews['private-clients']='detail';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
    state.privateListFilter='all';state.privateShowArchived=Boolean(!client?.active);
   }else if(kind==='debt'){
    if(!state.debtLoaded)await loadDebtData();
    if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account could not be loaded.');
-   state.tab='debts';accountViews.debts='detail';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
+   state.tab='debts';pageViews.debts='accounts';accountViews.debts='detail';state.debtSelected=id;state.debtSearch='';state.debtFilter='all';
   }else if(kind==='other'){
    state.tab='other';state.otherSearch=candidate.title;state.otherFilter='all';
   }
@@ -2441,11 +2472,11 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'debt-day-today':state.debtDay=today();render();break;
  case 'debt-day-open-account':
   if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account is unavailable.');
-  state.debtSelected=id;state.debtFilter='all';accountViews.debts='detail';render();
+  state.debtSelected=id;state.debtFilter='all';state.debtSearch='';pageViews.debts='accounts';accountViews.debts='detail';render();
   document.getElementById('debt-account-details')?.scrollIntoView({behavior:'smooth',block:'start'});break;
  case 'debt-retry':await loadDebtData();break;
  case 'debt-new-person':if(!state.debtLoaded||state.debtError)throw Error('Cafeteria debt records are unavailable. Try refreshing.');openModal('debt-person');break;
- case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');rememberDirectory('debts');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
+ case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');rememberDirectory('debts');state.debtSelected=id;pageViews.debts='accounts';accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
  case 'order-workspace-view':{
   if(!Object.hasOwn(orderViews,state.tab)||!['catalog','message'].includes(target.dataset.view)||!canUseOrderLists())break;
   const view=target.dataset.view;
@@ -2460,6 +2491,14 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'workspace-section-jump':{
   const ids=state.tab==='settings'?['po-settings-team','po-settings-commissions','po-settings-private','po-settings-orders','po-settings-cafe','po-settings-diagnostics']:state.tab==='cafeteria-payments'?['po-payment-workspace','po-task-workspace']:[];
   if(ids.includes(target.dataset.section))jumpWorkspaceSection(target.dataset.section);break;
+ }
+ case 'overview-private-history':await navigateToTab('private-clients');pageViews['private-clients']='history';state.privateHistoryMode='day';state.privateDay=today();state.privateHistoryClient='';render();focusWorkspaceView();break;
+ case 'workspace-view':{
+  if(!Object.hasOwn(pageViews,state.tab))break;
+  const opts=operationalLayoutModule.workspaceOptions(state.tab,{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
+  if(!opts.some(([key])=>key===target.dataset.view)||workspaceMode(state.tab)===target.dataset.view)break;
+  pageViews[state.tab]=target.dataset.view;
+  render();focusWorkspaceView();break;
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
@@ -2484,7 +2523,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-client-history':{
   if(!state.privateClients.some(c=>c.id===id))throw Error('Client not found.');
-  state.privateHistoryMode='all';state.privateHistoryClient=id;render();
+  state.privateHistoryMode='all';state.privateHistoryClient=id;pageViews['private-clients']='history';render();
   setTimeout(()=>document.querySelector('.private-daily-panel')?.scrollIntoView({behavior:'smooth',block:'start'}),0);break;
  }
  case 'private-day-prev':
@@ -2511,7 +2550,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-open-from-day':{
   const client=state.privateClients.find(c=>c.id===id);
   if(!client||client.deleted_at)throw Error('Client has been removed from active account management.');
-  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';accountViews['private-clients']='detail';
+  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';pageViews['private-clients']='clients';accountViews['private-clients']='detail';
   if(!client.active)state.privateShowArchived=true;
   render();
   setTimeout(()=>document.querySelector('.private-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),0);
@@ -2519,7 +2558,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-retry':await loadPrivateClients();break;
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
- case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
+ case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;pageViews['private-clients']='clients';accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');
@@ -2587,7 +2626,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   await loadReport();break;
  }
  case 'export-report':exportReport();break;
- case 'print-report':window.print();break;
+ case 'print-report':if(!reportExportReady())throw Error('Wait for all selected report data to load before printing.');window.print();break;
  case 'record-team':openModal('team',id);break;
  case 'record-other':openModal('other-game',id);break;
   case 'view-other-history':await openOtherHistory(id);break;
@@ -2891,6 +2930,13 @@ document.addEventListener('change',e=>{
   if(e.target.id==='settings-private-account'){state.settingsPrivateAccountId=e.target.value;render();return}
  if(e.target.id==='settings-cafeteria-account'){state.settingsCafeteriaAccountId=e.target.value;render();return}
 
+ if(e.target.id==='report-primary-period'&&state.tab==='reports'){
+  let value=e.target.value;const valid=state.reportMode==='month'?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
+  if(valid&&state.reportMode==='week')value=weekStart(value);
+  const maximum=state.reportMode==='day'?today():state.reportMode==='week'?weekStart(today()):monthKey(today());
+  if(!valid||value>maximum){toast('Choose a valid past or current period.',true);render();return;}
+  setReportPeriodValue(false,value);ensureDifferentComparison();void loadReport();return;
+ }
  if(e.target.id==='report-compare-period'&&state.tab==='reports'&&state.reportCompare){
   let value=e.target.value;
   const valid=state.reportMode==='month'?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
