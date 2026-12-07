@@ -68,7 +68,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
         const bytes=await readFile(filename);
         if(format==='pdf'){assert.ok(bytes.subarray(0,8).toString().startsWith('%PDF-1.4'));assert.ok(bytes.includes(Buffer.from('/Count ')));}
         if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
-        if(format==='csv')assert.ok(bytes.toString('utf8').includes('"Report start"'));
+        if(format==='csv'){const csv=bytes.toString('utf8');assert.ok(csv.includes('"Report start"'));assert.match(csv,/Whish payment summary/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer/);}
         await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:'actual '+format+' report download',passed:true});
        }
        for(const mode of ['day','week','month']){
@@ -91,7 +91,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
          const bytes=await readFile(filename);
          if(format==='pdf')assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');
          if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
-         if(format==='csv'){const csv=bytes.toString('utf8');assert.match(csv,/Comparison start/);assert.match(csv,/Selected \| Executive summary/);assert.match(csv,/Compared \| Executive summary/);assert.match(csv,/Income and expense comparison/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer|Whish transaction details|Compared Whish transactions/);assert.match(csv,/Whish deposits/);assert.match(csv,/Whish withdrawals/);if(mode==='month')assert.match(csv,/Compared \| Club financial overview/);}
+         if(format==='csv'){const csv=bytes.toString('utf8');assert.match(csv,/Comparison start/);assert.match(csv,/Selected \| Executive summary/);assert.match(csv,/Compared \| Executive summary/);assert.match(csv,/Income and expense comparison/);assert.doesNotMatch(csv,/Demo Whish court payment|Demo Whish transfer|Whish payment summary|Compared Whish transactions/);assert.match(csv,/Whish deposits/);assert.match(csv,/Whish withdrawals/);if(mode==='month')assert.match(csv,/Compared \| Club financial overview/);}
          await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:mode+' '+format+' comparison export',passed:true});
         }
        }
