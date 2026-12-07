@@ -4,12 +4,12 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const routes=['overview','court-timetable','cafeteria-finances','debts','private-clients','team','other','matchmaking','tournament','activity','reports','settings','consignment','cafeteria-payments','order-counter','reem-items'];
 const profiles=[['desktop',1440,900],['mobile',390,844],['small-mobile',320,640]];
 const base='http://127.0.0.1:8765';
-const results=[],failures=[];
+const results=[],failures=[],interactions=[];
 await mkdir('audit-results',{recursive:true});
-for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
+for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filter(([name])=>!process.env.AUDIT_ENGINE||name===process.env.AUDIT_ENGINE)){
  const browser=await browserType.launch({headless:true});
  try{
- for(const [profile,width,height] of profiles){
+ for(const [profile,width,height] of profiles.filter(([name])=>!process.env.AUDIT_PROFILE||name===process.env.AUDIT_PROFILE)){
   const page=await browser.newPage({viewport:{width,height},isMobile:profile!=='desktop',hasTouch:profile!=='desktop'});
   const errors=[],external=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -47,26 +47,61 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
    // Explicit account selection and scroll on long directories.
    await page.locator('.po-mobile-dock [data-tab="private-clients"]').click();
    const last=page.locator('.private-client-row').last();await last.waitFor();
-   await last.scrollIntoViewIfNeeded();await last.click();
-   assert.ok(await page.locator('.private-detail h2').textContent());
+   await last.scrollIntoViewIfNeeded();
+   const clientName=await last.locator('.private-client-heading strong').textContent();
+   const previousClientScroll=await page.evaluate(()=>window.scrollY);
+   await last.click();
+   assert.equal(await page.locator('.private-detail-header h2').textContent(),clientName);
+   interactions.push({engine,profile,check:'last client selected',passed:true});
    if(profile!=='desktop'){
     await page.locator('[data-action="account-view"][data-view="directory"]').click();
     assert.ok(await last.isVisible());
+    assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-previousClientScroll)<=24,'client directory should restore its prior document scroll');
+    interactions.push({engine,profile,check:'client directory scroll restored',passed:true});
    }
    await page.locator('.po-mobile-dock [data-tab="debts"]').click();
-   const debt=page.locator('.debt-person-item').last();await debt.waitFor();await debt.scrollIntoViewIfNeeded();await debt.click();
-   assert.ok(await page.locator('.debt-details h2').textContent());
-   if(profile!=='desktop')await page.locator('[data-action="account-view"][data-view="directory"]').click();
+   const debt=page.locator('.debt-person-item').last();await debt.waitFor();await debt.scrollIntoViewIfNeeded();
+   const debtName=await debt.locator('strong').textContent(),previousDebtScroll=await page.evaluate(()=>window.scrollY);
+   await debt.click();
+   assert.equal(await page.locator('.debt-person-header h2').textContent(),debtName);
+   interactions.push({engine,profile,check:'last debt account selected',passed:true});
+   if(profile!=='desktop'){
+    await page.locator('[data-action="account-view"][data-view="directory"]').click();
+    assert.ok(await debt.isVisible());
+    assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-previousDebtScroll)<=24,'debt directory should restore its prior document scroll');
+    interactions.push({engine,profile,check:'debt directory scroll restored',passed:true});
+   }
    await page.locator('.topbar [data-action="global-search-open"]').click();
    await page.locator('#global-search-input').fill('Demo');
    await page.keyboard.press('Escape');
    await page.locator('.global-search-dialog').waitFor({state:'hidden'});
+   interactions.push({engine,profile,check:'global search open, type and dismiss',passed:true});
+   const timing=await page.evaluate(async()=>{
+    const targets=[...document.querySelectorAll('.po-mobile-dock [data-tab]')].filter(n=>!n.disabled);
+    const header=document.querySelector('.topbar'),dock=document.querySelector('.po-mobile-dock');
+    const times=[];let frame=0,lastTime=performance.now(),sampling=true;
+    function record(t){if(!sampling)return;times.push(t-lastTime);lastTime=t;frame=requestAnimationFrame(record);}
+    frame=requestAnimationFrame(record);
+    const feedback=[];
+    for(let i=0;i<20;i++){
+     const target=targets[i%targets.length],expected=target.dataset.tab,start=performance.now();
+     target.click();
+     feedback.push({ms:performance.now()-start,route:expected,correct:document.querySelector('.workspace').dataset.page===expected});
+     await new Promise(r=>requestAnimationFrame(r));
+    }
+    await new Promise(r=>setTimeout(r,350));sampling=false;cancelAnimationFrame(frame);
+    const sorted=times.filter(x=>x>=0).sort((a,b)=>a-b);
+    return {routes:feedback.length,correct:feedback.every(x=>x.correct),maxSyncMs:Math.round(Math.max(...feedback.map(x=>x.ms))*10)/10,frameSamples:sorted.length,p95FrameMs:Math.round((sorted[Math.floor((sorted.length-1)*.95)]||0)*10)/10,identity:header===document.querySelector('.topbar')&&dock===document.querySelector('.po-mobile-dock')};
+   });
+   assert.ok(timing.correct&&timing.identity,'rapid navigation must retain final route and shell');
+   interactions.push({engine,profile,check:'rapid navigation',passed:true,timing});
    if(errors.length||external.length)failures.push({engine,profile,errors,external});
   }catch(e){failures.push({engine,profile,error:e.message,errors,external});await page.screenshot({path:'audit-results/'+engine+'-'+profile+'-error.png'}).catch(()=>{});}
   await page.close();
  }
  }finally{await browser.close();}
 }
-await writeFile('audit-results/results.json',JSON.stringify({results,failures},null,2));
-console.log(JSON.stringify({routeChecks:results.length,failures},null,2));
+await writeFile('audit-results/results.json',JSON.stringify({results,interactions,failures},null,2));
+console.log(JSON.stringify({routeChecks:results.length,interactions,failures},null,2));
+assert.equal(results.length,16*2*(process.env.AUDIT_ENGINE?1:2)*(process.env.AUDIT_PROFILE?1:3),'all selected route checks must execute');
 assert.equal(failures.length,0,'Browser audit found issues');
