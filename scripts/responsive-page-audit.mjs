@@ -56,17 +56,25 @@ try{
     await page.evaluate(({key,theme})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;location.hash='#'+key;},{key,theme});
     try{await page.locator('.workspace[data-page="'+key+'"]').waitFor({timeout:4000});}
     catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
-    if(key==='private-clients'){
-     await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
-     await page.locator('.private-training-item').first().waitFor({state:'attached',timeout:10000});
+    const views={'private-clients':['clients','history','schedule'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['summary','finances','operations','accounts','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[key]||[''];
+    for(const view of views){
+    if(view){
+     const nav=page.locator('.workspace .po-workspace-tabs');
+     await nav.waitFor({state:'visible',timeout:15000});
+     await nav.locator('button[data-view="'+view+'"]').click();
+     assert.equal(await nav.locator('button[aria-pressed="true"]').getAttribute('data-view'),view);
+    }
+    if(key==='private-clients'&&view==='history')await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
+    if(key==='private-clients'&&view==='clients'){
+     await page.locator('.private-client-row').first().waitFor({state:'visible',timeout:10000});
      if(width<=830){await page.locator('[data-action="account-view"][data-view="detail"]').click();}
      await page.locator('.private-training-item:visible').first().waitFor({state:'visible',timeout:10000});
     }
-    if(key==='cafeteria-finances'){
+    if(key==='cafeteria-finances'&&view==='transactions'){
      await page.locator('[data-search-transaction="demo-linked-rental"]').waitFor({state:'attached',timeout:10000});
-     for(const fold of await page.locator('details.cafe-fold').all())await fold.evaluate(el=>el.open=true);
+     for(const fold of await page.locator('details.cafe-fold:visible').all())await fold.evaluate(el=>el.open=true);
     }
-    if(key==='private-clients'&&width===390){
+    if(key==='private-clients'&&view==='clients'&&width===390){
      await page.locator('[data-action="private-add-client"]').first().click();
      const idInput=page.locator('#modal-form [name="client_code"]');
      await idInput.waitFor();
@@ -78,10 +86,15 @@ try{
      }
      await idInput.fill('131');
      assert.equal(await idInput.evaluate(el=>el.checkValidity()),true);
+     // This fixture deliberately edits the form: acknowledge the unsaved-change confirmation.
+     const acceptDiscard=async dialog=>{assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/discard unsaved changes/i);await dialog.accept();};
+     page.once('dialog',acceptDiscard);
      await page.locator('#modal-root .modal-close').click();
+     await page.locator('#modal-root .modal').waitFor({state:'hidden',timeout:5000});
+     page.off('dialog',acceptDiscard);
     }
     await page.waitForTimeout(90);
-    const issues=await page.evaluate(key=>{
+    const issues=await page.evaluate(({key,view})=>{
      const root=document.querySelector('.workspace[data-page="'+key+'"]'),problems=[];
      const rect=el=>el.getBoundingClientRect();
      const visible=el=>el.getClientRects().length&&rect(el).width>0&&rect(el).height>0;
@@ -129,7 +142,7 @@ try{
       if(a.right>b.left+2&&a.bottom>b.top&&b.bottom>a.top)problems.push('training details overlap fee');
       if(c.height>0&&c.top<Math.max(a.bottom,b.bottom)-2)problems.push('training actions overlap details');
      }
-     if(key==='private-clients'){
+     if(key==='private-clients'&&view==='history'){
       const filters=root.querySelector('.private-history-filters'),panel=root.querySelector('.private-daily-panel');
       const labels=[...filters.querySelectorAll(':scope > label')],fr=rect(filters),pr=rect(panel);
       if(fr.left-pr.left<10||pr.right-fr.right<10)problems.push('history filters missing outer inset');
@@ -141,10 +154,11 @@ try{
      const weekdays=[...root.querySelectorAll('.private-calendar-weekday')];
      if(weekdays.length===7&&weekdays.some(e=>Math.abs(rect(e).top-rect(weekdays[0]).top)>2))problems.push('weekday headers misaligned');
      return [...new Set(problems)];
-    },key);
-    if(issues.length){failures.push(width+' '+theme+' '+key+': '+issues.join('; '));await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+width+'-'+theme+'.png',fullPage:false});}
-    else if([390,1366].includes(width))await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+width+'-'+theme+'.png',fullPage:false});
-    console.log(width,theme,key,issues.length?issues.join('; '):'OK');
+    },{key,view});
+    if(issues.length){failures.push(width+' '+theme+' '+key+'/'+view+': '+issues.join('; '));await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+view+'-'+width+'-'+theme+'.png',fullPage:false});}
+    else if([390,1366].includes(width))await page.screenshot({path:'visual-audit-artifacts/'+key+'-'+view+'-'+width+'-'+theme+'.png',fullPage:false});
+    console.log(width,theme,key,view,issues.length?issues.join('; '):'OK');
+    }
    }
   }
  }

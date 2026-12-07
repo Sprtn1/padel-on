@@ -35,7 +35,7 @@ test('Cafeteria daily panel has date controls, table and retained account histor
  assert.match(app,/id="debt-day-date"/);
  for(const action of ['debt-day-prev','debt-day-next','debt-day-today','debt-day-open-account'])assert.ok(app.includes(action));
  assert.match(app,/No cafeteria debt entries recorded for this date/);
- assert.match(app,/const daily=debtDailyPanel\(\)/);
+ assert.match(app,/workspaceMode\('debts'\)==='transactions'[^\n]*debtDailyPanel\(\)/);
  assert.match(app,/Purchases & payments/);
  assert.match(app,/function debtExport\(\)/);
 });

@@ -4,10 +4,10 @@
  .po-v3-account-avatar{display:none}
  html[data-theme] .po-v3-editorial[data-page="dashboard"] .po-dashboard-command>.po-activity-panel{grid-area:activity;margin:0}
  html[data-theme] .po-v3-editorial[data-page="dashboard"] .po-v3-recent-workspace{margin-top:18px}
- html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page="dashboard"] .po-dashboard-command{display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"title title" "cash occupancy" "metrics metrics" "agenda activity" "quick quick" "attention attention" "coaching coaching";grid-auto-columns:minmax(0,1fr)}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page="dashboard"] .po-dashboard-command{display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"title title" "attention attention" "quick quick" "cash occupancy" "metrics metrics" "agenda coaching" "activity activity";grid-auto-columns:minmax(0,1fr)}
 }
 @media screen and (max-width:1100px){
- html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page="dashboard"] .po-dashboard-command{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "cash" "occupancy" "metrics" "agenda" "activity" "quick" "attention" "coaching"}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page="dashboard"] .po-dashboard-command{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "attention" "quick" "cash" "metrics" "occupancy" "agenda" "coaching" "activity"}
  html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page="dashboard"] .po-dashboard-command>*{min-width:0;max-width:100%;justify-self:stretch;grid-column:1/-1}
 }
 @media screen and (min-width:831px){
