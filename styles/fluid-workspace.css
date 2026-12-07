@@ -230,3 +230,27 @@
   animation:po-lively-sweep 4s ease-in-out 1;
  }
 }
+
+/* V3.3 persistent navigation markers. No route overlay intercepts input. */
+@media screen {
+ html[data-theme] .sidebar .menu{position:relative}
+ html[data-theme] .sidebar .po-v3-rail-marker{
+  position:absolute;top:0;left:0;width:3px;height:var(--po-marker-h,24px);
+  transform:translate3d(var(--po-marker-x,0px),var(--po-marker-y,0px),0);
+  border-radius:8px;background:#6fe29b;z-index:4;pointer-events:none;visibility:hidden;
+ }
+ html[data-theme] .sidebar .po-v3-rail-marker[data-ready="true"]{visibility:visible}
+ html[data-theme] .sidebar .menu:has(.po-v3-rail-marker[data-ready="true"]) .nav-item.active::before{opacity:0}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ html[data-theme] .sidebar .po-v3-rail-marker{
+  transition:transform 280ms cubic-bezier(.22,1,.36,1),height 280ms cubic-bezier(.22,1,.36,1)
+ }
+ html[data-theme] .po-mobile-dock .po-mobile-dock-indicator{
+  transition:left 280ms cubic-bezier(.22,1,.36,1);
+ }
+}
+@media screen and (prefers-reduced-motion:reduce){
+ html[data-theme] .sidebar .po-v3-rail-marker,
+ html[data-theme] .po-mobile-dock .po-mobile-dock-indicator{transition:none!important}
+}

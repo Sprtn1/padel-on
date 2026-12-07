@@ -58,7 +58,9 @@ try{
     catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
     if(key==='private-clients'){
      await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
-     await page.locator('.private-training-item').first().waitFor({state:'visible',timeout:10000});
+     await page.locator('.private-training-item').first().waitFor({state:'attached',timeout:10000});
+     if(width<=830){await page.locator('[data-action="account-view"][data-view="detail"]').click();}
+     await page.locator('.private-training-item:visible').first().waitFor({state:'visible',timeout:10000});
     }
     if(key==='cafeteria-finances'){
      await page.locator('[data-search-transaction="demo-linked-rental"]').waitFor({state:'attached',timeout:10000});

@@ -44,7 +44,8 @@ test('Returning tab applies warm-start policy before dynamic styles and the appl
 test('Dashboard and login mark themselves ready only after replacing the splash markup',()=>{
  const app=read('app.js');
  const main=app.slice(app.indexOf('function render(){'),app.indexOf('function field(name,'));
- assert.match(main,/app\.innerHTML=html;\s*noteInitialViewRendered\(\);/);
+ assert.match(main,/workspaceRenderer\.render\(html,[^\n]*\);\s*motionEngine\.sweep\(\);\s*noteInitialViewRendered\(\);/);
+ assert.match(read('lib/workspace-renderer.js'),/root\.replaceChildren\(next\.cloneNode\(true\)\)/);
  const auth=app.slice(app.indexOf('function renderAuth(message='),app.indexOf('async function loadDebtData('));
  assert.match(auth,/app\.innerHTML=`<main class="auth-wrap(?:\s[^"]*)?">/);
  assert.match(auth,/noteInitialViewRendered\(\);/);
@@ -65,7 +66,8 @@ test('Neither periodic refresh nor navigation remount the startup splash',()=>{
 test('Navigation motion is gated by a changed page and respects reduced motion',()=>{
  const app=read('app.js');
  assert.match(app,/const pageChanged=lastRenderedTab!==state\.tab;/);
- assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)\{[^{}]*animateWorkspaceEntry\(true\);/);
- assert.match(app,/if\(window\.matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)return;/);
+ assert.match(app,/if\(navigationChanged\)animateWorkspaceEntry\(\);/);
+ assert.match(app,/routeMotionAllowed\(\{changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted\}\)/);
+ assert.match(app,/function animateWorkspaceEntry\(\)\{\s*if\(reducedMotion\.matches\)return;/);
  assert.match(app,/const animateLogin=!message&&!app\.querySelector\('\.po-frost-auth'\);/);
 });

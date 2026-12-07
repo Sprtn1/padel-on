@@ -13,7 +13,8 @@ assert.ok(list,'Dynamic stylesheet declaration not found');
 const cssPaths=[...list[1].matchAll(/'(\.\/[^']+\.css)'/g)].map(match=>match[1]);
 assert.ok(cssPaths.includes('./styles/theme-contrast-fixes.css'),'Contrast overrides must be loaded');
 assert.ok(cssPaths.indexOf('./styles/theme-contrast-fixes.css')<cssPaths.indexOf('./styles/sidebar-forest-fixed.css'),'Sidebar identity stylesheet must override both themes');
-assert.equal(cssPaths.at(-1),'./styles/sidebar-forest-fixed.css','Brand navigation colors must load LAST');
+assert.ok(cssPaths.indexOf('./styles/sidebar-forest-fixed.css')<cssPaths.indexOf('./styles/v3-native-workspace.css'),'V3 shared shell must supersede the legacy sidebar');
+assert.equal(cssPaths.at(-1),'./styles/v3-microinteractions.css','V3 interaction stylesheet must load last');
 const fixture=readFileSync(join(root,'tests/theme-contrast-fixture.html'),'utf8');
 const screenshotDir=join(root,'theme-contrast-artifacts');
 mkdirSync(screenshotDir,{recursive:true});
@@ -25,7 +26,7 @@ const firstPassSamples=[
 ];
 
 const tests=[
- ['topbar',4.5],['overview-heading',4.5],['overview-total',4.5],['overview-label',3],
+ ['topbar',4.5],['overview-total',4.5],['overview-label',3],
  ['overview-alert',3],['scheduler-heading',4.5],
  ['timetable-hour',4.5],['booking-title',4.5],
  ['ledger-heading',4.5],['ledger-subtitle',3.3],['ledger-date',4.5],
@@ -67,7 +68,7 @@ const tests=[
 // The added checks target dark-mode defects. In light mode the existing small
 // metadata labels retain their original design; preserve the 40 pre-existing
 // light-mode thresholds and require at least 3:1 for the new baseline samples.
-const deepContrastIds=new Set(tests.slice(40).map(([id])=>id));
+const deepContrastIds=new Set(tests.slice(39).map(([id])=>id));
 
 const browser=await chromium.launch({headless:true});
 const failures=[];
@@ -137,8 +138,30 @@ try{
     return info;
    });
    assert.equal(fab.position,'fixed','Mobile New Transaction must remain fixed while scrolling');
-   assert.ok(fab.gap>=8&&fab.gap<=38,'Mobile quick action must sit just above browser bottom, not the old 82px offset');
+   assert.ok(fab.gap>=80&&fab.gap<=120,'Mobile quick action must clear the floating dock');
    assert.ok(fab.right>=10&&fab.right<=30,'Mobile quick action must remain inset from the right');
+  }
+  // Independently inspect the new shared dock and drawer with actual V3 tokens,
+  // while retaining the legacy fixture's control-level contrast regression coverage.
+  for(const theme of ['light','dark']){
+   const nav=await page.evaluate(theme=>{
+    document.documentElement.dataset.theme=theme;
+    const host=document.createElement('div');host.className='app-layout po-v3-bottom-shell';
+    host.innerHTML='<aside class="sidebar"></aside><main class="main"><div class="workspace po-v3-editorial" data-page="dashboard"><div class="heading-row"><h1>Overview</h1></div></div><nav class="po-mobile-dock" style="--po-dock-left:0%"><i class="po-mobile-dock-indicator"></i><button class="po-mobile-dock-item active">Home</button><button class="po-mobile-dock-item">Courts</button><button class="po-mobile-dock-item">Finance</button><button class="po-mobile-dock-item">Debts</button><button class="po-mobile-dock-item">Clients</button><button class="po-mobile-dock-item">More</button></nav></main><div class="mobile-drawer is-open"><aside class="mobile-drawer-panel"><nav class="mobile-drawer-links"><button class="nav-item active">Overview</button><button class="nav-item">Courts</button></nav></aside></div>';
+    document.body.append(host);
+    const dock=host.querySelector('.po-mobile-dock'),active=dock.querySelector('.active'),marker=dock.querySelector('i'),panel=host.querySelector('.mobile-drawer-panel'),link=panel.querySelector('.nav-item.active');
+    const rgba=s=>(s.match(/[\d.]+/g)||[]).map(Number);
+    const lum=s=>{const channels=rgba(s);if(channels.length<3)throw Error('Cannot parse computed color: '+s);return channels.slice(0,3).map(v=>{const c=v/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);};
+    const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    const heading=host.querySelector('.heading-row h1'),surface=host.querySelector('.main');
+    const style=getComputedStyle(dock),rect=dock.getBoundingClientRect(),info={heading:contrast(getComputedStyle(heading).color,getComputedStyle(surface).backgroundColor),sidebar:getComputedStyle(host.querySelector('.sidebar')).display,display:style.display,rect:rect.toJSON(),active:contrast(getComputedStyle(active).color,getComputedStyle(marker).backgroundColor),drawer:contrast(getComputedStyle(link).color,getComputedStyle(link).backgroundColor)};
+    host.remove();return info;
+   },theme);
+   assert.equal(nav.sidebar,'none','Legacy sidebar stays hidden');
+   assert.ok(nav.rect.width>0&&nav.rect.left>=-1&&nav.rect.right<=width+1,'V3 dock fits viewport');
+   console.log('V3 active navigation and heading contrast',width,theme,nav.active.toFixed(2),nav.drawer.toFixed(2),nav.heading.toFixed(2));
+   assert.ok(nav.heading>=4.5,'Actual V3 overview heading must meet contrast threshold: '+JSON.stringify(nav));
+   assert.ok(nav.active>=4.5&&nav.drawer>=4.5,'V3 active navigation text must meet contrast threshold: '+JSON.stringify(nav));
   }
   const originals=new Map();
   for(const theme of ['light','dark','light']){
