@@ -70,6 +70,30 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
         if(format==='csv')assert.ok(bytes.toString('utf8').includes('"Report start"'));
         await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:'actual '+format+' report download',passed:true});
        }
+       for(const mode of ['day','week','month']){
+        await page.locator('[data-action="report-mode-'+mode+'"]').click();
+        await page.locator('[data-action="report-compare-open"]').click();
+        const compare=page.locator('[data-action="report-comparison-export"]');
+        await page.waitForFunction(()=>{const b=document.querySelector('[data-action="report-comparison-export"]');return b&&!b.disabled;},{},{timeout:15000});
+        await page.locator('.po-compare-whish').waitFor({state:'visible'});
+        for(const format of ['pdf','xlsx','csv']){
+         await compare.click();const dialog=page.locator('#modal-root .modal');
+         await dialog.locator('[name="report-format"][value="'+format+'"]').check();
+         assert.equal(await dialog.locator('[name="report-section"][value="comparison"]').isChecked(),true);
+         assert.equal(await dialog.locator('[name="report-section"][value="whish-compare"]').isChecked(),true);
+         const [download]=await Promise.all([page.waitForEvent('download'),dialog.locator('[data-action="report-export-generate"]').click()]);
+         assert.match(download.suggestedFilename(),/-vs-/);
+         const filename='audit-results/comparison-'+mode+'.'+format;await download.saveAs(filename);
+         const bytes=await readFile(filename);
+         if(format==='pdf')assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');
+         if(format==='xlsx')assert.equal(bytes.readUInt32LE(0),0x04034b50);
+         if(format==='csv'){assert.match(bytes.toString('utf8'),/Comparison start/);if(mode==='day')assert.match(bytes.toString('utf8'),/Demo Whish court payment/);}
+         await dialog.waitFor({state:'hidden'});interactions.push({engine,profile,check:mode+' '+format+' comparison export',passed:true});
+        }
+       }
+       await page.locator('[data-action="report-compare-toggle"]').click();
+       await nav.locator('button[data-view="summary"]').click();
+
       }
      }
      await page.waitForTimeout(450);
