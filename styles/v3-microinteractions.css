@@ -1,7 +1,7 @@
 /* V3.6: bounded interaction feedback. No perpetual motion, no booking geometry changes. */
 @media screen{
  .po-v3-selection-group{position:relative;isolation:isolate}
- .po-v3-selection-marker{position:absolute;pointer-events:none;z-index:1;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--v3-accent);transform-origin:top left;opacity:.8}
+ .po-v3-selection-marker{position:absolute;pointer-events:none;z-index:3;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--v3-accent);transform-origin:top left;opacity:.8}
  .po-v3-selection-group>button{position:relative;z-index:2}
  .po-v3-editorial .po-v3-court-track i,.po-v3-editorial .po-benefit-fill{transform-origin:left center}
  .po-v3-editorial .po-chart-bar{transform-origin:center bottom}
