@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -45,7 +45,8 @@ const [
  import(`./lib/workspace-renderer.js?v=${assetVersion}`),
  import(`./lib/motion-engine.js?v=${assetVersion}`),
  import(`./lib/native-workspace.js?v=${assetVersion}`),
- import(`./lib/microinteractions.js?v=${assetVersion}`)
+ import(`./lib/microinteractions.js?v=${assetVersion}`),
+ import(`./lib/report-export.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -994,7 +995,7 @@ function reportsPage(){
  const exportDisabled=!reportExportReady();
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
- return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Export CSV`,'export-report','btn-primary',exportDisabled?'disabled':'')+btn('Print / Save PDF','print-report','btn-light',exportDisabled?'disabled':''))}
+ return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':''))}
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
 <div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
 ${pageWorkspaceTabs('reports')}
@@ -1011,39 +1012,47 @@ ${clubInsights.reportHTML(start,end)}</section>
 <section class="po-workspace-content po-report-view" data-report-view="accounts" data-print-accounts="${!weekly&&!daily}" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
 `}`;
 }
-function exportReport(){
- if(!reportExportReady())throw Error('Wait for all selected report data to load before exporting.');
- const m=reportMetrics();if(!m)throw Error('Load the report before exporting.');
- const weekly=state.reportMode==='week',daily=state.reportMode==='day',period=daily?state.reportDay:weekly?state.reportWeek:state.reportMonth;
- const rows=[['PADEL ON',state.reportMode==='day'?'Daily Operations Report':weekly?'Weekly Game Report':'Monthly Game Report',period],
-  ['Team matches',m.validMatches.length],['Logged benefit uses',m.games.length],
-  ['Free entries',m.free],['Half-price entries',m.half],['Other-player games',m.special]];
+function reportDocument(){
+ if(!reportExportReady())throw Error('Wait for all report data to load before exporting.');
+ const {section:S,col:C,usd:U}=reportExportModule;
+ const [start,end]=reportRange(),m=reportMetrics(),t=clubInsights.reportTotals(start,end),weekly=state.reportMode==='week',monthly=state.reportMode==='month';
+ const label=(x)=>String(x).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+ const metrics=(id,title,items,note='')=>S(id,title,[C('Metric','text',2.7),C('Value','number',1),C('Unit','text',.8)],items,note);
+ const sections=[
+  metrics('summary','Executive summary',[
+   ['Recorded income',U(t.recordedIncome),'USD'],['Expenses',U(t.expenses),'USD'],['Court booking amounts (included in income)',U(t.courtRevenue),'USD'],['Private receipts included in income',U(t.privatePayments),'USD'],['Cash generated (counted days)',U(t.generated),'USD'],['Goods Sold (counted days)',U(t.goodsSold),'USD'],['Days with closing count',t.countedDays,'days'],['Active days missing closing count',t.missingCashDays,'days'],['Team matches',m.validMatches.length,'matches'],['Logged benefit uses',m.games.length,'uses'],['Free entries',m.free,'uses'],['Half-price entries',m.half,'uses'],['Other-player games',m.special,'games'],...(weekly?[['Weekly used including opening balances',m.weekUsed,'uses']]:[])],
+   'Recorded income is not profit. Cash generated and Goods Sold exclude days without a closing cash count. Whish is separate.'),
+  S('daily','Daily cash breakdown',[C('Date','date',1.1),C('Recorded income (USD)','usd',1),C('Expenses (USD)','usd',1),C('Generated (USD)','usd',1),C('Goods Sold (USD)','usd',1),C('Closing status','text',1)],t.days.map(d=>[d.date,U(d.income),U(d.expenses),U(d.generated),U(d.goodsSold),d.status]),'Blank numeric cells indicate missing closing counts, not zero.'),
+  S('categories','Income and expenses',[C('Category','text',2.1),C('Type','text',1),C('Total (USD)','usd',1)],t.categories.map(([name,cents])=>[label(name),clubInsightsModule.CASH_EXPENSE_IDS.has(name)?'Expense':'Income',U(cents)]),'Category totals exclude separate private ledger receipts included in recorded income.'),
+  S('whish','Whish wallet',[C('Movement','text',2),C('Amount (USD)','usd',1)],[['Deposits',U(t.whishDeposits)],['Withdrawals',U(t.whishWithdrawals)],['Net movement',U(t.whishNet)]],'Electronic wallet movements are not physical cash receipts.'),
+  S('team','Team benefits',[C('Member','text',2),C('Category','text',1.3),C('Logged games','number'),C('Free','number',.7),C('Half-price','number',.8),C(weekly?'Week used':monthly?'Monthly total':'Daily total','number'),...(weekly?[C('Remaining','text',1)]:[])],m.rows.map(r=>[r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]),weekly?'Remaining benefits use current allowances.':'Game counts exclude starting balances.'),
+  S('matches','Match register',[C('Date','date',1.1),C('Team members','text',3),C('Match benefit','text',1.1),C('Non-team players','number',1)], [...m.validMatches].sort((a,b)=>a.played_on.localeCompare(b.played_on)).map(match=>[match.played_on,m.games.filter(g=>g.match_id===match.id).map(g=>state.members.find(x=>x.id===g.member_id)?.name||'Unknown').join('; '),match.benefit_type,match.non_team_count??null]))
+ ];
+ if(monthly){
+  const f=clubFinancialSnapshot(state.reportMonth,'month'),b=clubBalanceSnapshot();
+  sections.push(S('club','Club financial overview',[C('Metric','text',2.5),C('Amount (USD)','usd',1)],[
+   ['Cash received outside court cashbook',U(f.collected)],['Private session fees (charges)',U(f.privateCharges)],['Private payments at sessions',U(f.privatePaid)],['Private balance top-ups',U(f.privateTopups)],['Cafeteria purchases charged',U(f.cafeteriaCharges)],['Cafeteria payments received',U(f.cafeteriaPaid)],['Matchmaking game value (includes court bookings)',U(f.matchmakingCollected)],['Standalone matchmaking collections',U(f.matchmakingStandaloneCollected)],['Matchmaking commissions',U(f.commissionTotal)]],'Linked court amounts are already in the cashbook. Charges, top-ups and payments are not interchangeable revenue.'));
+  sections.push(S('accounts','Current account balances',[C('Balance','text',2.5),C('Amount (USD)','usd',1)],[['Private coaching outstanding',U(b.privateOwed)],['Cafeteria outstanding',U(b.cafeteriaOwed)],['Private prepaid credit',U(b.privateCredit)],['Cafeteria prepaid credit',U(b.cafeteriaCredit)]],'Live snapshot as of generation time; not historical month-end balances.'));
+  sections.push(S('matchmaking','Matchmaking',[C('Matchmaker','text',1.5),C('Games','number',.7),C('Revenue (USD)','usd',1),C('Commission rule','text',1.2),C('Commission (USD)','usd',1),C('Settlement','text',1)], [...m.breakdown.map(x=>[x.person.name,x.games,U(x.total),commissionPeriodLabel(x.rows),U(x.fee),commissionSettlement(state.reportMonth,x.person).status]),['Total',m.monthFinance.games,U(m.monthFinance.total),'',U(m.monthFinance.fee),'']],'Revenue includes court-linked values; do not add it to cashbook income.'));
+ }
  if(state.reportCompare){
-  const selected=reportPeriodTitle(false),compared=reportPeriodTitle(true),comparisonRows=reportComparisonRows();
-  if(!comparisonRows.length)throw Error('Load both periods before exporting the comparison.');
-  rows.push([],['PERIOD COMPARISON'],['Metric',selected,compared,'Difference (selected - comparison)']);
-  for(const row of comparisonRows){
-   const format=value=>row.kind==='money'?(value/100).toFixed(2):value;
-   rows.push([row.label,format(row.primary),format(row.comparison),format(row.primary-row.comparison)]);
-  }
+  const selected=reportPeriodTitle(false),compared=reportPeriodTitle(true);
+  // ['PERIOD COMPARISON'] retained as an explicit section in every format.
+  sections.push(S('comparison','Period comparison',[C('Metric','text',2.2),C(selected,'number',1.1),C(compared,'number',1.1),C('Difference (selected - comparison)','number',1.2),C('Unit','text',.6)],reportComparisonRows().map(r=>{const F=r.kind==='money'?U:v=>v;return [r.label,F(r.primary),F(r.comparison),F(r.primary-r.comparison),r.kind==='money'?'USD':'count'];}),'Selected period minus comparison period. Units are given for each row.'));
  }
- if(weekly)rows.push(['Weekly used (including opening balances)',m.weekUsed]);
- else if(!daily) {const finance=clubFinancialSnapshot(state.reportMonth,'month');rows.push([],['CLUB FINANCIAL OVERVIEW',state.reportMonth],['Cash received outside court cashbook USD',finance.collected===null?'Not loaded':(finance.collected/100).toFixed(2)],['Private session fees (charges) USD',finance.privateCharges===null?'Not loaded':(finance.privateCharges/100).toFixed(2)],['Private payments at sessions USD',finance.privatePaid===null?'Not loaded':(finance.privatePaid/100).toFixed(2)],['Private balance top-ups USD',finance.privateTopups===null?'Not loaded':(finance.privateTopups/100).toFixed(2)],['Cafeteria purchases charged USD',finance.cafeteriaCharges===null?'Not loaded':(finance.cafeteriaCharges/100).toFixed(2)],['Cafeteria payments received USD',finance.cafeteriaPaid===null?'Not loaded':(finance.cafeteriaPaid/100).toFixed(2)],['Matchmaking game value (includes court bookings) USD',(finance.matchmakingCollected/100).toFixed(2)],['Standalone matchmaking collections USD',(finance.matchmakingStandaloneCollected/100).toFixed(2)],['Matchmaking commissions USD',(finance.commissionTotal/100).toFixed(2)]);
-const currentBalances=clubBalanceSnapshot();
-rows.push([],['CURRENT BALANCES (LIVE SNAPSHOT, NOT MONTH-END)'],
- ['Current private coaching outstanding USD',currentBalances.privateOwed===null?'Not loaded':(currentBalances.privateOwed/100).toFixed(2)],
- ['Current cafeteria outstanding USD',currentBalances.cafeteriaOwed===null?'Not loaded':(currentBalances.cafeteriaOwed/100).toFixed(2)],
- ['Current prepaid private client credit USD',currentBalances.privateCredit===null?'Not loaded':(currentBalances.privateCredit/100).toFixed(2)],
- ['Current prepaid cafeteria credit USD',currentBalances.cafeteriaCredit===null?'Not loaded':(currentBalances.cafeteriaCredit/100).toFixed(2)]);
-rows.push(['Total matchmaking revenue USD',(m.monthFinance.total/100).toFixed(2)],['Total commissions USD',(m.monthFinance.fee/100).toFixed(2)]);rows.push([],['Matchmaker','Games','Revenue USD','Commission Rule','Commission USD','Payment status']);for(const x of m.breakdown){const balance=commissionSettlement(state.reportMonth,x.person);rows.push([x.person.name,x.games,(x.total/100).toFixed(2),commissionPeriodLabel(x.rows),(x.fee/100).toFixed(2),balance.status]);}}
- rows.push([],['Member','Team category','Logged games','Free','Half-price',weekly?'Week used':daily?'Daily total':'Monthly total',...(weekly?['Remaining*']:[])]);
- for(const r of m.rows)rows.push([r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]);
- rows.push([],['Date','Team members','Match benefit','Non-team players']);
- for(const match of m.validMatches.sort((a,b)=>a.played_on.localeCompare(b.played_on))){
-  rows.push([match.played_on,m.games.filter(g=>g.match_id===match.id).map(g=>state.members.find(x=>x.id===g.member_id)?.name||'Unknown').join('; '),match.benefit_type,match.non_team_count??'Not recorded']);
- }
- const [financeStart,financeEnd]=reportRange();rows.push(...clubInsights.csvRows(financeStart,financeEnd));
- downloadCSV(rows,`padel-on-${state.reportMode}-${period}${state.reportCompare?'-comparison':''}.csv`);
+ const generated=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ return {mode:state.reportMode==='day'?'daily':weekly?'weekly':'monthly',start,end,generated,sections};
+}
+async function exportReport(format,ids){
+ if(state.tab!=='reports'||!state.staff||!api.getSession()?.access_token)throw Error('Authorized staff only.');
+ if(!reportExportModule.REPORT_FORMATS.includes(format))throw Error('Unknown report format.');
+ const doc=reportExportModule.selectedSections(reportDocument(),ids);
+ let blob;
+ if(format==='pdf')blob=await reportExportModule.reportPDF(doc,'./assets/logo.svg?v='+assetVersion);
+ else if(format==='xlsx')blob=reportExportModule.reportXLSX(doc);
+ else blob=new Blob([reportExportModule.reportCSV(doc)],{type:'text/csv;charset=utf-8'});
+ if(!state.staff||!api.getSession()?.access_token)throw Error('Session ended before export.');
+ reportExportModule.downloadReportBlob(blob,reportExportModule.reportFilename(doc,format));
 }
 function downloadCSV(rows,filename){
  // Avoid formula execution when exports are opened in spreadsheet programs.
@@ -1817,6 +1826,10 @@ function privateClientModal(type,m){
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
 }
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
+ case 'report-export':{
+  const doc=reportDocument();title='Generate report';subtitle=doc.start+' to '+doc.end+' · Beirut time';
+  content='<div class="po-report-export"><p>Choose a file format and the sections to include. All files are generated from the same verified report data.</p><fieldset><legend>File format</legend><div class="po-export-formats">'+[['pdf','PDF','Branded, paginated management report'],['xlsx','Excel','Formatted worksheets and filters'],['csv','CSV','Structured UTF-8 data for analysis']].map(([id,label,detail])=>'<label><input type="radio" name="report-format" value="'+id+'" '+(id==='pdf'?'checked':'')+'><strong>'+label+'</strong><small>'+detail+'</small></label>').join('')+'</div></fieldset><fieldset><legend>Included sections</legend><div class="po-export-sections">'+doc.sections.map(s=>'<label><input type="checkbox" name="report-section" value="'+esc(s.id)+'" checked><span>'+esc(s.title)+'</span><small>'+s.rows.length+' rows</small></label>').join('')+'</div></fieldset><div class="modal-actions">'+btn('Cancel','close-modal','btn-light')+btn('Generate file','report-export-generate','btn-primary')+'</div></div>';break;
+ }
  case 'admin-account-manage':{
   if(state.staff?.role!=='admin')throw Error('Administrators only.');
   const person=m.accountKind==='private'?state.privateClients.find(c=>c.id===m.id):state.debtPeople.find(c=>c.id===m.id);
@@ -2620,8 +2633,17 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const value=shiftedComparison(1);if(value)setReportPeriodValue(true,value);
   await loadReport();break;
  }
- case 'export-report':exportReport();break;
- case 'print-report':if(!reportExportReady())throw Error('Wait for all selected report data to load before printing.');window.print();break;
+ case 'report-export-open':{
+  const doc=reportDocument();openModal('report-export',null,{reportStart:doc.start,reportEnd:doc.end});break;
+ }
+ case 'report-export-generate':{
+  if(state.modal?.type!=='report-export')throw Error('Open the report export dialog first.');
+  const doc=reportDocument();if(doc.start!==state.modal.reportStart||doc.end!==state.modal.reportEnd)throw Error('Report period changed. Reopen export.');
+  const dialog=app.querySelector('.modal[data-report-export]')||app.querySelector('#modal-root .modal');
+  const format=dialog.querySelector('[name="report-format"]:checked')?.value;
+  const ids=[...dialog.querySelectorAll('[name="report-section"]:checked')].map(el=>el.value);
+  target.disabled=true;try{await exportReport(format,ids);closeModal({force:true});toast('Report generated locally.');}finally{if(target.isConnected)target.disabled=false;}break;
+ }
  case 'record-team':openModal('team',id);break;
  case 'record-other':openModal('other-game',id);break;
   case 'view-other-history':await openOtherHistory(id);break;
