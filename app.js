@@ -973,6 +973,9 @@ function reportComparisonHTML(){
  const difference=(row)=>{const value=row.primary-row.comparison;if(value===0)return '—';return (value>0?'+':'−')+shown(Math.abs(value),row.kind)};
  return `<article class="panel report-comparison-panel"><div class="panel-head"><div><h2>Period comparison</h2><p>Difference = selected period minus comparison period</p></div></div><div class="data-table-wrap"><table class="data-table report-comparison-table"><thead><tr><th>Metric</th><th>${esc(selected)}</th><th>${esc(compared)}</th><th>Difference</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.label)}</strong></td><td class="num">${shown(row.primary,row.kind)}</td><td class="num">${shown(row.comparison,row.kind)}</td><td class="num report-difference">${difference(row)}</td></tr>`).join('')}</tbody></table></div>${clubInsights.reportTotals(...reportRange())&&compareClubInsights.reportTotals(...reportRange(true))?'':'<p class="report-comparison-loading">Financial comparison is still loading; activity totals are already shown.</p>'}</article>`;
 }
+function comparisonExportReady(){
+ return reportExportModule.comparisonExportReady({enabled:state.reportCompare,loading:state.reportLoading,primary:reportMetrics(),compared:reportCompareMetrics(),primaryCash:clubInsights.reportTotals(...reportRange()),comparedCash:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null});
+}
 function reportExportReady(){
  const monthly=state.reportMode==='month';
  return operationalLayoutModule.fullReportReady({metrics:reportMetrics(),financial:clubInsights.reportTotals(...reportRange()),comparison:state.reportCompare,compareMetrics:reportCompareMetrics(),compareFinancial:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null,monthly,accountsReady:state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError,loading:state.reportLoading});
@@ -995,13 +998,13 @@ function reportsPage(){
  const exportDisabled=!reportExportReady();
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
- return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':''))}
+ return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':'')+btn('Compare & export','report-compare-open','btn-light'))}
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
 <div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
 ${pageWorkspaceTabs('reports')}
-<section class="po-workspace-content po-report-view" data-report-view="compare" data-comparison-enabled="${state.reportCompare}" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
+<section class="po-workspace-content po-report-view" data-report-view="compare" data-comparison-enabled="${state.reportCompare}" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn btn-primary" data-action="report-comparison-export" ${comparisonExportReady()?'':'disabled'}>Export comparison</button><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
 ${state.reportCompare?`<div class="period-control report-compare-control"><div><strong>${icon('calendar')} Compare with ${esc(comparisonTitle)}</strong><small>${weekly?'Choose the Monday of another week':'Choose any other '+(daily?'day':'month')} · Asia/Beirut dates</small></div><div class="report-compare-picker"><button class="btn btn-light" data-action="report-compare-prev" aria-label="Earlier comparison period">${icon('chevronLeft')}</button><input id="report-compare-period" type="${compareInputType}" value="${esc(reportPeriodValue(true))}" max="${compareMax}" aria-label="Comparison period"/><button class="btn btn-light" data-action="report-compare-next" aria-label="Later comparison period" ${shiftedComparison(1)?'':'disabled'}>${icon('chevronRight')}</button></div></div>`:''}
-${reportComparisonHTML()}</section>
+${reportComparisonHTML()}${comparisonExportReady()?'<article class="panel po-compare-whish"><div class="panel-head"><div><h2>Whish payments by period</h2><p>Individual entries for the selected and compared periods.</p></div></div>'+clubInsights.whishDetailHTML(...reportRange())+compareClubInsights.whishDetailHTML(...reportRange(true))+'</article>':''}</section>
 ${!m?`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
 <section class="po-workspace-content po-report-view" data-report-view="summary" ${view==='summary'?'':'hidden'}>${financial?`<section class="finance-grid four-up">${summaryCard('Recorded income',amount(financial.recordedIncome),'Cafeteria ledger · selected period','wallet',true)}${summaryCard('Expenses',amount(financial.expenses),'Recorded payments','coins')}${summaryCard('Generated (counted days)',amount(financial.generated),'Only reconciled cash counts','activity')}${summaryCard('Court booking amounts',amount(financial.courtRevenue),'Included in recorded income','calendar')}</section>${reportTrendMarkup(financial)}`:'<div class="notice">Financial records are loading or unavailable.</div>'}<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section></section>
 <section class="po-workspace-content po-report-view" data-report-view="finances" ${view==='finances'?'':'hidden'}>
@@ -1012,10 +1015,15 @@ ${clubInsights.reportHTML(start,end)}</section>
 <section class="po-workspace-content po-report-view" data-report-view="accounts" data-print-accounts="${!weekly&&!daily}" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
 `}`;
 }
-function reportDocument(){
- if(!reportExportReady())throw Error('Wait for all report data to load before exporting.');
+function reportDocument(comparisonOnly=false){
+ if(!(comparisonOnly?comparisonExportReady():reportExportReady()))throw Error('Wait for all report data to load before exporting.');
  const {section:S,col:C,usd:U}=reportExportModule;
  const [start,end]=reportRange(),m=reportMetrics(),t=clubInsights.reportTotals(start,end),weekly=state.reportMode==='week',monthly=state.reportMode==='month';
+ const comparison=state.reportCompare?{start:reportRange(true)[0],end:reportRange(true)[1]}:undefined;
+ const generated=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ const metadata={mode:state.reportMode==='day'?'daily':weekly?'weekly':'monthly',start,end,generated,comparison};
+ const compareSections=()=>[reportExportModule.comparisonSection(reportComparisonRows(),reportPeriodTitle(false),reportPeriodTitle(true)),reportExportModule.whishTransactionSection(compareClubInsights.reportTotals(...reportRange(true)),{comparison:true})];
+ if(comparisonOnly)return {...metadata,sections:[...compareSections().slice(0,1),reportExportModule.whishTransactionSection(t),...compareSections().slice(1)]};
  const label=(x)=>String(x).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
  const metrics=(id,title,items,note='')=>S(id,title,[C('Metric','text',2.7),C('Value','number',1),C('Unit','text',.8)],items,note);
  const sections=[
@@ -1025,6 +1033,7 @@ function reportDocument(){
   S('daily','Daily cash breakdown',[C('Date','date',1.1),C('Recorded income (USD)','usd',1),C('Expenses (USD)','usd',1),C('Generated (USD)','usd',1),C('Goods Sold (USD)','usd',1),C('Closing status','text',1)],t.days.map(d=>[d.date,U(d.income),U(d.expenses),U(d.generated),U(d.goodsSold),d.status]),'Blank numeric cells indicate missing closing counts, not zero.'),
   S('categories','Income and expenses',[C('Category','text',2.1),C('Type','text',1),C('Total (USD)','usd',1)],t.categories.map(([name,cents])=>[label(name),clubInsightsModule.CASH_EXPENSE_IDS.has(name)?'Expense':'Income',U(cents)]),'Category totals exclude separate private ledger receipts included in recorded income.'),
   S('whish','Whish wallet',[C('Movement','text',2),C('Amount (USD)','usd',1)],[['Deposits',U(t.whishDeposits)],['Withdrawals',U(t.whishWithdrawals)],['Net movement',U(t.whishNet)]],'Electronic wallet movements are not physical cash receipts.'),
+  reportExportModule.whishTransactionSection(t),
   S('team','Team benefits',[C('Member','text',2),C('Category','text',1.3),C('Logged games','number'),C('Free','number',.7),C('Half-price','number',.8),C(weekly?'Week used':monthly?'Monthly total':'Daily total','number'),...(weekly?[C('Remaining','text',1)]:[])],m.rows.map(r=>[r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]),weekly?'Remaining benefits use current allowances.':'Game counts exclude starting balances.'),
   S('matches','Match register',[C('Date','date',1.1),C('Team members','text',3),C('Match benefit','text',1.1),C('Non-team players','number',1)], [...m.validMatches].sort((a,b)=>a.played_on.localeCompare(b.played_on)).map(match=>[match.played_on,m.games.filter(g=>g.match_id===match.id).map(g=>state.members.find(x=>x.id===g.member_id)?.name||'Unknown').join('; '),match.benefit_type,match.non_team_count??null]))
  ];
@@ -1035,18 +1044,14 @@ function reportDocument(){
   sections.push(S('accounts','Current account balances',[C('Balance','text',2.5),C('Amount (USD)','usd',1)],[['Private coaching outstanding',U(b.privateOwed)],['Cafeteria outstanding',U(b.cafeteriaOwed)],['Private prepaid credit',U(b.privateCredit)],['Cafeteria prepaid credit',U(b.cafeteriaCredit)]],'Live snapshot as of generation time; not historical month-end balances.'));
   sections.push(S('matchmaking','Matchmaking',[C('Matchmaker','text',1.5),C('Games','number',.7),C('Revenue (USD)','usd',1),C('Commission rule','text',1.2),C('Commission (USD)','usd',1),C('Settlement','text',1)], [...m.breakdown.map(x=>[x.person.name,x.games,U(x.total),commissionPeriodLabel(x.rows),U(x.fee),commissionSettlement(state.reportMonth,x.person).status]),['Total',m.monthFinance.games,U(m.monthFinance.total),'',U(m.monthFinance.fee),'']],'Revenue includes court-linked values; do not add it to cashbook income.'));
  }
- if(state.reportCompare){
-  const selected=reportPeriodTitle(false),compared=reportPeriodTitle(true);
-  // ['PERIOD COMPARISON'] retained as an explicit section in every format.
-  sections.push(S('comparison','Period comparison',[C('Metric','text',2.2),C(selected,'number',1.1),C(compared,'number',1.1),C('Difference (selected - comparison)','number',1.2),C('Unit','text',.6)],reportComparisonRows().map(r=>{const F=r.kind==='money'?U:v=>v;return [r.label,F(r.primary),F(r.comparison),F(r.primary-r.comparison),r.kind==='money'?'USD':'count'];}),'Selected period minus comparison period. Units are given for each row.'));
- }
- const generated=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
- return {mode:state.reportMode==='day'?'daily':weekly?'weekly':'monthly',start,end,generated,sections};
+ // ['PERIOD COMPARISON'] — shared comparison section; Difference (selected - comparison).
+ if(state.reportCompare)sections.push(...compareSections());
+ return {...metadata,sections};
 }
-async function exportReport(format,ids){
+async function exportReport(format,ids,comparisonOnly=false){
  if(state.tab!=='reports'||!state.staff||!api.getSession()?.access_token)throw Error('Authorized staff only.');
  if(!reportExportModule.REPORT_FORMATS.includes(format))throw Error('Unknown report format.');
- const doc=reportExportModule.selectedSections(reportDocument(),ids);
+ const doc=reportExportModule.selectedSections(reportDocument(comparisonOnly),ids);
  let blob;
  if(format==='pdf')blob=await reportExportModule.reportPDF(doc,'./assets/logo.svg?v='+assetVersion);
  else if(format==='xlsx')blob=reportExportModule.reportXLSX(doc);
@@ -1827,7 +1832,7 @@ function privateClientModal(type,m){
 }
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
  case 'report-export':{
-  const doc=reportDocument();title='Generate report';subtitle=doc.start+' to '+doc.end+' · Beirut time';
+  const doc=reportDocument(Boolean(m.comparisonOnly));title=m.comparisonOnly?'Export comparison':'Generate report';subtitle=doc.start+' to '+doc.end+(doc.comparison?' vs '+doc.comparison.start+' to '+doc.comparison.end:'')+' · Beirut time';
   content='<div class="po-report-export"><p>Choose a file format and the sections to include. All files are generated from the same verified report data.</p><fieldset><legend>File format</legend><div class="po-export-formats">'+[['pdf','PDF','Branded, paginated management report'],['xlsx','Excel','Formatted worksheets and filters'],['csv','CSV','Structured UTF-8 data for analysis']].map(([id,label,detail])=>'<label><input type="radio" name="report-format" value="'+id+'" '+(id==='pdf'?'checked':'')+'><strong>'+label+'</strong><small>'+detail+'</small></label>').join('')+'</div></fieldset><fieldset><legend>Included sections</legend><div class="po-export-sections">'+doc.sections.map(s=>'<label><input type="checkbox" name="report-section" value="'+esc(s.id)+'" checked><span>'+esc(s.title)+'</span><small>'+s.rows.length+' rows</small></label>').join('')+'</div></fieldset><div class="modal-actions">'+btn('Cancel','close-modal','btn-light')+btn('Generate file','report-export-generate','btn-primary')+'</div></div>';break;
  }
  case 'admin-account-manage':{
@@ -2620,6 +2625,9 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   else if(state.reportMode==='month'&&state.reportMonth<monthKey(today()))state.reportMonth=shiftMonth(state.reportMonth,1);
   ensureDifferentComparison();
   await loadReport();break;
+ case 'report-compare-open':{
+  pageViews.reports='compare';if(!state.reportCompare){state.reportCompare=true;resetReportComparison();await loadReport();}else render();focusWorkspaceView();break;
+ }
  case 'report-compare-toggle':
   state.reportCompare=!state.reportCompare;
   if(state.reportCompare)resetReportComparison();
@@ -2633,16 +2641,17 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const value=shiftedComparison(1);if(value)setReportPeriodValue(true,value);
   await loadReport();break;
  }
- case 'report-export-open':{
-  const doc=reportDocument();openModal('report-export',null,{reportStart:doc.start,reportEnd:doc.end});break;
+ case 'report-comparison-export':case 'report-export-open':{
+  const comparisonOnly=act==='report-comparison-export',doc=reportDocument(comparisonOnly);
+  openModal('report-export',null,{comparisonOnly,reportStart:doc.start,reportEnd:doc.end,comparisonKey:JSON.stringify(doc.comparison||null)});break;
  }
  case 'report-export-generate':{
   if(state.modal?.type!=='report-export')throw Error('Open the report export dialog first.');
-  const doc=reportDocument();if(doc.start!==state.modal.reportStart||doc.end!==state.modal.reportEnd)throw Error('Report period changed. Reopen export.');
+  const comparisonOnly=Boolean(state.modal.comparisonOnly),doc=reportDocument(comparisonOnly);if(doc.start!==state.modal.reportStart||doc.end!==state.modal.reportEnd||JSON.stringify(doc.comparison||null)!==state.modal.comparisonKey)throw Error('Report period changed. Reopen export.');
   const dialog=app.querySelector('#modal-root .modal');if(!dialog)throw Error('Export dialog is unavailable.');
   const format=dialog.querySelector('[name="report-format"]:checked')?.value;
   const ids=[...dialog.querySelectorAll('[name="report-section"]:checked')].map(el=>el.value);
-  target.disabled=true;try{await exportReport(format,ids);if(state.modal?.type==='report-export')closeModal({force:true});toast('Report generated locally.');}finally{if(target.isConnected)target.disabled=false;}break;
+  target.disabled=true;try{await exportReport(format,ids,comparisonOnly);if(state.modal?.type==='report-export')closeModal({force:true});toast('Report generated locally.');}finally{if(target.isConnected)target.disabled=false;}break;
  }
  case 'record-team':openModal('team',id);break;
  case 'record-other':openModal('other-game',id);break;

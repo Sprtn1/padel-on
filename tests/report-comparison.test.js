@@ -25,3 +25,11 @@ test('comparison metrics calculate selected-minus-comparison values without mixi
  assert.equal(rows.find(r=>r.key==='whishNet').primary-rows.find(r=>r.key==='whishNet').comparison,700);
  assert.equal(rows.find(r=>r.key==='matchmakingRevenue').primary-rows.find(r=>r.key==='matchmakingRevenue').comparison,4000);
 });
+
+test('all period modes include separate Whish deposits and withdrawals and cash-count coverage',()=>{
+ const m={validMatches:[],games:[],free:0,half:0,special:0,monthFinance:{total:0,fee:0}};
+ for(const mode of ['day','week','month']){
+  const r=reportComparisonMetrics(mode,m,m,{whishDeposits:1000,whishWithdrawals:200,whishNet:800,countedDays:1,missingCashDays:2},{whishDeposits:700,whishWithdrawals:300,whishNet:400,countedDays:2,missingCashDays:1});
+  assert.equal(r.find(x=>x.key==='whishDeposits').primary,1000);assert.equal(r.find(x=>x.key==='whishWithdrawals').comparison,300);assert.equal(r.find(x=>x.key==='missingCashDays').primary,2);
+ }
+});

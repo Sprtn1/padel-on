@@ -146,3 +146,26 @@ test('Export rows include period finances and Whish separately, without rounding
  assert.ok(!csv.some(row=>row[0]==='Recorded income USD'&&row[1]==='38.00'));
  assert.deepEqual(insights.csvRows('2026-09-01','2026-09-30'),[]);
 });
+
+test('Whish detail retains each saved transaction, source, exact amount, and date filter without extra reads',async()=>{
+ const data=sample(),calls=[];
+ data.whish=[
+  {id:'b',entry_date:start,entry_type:'deposit',name:'Court <A>',amount_cents:1250,source_court_split_id:'split',created_at:start+'T11:00:00Z'},
+  {id:'a',entry_date:start,entry_type:'deposit',name:'Court <A>',amount_cents:475,created_at:start+'T10:00:00Z'},
+  {id:'c',entry_date:end,entry_type:'withdrawal',name:'Transfer',amount_cents:250,created_at:end+'T12:00:00Z'},
+  {id:'d',entry_date:end,entry_type:'deposit',name:'Private payment',amount_cents:999,source_private_entry_id:'private'},
+  {id:'e',entry_date:end,entry_type:'deposit',name:'VOID',amount_cents:100000,voided_at:'yes'},
+  {id:'f',entry_date:'2026-10-23',entry_type:'deposit',name:'OUTSIDE',amount_cents:100000}
+ ];
+ const tables={cafeteria_finance_entries:data.entries,cafeteria_finance_days:data.days,private_ledger_entries:data.privateLedger,whish_ledger_entries:data.whish,cafeteria_day_closings:data.closings};
+ const tool=createCashInsights({api:{getSession:()=>({access_token:'token'}),listAll:async(table,filter)=>{calls.push([table,filter]);return tables[table]}},today:()=>start,amount:c=>'$'+(c/100).toFixed(2),renderIfVisible:()=>{}});
+ await tool.loadReport(start,end);const t=tool.reportTotals(start,end);
+ assert.deepEqual(t.whishTransactions.map(e=>e.id),['a','b','d','c']);
+ assert.equal(t.whishDeposits,2724);assert.equal(t.whishWithdrawals,250);assert.equal(t.whishNet,2474);assert.equal(t.recordedIncome,3400);
+ assert.equal(t.whishTransactions.find(e=>e.id==='b').source,'Court payment');
+ assert.equal(t.whishTransactions.find(e=>e.id==='d').source,'Private session / top-up');
+ const html=tool.reportHTML(start,end);assert.match(html,/Whish transaction details/);assert.match(html,/Court &lt;A&gt;/);assert.doesNotMatch(html,/VOID|OUTSIDE/);
+ assert.equal(tool.csvRows(start,end).filter(r=>r[1]==='Court <A>').length,2);
+ assert.equal(calls.length,5);assert.equal(calls.filter(c=>c[0]==='whish_ledger_entries').length,1);
+ assert.equal(tool.whishDetailHTML('2026-01-01','2026-01-01'),'');
+});
