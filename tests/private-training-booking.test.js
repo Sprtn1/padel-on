@@ -141,3 +141,20 @@ test('Affected JavaScript parses without changing existing financial and schedul
   assert.equal(res.status,0,path+': '+res.stderr);
  }
 });
+
+test('Client training reservations show latest date and time first; upcoming schedule remains nearest first',()=>{
+ const app=read('../app.js');
+ const start=app.indexOf('function privateScheduledTrainingPanel(client){');
+ const end=app.indexOf('function privateClientsPage(){',start);
+ const render=new Function('state','today','esc','niceDay','amount','btn',app.slice(start,end)+'\nreturn {client:privateScheduledTrainingPanel,upcoming:upcomingPrivateTrainingsPanel};');
+ const booking=(id,date,time,extra={})=>({id,business_date:date,booking_start_time:time,booking_end_time:'23:00',private_client_id:'c',status:'confirmed',sport:'padel',court_number:'C1',...extra});
+ const bookings=[booking('a','2026-11-13','13:00'),booking('b','2026-12-07','16:00'),booking('c','2026-11-30','16:00'),booking('d','2026-12-07','18:00'),booking('e','2026-12-08','13:00',{status:'cancelled'}),booking('f','2026-12-09','13:00',{private_client_id:'other'})];
+ const state={privateBookings:bookings,privateClients:[{id:'c',name:'Client'}],privateEntries:[],privateCoaches:[],staff:{role:'staff'}};
+ const panels=render(state,()=> '2026-12-07',String,String,String,()=> '');
+ const html=panels.client({id:'c',name:'Client'});
+ const labels=[...html.matchAll(/<strong>(\d{4}-\d{2}-\d{2}) · (\d{2}:\d{2})/g)].map(m=>m[1]+' '+m[2]);
+ assert.deepEqual(labels,['2026-12-07 18:00','2026-12-07 16:00','2026-11-30 16:00','2026-11-13 13:00']);
+ const upcoming=panels.upcoming();
+ assert.ok(upcoming.indexOf('2026-12-07 · 16:00')<upcoming.indexOf('2026-12-07 · 18:00'));
+ assert.deepEqual(bookings.map(b=>b.id),['a','b','c','d','e','f']);
+});
