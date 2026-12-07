@@ -45,3 +45,11 @@ test('actual shared bottom dock preserves six slots and no visible side navigati
  assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
  assert.match(app,/app-layout po-v3-bottom-shell/);assert.match(bootstrap,/v3-native-workspace\.css/);
 });
+
+test('shared header uses the existing Padel On logo and correctly capitalized brand name',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../styles/v3-native-workspace.css',import.meta.url),'utf8');
+ assert.match(app,/class="po-v3-brand-mark" aria-hidden="true"><img src="\.\/assets\/logo\.svg\?v=\$\{assetVersion\}" alt=""[^>]*\/><\/span><strong>Padel On<\/strong>/);
+ assert.match(css,/\.po-v3-brand-mark img\{[^}]*object-fit:contain/);
+ assert.ok(readFileSync(new URL('../assets/logo.svg',import.meta.url),'utf8').includes('<svg'));
+});

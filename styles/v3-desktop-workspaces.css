@@ -20,7 +20,7 @@
  html[data-theme] .po-v3-bottom-shell .topbar .crumb{display:none}
  html[data-theme] .po-v3-bottom-shell .topbar .topbar-main{margin:0;padding-left:18px;border-left:1px solid var(--v3-edge);color:var(--v3-muted);font-size:13px;font-weight:650;overflow-wrap:anywhere}
  html[data-theme] .po-v3-bottom-shell .po-v3-header-brand{font-size:19px;white-space:nowrap}
- html[data-theme] .po-v3-bottom-shell .po-v3-brand-mark{width:35px;height:35px;border-radius:12px;font-size:21px}
+ html[data-theme] .po-v3-bottom-shell .po-v3-brand-mark{width:35px;height:35px;border-radius:12px;padding:4px}
  html[data-theme] .po-v3-bottom-shell .top-right{gap:8px}
  html[data-theme] .po-v3-bottom-shell .topbar :is(.btn-icon,.smart-search-trigger){background:var(--v3-surface);border:0;border-radius:13px;color:var(--v3-ink);box-shadow:none;min-height:40px}
  html[data-theme] .po-v3-bottom-shell .topbar .user-meta{color:var(--v3-ink)}
