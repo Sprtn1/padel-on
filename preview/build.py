@@ -60,7 +60,7 @@ for file in dest.rglob('*'):
         data=file.read_text(errors='ignore')
         for secret in hosts+keys:
             if secret and secret in data: raise RuntimeError(f'Production configuration in {file.relative_to(dest)}')
-for name in ('app.js','lib/workspace-renderer.js','lib/motion-engine.js','lib/microinteractions.js','lib/native-workspace.js','lib/dashboard-layout.js','lib/club-finance-insights.js','lib/mobile-dock.js','lib/api.js','lib/staff-realtime.js'):
+for name in ('app.js','lib/workspace-renderer.js','lib/motion-engine.js','lib/microinteractions.js','lib/native-workspace.js','lib/operational-layout.js','lib/cafeteria-finances.js','lib/dashboard-layout.js','lib/club-finance-insights.js','lib/mobile-dock.js','lib/api.js','lib/staff-realtime.js'):
     subprocess.run(['node','--check',str(app/name)],check=True)
 suite=subprocess.run(['node','--test','--test-reporter=tap',*[str(p) for p in sorted((root/'tests').glob('*.test.js'))]],cwd=root,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 for line in suite.stdout.splitlines():

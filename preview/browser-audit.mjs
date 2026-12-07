@@ -34,6 +34,29 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
      }
      await page.locator('.workspace[data-page="'+tab+'"]').waitFor();
      if(tab==='dashboard')await page.locator('.workspace[data-page="dashboard"] .po-dashboard-command').waitFor({state:'visible',timeout:15000});
+     const choices={'private-clients':['clients','schedule','history'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['summary','finances','operations','accounts','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[tab];
+     if(choices){
+      const nav=page.locator('.workspace .po-workspace-tabs');await nav.waitFor({state:'visible',timeout:15000});
+      for(const choice of choices){
+       const b=nav.locator('button[data-view="'+choice+'"]');await b.click();
+       assert.equal(await b.getAttribute('aria-pressed'),'true',tab+'/'+choice);
+       assert.equal(await nav.locator('button[aria-pressed="true"]').count(),1);
+       if(tab==='private-clients')await page.locator(choice==='clients'?'.private-directory':choice==='history'?'.private-daily-panel':'.po-workspace-content').waitFor();
+       if(tab==='debts')await page.locator(choice==='accounts'?'.debt-directory':'.po-workspace-content').waitFor();
+       if(tab==='cafeteria-finances'){
+        const selector={summary:'.po-ledger-close-workspace',reservations:'[data-cafe-fold="Court bookings"]',transactions:'[data-cafe-fold="Products & rentals"]',whish:'[data-cafe-fold="Whish wallet"]'}[choice];
+        await page.locator(selector).waitFor({state:'visible'});
+       }
+       if(tab==='reports'){
+        if(choice!=='compare')await page.locator('[data-report-view="'+choice+'"]').waitFor({state:'visible',timeout:15000});
+        else await page.locator('[data-report-view="compare"]').waitFor({state:'visible'});
+       }
+       const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,nav:document.querySelector('.po-workspace-tabs').getBoundingClientRect().width,buttons:[...document.querySelectorAll('.po-workspace-tabs button')].map(b=>({w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height}))}));
+       assert.ok(layout.scroll<=layout.width+2&&layout.nav>=layout.width*.75&&layout.buttons.every(b=>b.w>=60&&b.h>=44),'workspace navigation layout '+tab+'/'+choice+': '+JSON.stringify(layout));
+       interactions.push({engine,profile,theme,check:tab+'/'+choice,passed:true});
+      }
+      await nav.locator('button[data-view="'+choices[0]+'"]').click();
+     }
      await page.waitForTimeout(450);
      const info=await page.evaluate(()=>{
       const r=document.querySelector('.po-mobile-dock').getBoundingClientRect(),h=document.querySelector('.topbar').getBoundingClientRect();
@@ -50,9 +73,10 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
    }
    // Explicit account selection and scroll on long directories.
    await page.locator('.po-mobile-dock [data-tab="private-clients"]').click();
+   await page.locator('.po-workspace-tabs [data-view="clients"]').waitFor();
    const last=page.locator('.private-client-row').last();await last.waitFor();
    await last.scrollIntoViewIfNeeded();
-   const clientName=await last.locator('.private-client-heading strong').textContent();
+   const clientName=await last.locator('.private-client-heading strong').textContent(),clientId=await last.getAttribute('data-id');
    const previousClientScroll=await page.evaluate(()=>window.scrollY);
    await last.click();
    assert.equal(await page.locator('.private-detail-header h2').textContent(),clientName);
@@ -63,6 +87,11 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]].filt
     assert.ok(Math.abs(await page.evaluate(()=>window.scrollY)-previousClientScroll)<=24,'client directory should restore its prior document scroll');
     interactions.push({engine,profile,check:'client directory scroll restored',passed:true});
    }
+   if(await page.locator('.po-account-view-switch [data-view="detail"]:visible').count())await page.locator('.po-account-view-switch [data-view="detail"]:visible').click();
+   await page.locator('[data-action="private-client-history"]').click();
+   await page.locator('.private-daily-panel').waitFor({state:'visible'});
+   assert.equal(await page.locator('#private-history-client').inputValue(),clientId);
+   assert.equal(await page.locator('.po-workspace-tabs [data-view="history"]').getAttribute('aria-pressed'),'true');
    await page.locator('.po-mobile-dock [data-tab="debts"]').click();
    const debt=page.locator('.debt-person-item').last();await debt.waitFor();await debt.scrollIntoViewIfNeeded();
    const debtName=await debt.locator('strong').textContent(),previousDebtScroll=await page.evaluate(()=>window.scrollY);

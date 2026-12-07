@@ -25,5 +25,6 @@
 @media print{
  .po-workspace-tabs,.po-report-trend,.report-compare-toolbar,#report-primary-period{display:none!important}
  .po-report-view[hidden]{display:block!important}
- .po-report-view[data-report-view="compare"][hidden]{display:none!important}
+ .po-report-view[data-report-view="accounts"][data-print-accounts="false"]{display:none!important}
+ .po-report-view[data-report-view="compare"][data-comparison-enabled="false"]{display:none!important}
 }

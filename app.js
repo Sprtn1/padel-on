@@ -77,7 +77,7 @@ const accountViews={debts:'directory','private-clients':'directory'};
 const pageViews={'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'};
 function pageWorkspaceTabs(page){return operationalLayoutModule.workspaceTabs(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
 function workspaceMode(page){return operationalLayoutModule.workspaceMode(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
-function focusWorkspaceView(){window.scrollTo({top:0,behavior:'instant'});const section=app.querySelector('.po-workspace-content');if(section)playMotion(section,[{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],220);}
+function focusWorkspaceView(){window.scrollTo({top:0,behavior:'instant'});const section=app.querySelector('.po-workspace-content:not([hidden])');if(section)playMotion(section,[{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],220);}
 
 const directoryScroll=nativeWorkspaceModule.createDirectoryScrollMemory();
 function rememberDirectory(page){if(mobileNavigationViewport.matches&&accountViews[page]==='directory')directoryScroll.save(page,window.scrollY);}
@@ -934,7 +934,7 @@ function matchmakingBreakdownHTML(rows){
  }).join('')}</tbody></table></div></article>`;
 }
 function consolidatedFinancePanel(ym){
- const data=clubFinancialSnapshot(ym,'month'),balances=clubBalanceSnapshot();
+ const data=clubFinancialSnapshot(ym,'month');
  const line=(label,value,desc,highlight=false)=>
  `<div class="consolidated-finance-row ${highlight?'strong':''}"><div><strong>${esc(label)}</strong><small>${esc(desc)}</small></div><b>${value===null?'—':amount(value)}</b></div>`;
  const ready=state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError;
@@ -954,12 +954,6 @@ function consolidatedFinancePanel(ym){
  <div class="consolidated-finance-total"><small>Cash collected outside the court cashbook</small><strong>${data.collected===null?'—':amount(data.collected)}</strong><p>Session payments + balance top-ups + cafeteria payments + standalone matchmaking receipts. Linked court amounts are recorded in Cafeteria Finances.</p></div>
  <div class="consolidated-finance-total secondary"><small>Matchmaking commissions</small><strong>${amount(data.commissionTotal)}</strong><p>Separate estimated payment obligation, not deducted from cash collected</p></div></div>
  <div class="consolidated-finance-rows">${rows}</div>
- <div class="consolidated-finance-current"><h3>Current account balances</h3>
- ${line('Outstanding private coaching',balances.privateOwed,'Amount customers currently owe')}
- ${line('Outstanding cafeteria accounts',balances.cafeteriaOwed,'Unpaid cafeteria purchases')}
- ${line('Prepaid private client credit',balances.privateCredit,'Credit already added to client accounts')}
- ${line('Prepaid cafeteria credit',balances.cafeteriaCredit,'Credit held for future cafeteria purchases')}
- </div>
  <p class="management-note consolidated-note">Balances show what clients owe or have prepaid today. Payments and deposits are separate from new sales.</p>
  </article>`;
 }
@@ -1004,7 +998,7 @@ function reportsPage(){
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
 <div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
 ${pageWorkspaceTabs('reports')}
-<section class="po-workspace-content po-report-view" data-report-view="compare" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
+<section class="po-workspace-content po-report-view" data-report-view="compare" data-comparison-enabled="${state.reportCompare}" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
 ${state.reportCompare?`<div class="period-control report-compare-control"><div><strong>${icon('calendar')} Compare with ${esc(comparisonTitle)}</strong><small>${weekly?'Choose the Monday of another week':'Choose any other '+(daily?'day':'month')} · Asia/Beirut dates</small></div><div class="report-compare-picker"><button class="btn btn-light" data-action="report-compare-prev" aria-label="Earlier comparison period">${icon('chevronLeft')}</button><input id="report-compare-period" type="${compareInputType}" value="${esc(reportPeriodValue(true))}" max="${compareMax}" aria-label="Comparison period"/><button class="btn btn-light" data-action="report-compare-next" aria-label="Later comparison period" ${shiftedComparison(1)?'':'disabled'}>${icon('chevronRight')}</button></div></div>`:''}
 ${reportComparisonHTML()}</section>
 ${!m?`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
@@ -1014,7 +1008,7 @@ ${daily?'':weekly?`<div class="notice">Past weeks use current member allowances 
 ${clubInsights.reportHTML(start,end)}</section>
 <section class="po-workspace-content po-report-view" data-report-view="operations" ${view==='operations'?'':'hidden'}><section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,'Selected period','gift')}${summaryCard('Other benefit games',m.special,'Selected period','users')}</section><article class="panel"><div class="panel-head"><div><h2>Team member breakdown</h2><p>${title} · ${m.rows.length} members with activity</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Member</th><th>Category</th><th>Games logged</th><th>Free</th><th>Half-price</th><th>${weekly?'Week used':daily?'Daily total':'Monthly total'}</th>${weekly?'<th>Remaining*</th>':''}</tr></thead><tbody>${m.rows.length?m.rows.map(r=>`<tr><td><strong>${esc(r.member.name)}</strong></td><td>${esc(groupLabel(r.member.team_category))}</td><td>${r.played}</td><td>${r.free}</td><td>${r.half}</td><td><strong>${r.used}</strong></td>${weekly?`<td>${r.member.unlimited?'Unlimited':r.remaining}</td>`:''}</tr>`).join(''):`<tr><td colspan="${weekly?7:6}" class="panel-empty">No benefits recorded for this period.</td></tr>`}</tbody></table></div></article>
 <div class="archive-note">${weekly?'* Remaining benefits use current allowances.':'Game counts exclude starting balances.'}</div></section>
-<section class="po-workspace-content po-report-view" data-report-view="accounts" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
+<section class="po-workspace-content po-report-view" data-report-view="accounts" data-print-accounts="${!weekly&&!daily}" ${view==='accounts'?'':'hidden'}>${reportAccountSnapshot()}</section>
 `}`;
 }
 function exportReport(){
