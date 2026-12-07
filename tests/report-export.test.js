@@ -37,20 +37,28 @@ test('Excel is a real OOXML workbook with typed money, freeze panes, filter and 
  assert.match(files['xl/worksheets/sheet2.xml'],/عميل/);
 });
 
-test('comparison-only exports include both exact periods and separate individual Whish payments',async()=>{
+test('standalone reports preserve individual Whish transactions in every period mode; comparisons retain totals and dates',async()=>{
  const t={start:'2026-11-01',end:'2026-11-30',whishDeposits:1250,whishWithdrawals:400,whishTransactions:[{date:'2026-11-02',description:'Court <A>',source:'Court payment',type:'deposit',amountCents:1250},{date:'2026-11-03',description:'Transfer',source:'Manual wallet entry',type:'withdrawal',amountCents:400}]};
  for(const mode of ['daily','weekly','monthly']){
-  const doc={...sample,mode,comparison:{start:t.start,end:t.end},sections:[comparisonSection([{label:'Whish deposits',kind:'money',primary:2000,comparison:1250}],'Selected','Compared'),whishTransactionSection(t,{comparison:true})]};
-  const csv=reportCSV(doc);assert.match(csv,/"Comparison start","Comparison end"/);assert.match(csv,/"2026-11-01","2026-11-30"/);assert.match(csv,/Court <A>/);assert.match(csv,/"Deposit \(USD\)","12.5","USD"/);
+  const ledger=whishTransactionSection(t);
+  const wallet=section('whish','Whish wallet',[col('Movement'),col('Amount','usd')],[['Deposits',12.5],['Withdrawals',4],['Net movement',8.5]]);
+  const single={...sample,mode,sections:[wallet,ledger]};
+  const csv=reportCSV(single);assert.match(csv,/Court <A>/);assert.match(csv,/"Deposit \(USD\)","12.5","USD"/);
+  const files=unzipStored(new Uint8Array(await reportXLSX(single).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Whish transaction details/);assert.match(files['xl/worksheets/sheet2.xml'],/Court &lt;A&gt;/);
+  const metadata={...sample,mode,comparison:{start:t.start,end:t.end}};
+  const overview=comparisonSection([{label:'Whish deposits',kind:'money',primary:2000,comparison:1250}],'Selected','Compared');
+  const doc={...metadata,sections:fullComparisonSections([wallet,ledger],[wallet,ledger],overview,metadata)};
+  assert.deepEqual(doc.sections.map(s=>s.id),['comparison','whish','compared-whish']);
+  const compareCSV=reportCSV(doc);assert.match(compareCSV,/"Comparison start","Comparison end"/);assert.match(compareCSV,/"2026-11-01","2026-11-30"/);assert.match(compareCSV,/Whish deposits/);assert.doesNotMatch(compareCSV,/Court <A>|Whish transaction details|Transfer/);
   assert.match(reportFilename(doc,'pdf'),/-vs-2026-11-01-to-2026-11-30\.pdf$/);
-  const files=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Compared Whish transactions/);assert.match(files['xl/worksheets/sheet2.xml'],/Court &lt;A&gt;/);
+  const compareFiles=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));assert.doesNotMatch(Object.values(compareFiles).join(' '),/Court &lt;A&gt;|Whish transaction details|Compared Whish transactions/);
  }
  const ready={enabled:true,loading:false,primary:{},compared:{},primaryCash:{},comparedCash:{}};
  assert.equal(comparisonExportReady(ready),true);for(const key of ['primary','compared','primaryCash','comparedCash','enabled'])assert.equal(comparisonExportReady({...ready,[key]:null}),false);
  assert.equal(comparisonExportReady({...ready,loading:true}),false);
 });
 
-test('full comparisons include every original section twice except live balances, and item-level deltas',async()=>{
+test('full comparisons include all original sections except detailed Whish ledgers and shared live balances, with item-level deltas',async()=>{
  const metadata={mode:'monthly',start:'2026-12-01',end:'2026-12-31',generated:'now',comparison:{start:'2026-11-01',end:'2026-11-30'}};
  const sections=(v)=>[
   section('summary','Executive summary',[col('Metric'),col('Value','number'),col('Unit')],[['Income',v,'USD']]),
@@ -66,16 +74,16 @@ test('full comparisons include every original section twice except live balances
  ];
  const a=sections(100),b=sections(40),overview=comparisonSection([],'Dec','Nov');
  const result=fullComparisonSections(a,b,overview,metadata),doc={...metadata,sections:result};
- assert.equal(result.filter(s=>s.periodRole?.startsWith('Selected')).length,9);
- assert.equal(result.filter(s=>s.periodRole?.startsWith('Compared')).length,9);
+ assert.equal(result.filter(s=>s.periodRole?.startsWith('Selected')).length,8);
+ assert.equal(result.filter(s=>s.periodRole?.startsWith('Compared')).length,8);
  assert.equal(result.filter(s=>s.id==='accounts').length,1);
  assert.deepEqual(result.find(s=>s.id==='compare-categories').rows.find(r=>r[0]==='Padel · Income').slice(2),[100,40,60,'USD']);
  assert.deepEqual(result.find(s=>s.id==='compare-categories').rows.find(r=>r[0]==='Only selected · Income').slice(2),[10,0,10,'USD']);
  assert.deepEqual(result.find(s=>s.id==='compare-club').rows.find(r=>r[0]==='Missing').slice(2),[null,null,null,'USD']);
- assert.equal(result.find(s=>s.id==='whish-compare').rows[0][0],'Compared entry');
+ assert.ok(!result.some(s=>['whish-details','whish-compare','compared-whish-details'].includes(s.id)));assert.ok(result.some(s=>s.id==='whish')&&result.some(s=>s.id==='compared-whish'));
  assert.equal(result.find(s=>s.id==='compare-matchmaking').rows.length,3);
  assert.ok(selectedSections(doc,['compared-daily']).comparison);
- const csv=reportCSV(doc);assert.match(csv,/Section period/);assert.match(csv,/Selected entry/);assert.match(csv,/Compared entry/);
+ const csv=reportCSV(doc);assert.match(csv,/Section period/);assert.doesNotMatch(csv,/Selected entry|Compared entry/);
  const files=unzipStored(new Uint8Array(await reportXLSX(doc).arrayBuffer()));
  const names=[...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(names).size,names.length);assert.ok(names.every(n=>n.length<=31));
