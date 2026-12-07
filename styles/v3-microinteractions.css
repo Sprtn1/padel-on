@@ -1,0 +1,22 @@
+/* V3.6: bounded interaction feedback. No perpetual motion, no booking geometry changes. */
+@media screen{
+ .po-v3-selection-group{position:relative;isolation:isolate}
+ .po-v3-selection-marker{position:absolute;pointer-events:none;z-index:1;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--v3-accent);transform-origin:top left;opacity:.8}
+ .po-v3-selection-group>button{position:relative;z-index:2}
+ .po-v3-editorial .po-v3-court-track i,.po-v3-editorial .po-benefit-fill{transform-origin:left center}
+ .po-v3-editorial .po-chart-bar{transform-origin:center bottom}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ html[data-theme] .po-v3-bottom-shell :is(.po-mobile-dock-item,.topbar .btn-icon,.smart-search-trigger){transition:scale 120ms ease,background-color 140ms ease,color 140ms ease}
+ html[data-theme] .po-v3-bottom-shell :is(.po-mobile-dock-item,.topbar .btn-icon,.smart-search-trigger):active:not(:disabled){scale:.95}
+ html[data-theme] .po-v3-editorial :is(.private-client-row,.debt-person-item,.quick-link,.po-section-shortcuts button){transition:background-color 160ms ease,box-shadow 160ms ease,scale 120ms ease}
+ html[data-theme] .po-v3-editorial :is(.private-client-row,.debt-person-item,.quick-link,.po-section-shortcuts button):active:not(:disabled){scale:.985}
+ @media(hover:hover) and (pointer:fine){
+  html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item:not(.active):not(:disabled):hover{background:var(--v3-edge)}
+  html[data-theme] .po-v3-editorial :is(.private-client-row,.debt-person-item):not(.selected):hover{background:var(--v3-page)}
+ }
+}
+@media screen and (prefers-reduced-motion:reduce){
+ .po-v3-selection-marker{transition:none!important;animation:none!important}
+}
+@media print{.po-v3-selection-marker{display:none!important}}
