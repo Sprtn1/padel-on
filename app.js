@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -41,7 +41,11 @@ const [
  import(`./lib/mobile-dock.js?v=${assetVersion}`),
  import(`./lib/dashboard-layout.js?v=${assetVersion}`),
  import(`./lib/operational-layout.js?v=${assetVersion}`),
- import(`./lib/form-motion.js?v=${assetVersion}`)
+ import(`./lib/form-motion.js?v=${assetVersion}`),
+ import(`./lib/workspace-renderer.js?v=${assetVersion}`),
+ import(`./lib/motion-engine.js?v=${assetVersion}`),
+ import(`./lib/native-workspace.js?v=${assetVersion}`),
+ import(`./lib/microinteractions.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -57,6 +61,7 @@ const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFin
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
 const {OTHER_RULES,otherBenefitsView,normalizeOtherPlayerInput} = otherBenefitsModule;
 const app=document.getElementById('app');
+const workspaceRenderer=workspaceRendererModule.createWorkspaceRenderer(app);
 let initialViewRendered=false;
 function noteInitialViewRendered(){
  if(initialViewRendered)return;
@@ -69,6 +74,8 @@ const formMotion=formMotionModule.createFormMotionState();
 let modalReturnTarget=null;
 const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
+const directoryScroll=nativeWorkspaceModule.createDirectoryScrollMemory();
+function rememberDirectory(page){if(mobileNavigationViewport.matches&&accountViews[page]==='directory')directoryScroll.save(page,window.scrollY);}
 const orderViews={'order-counter':'catalog','reem-items':'catalog'};
 function orderWorkspace(page,markup){
  const view=orderViews[page];
@@ -86,11 +93,14 @@ function accountViewControls(page,selected){
 }
 function accountViewClass(page,selected){return ' po-account-layout po-account-'+operationalLayoutModule.accountLayoutMode(accountViews[page],Boolean(selected));}
 function focusAccountWorkspace(page,view){
- if(!mobileNavigationViewport.matches)return;
  const selector=page==='debts'?(view==='detail'?'.debt-details':'.debt-directory'):(view==='detail'?'.private-detail':'.private-directory');
  const panel=app.querySelector(selector),heading=panel?.querySelector('h2');
- panel?.scrollIntoView({block:'start',behavior:'instant'});
- if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ if(!mobileNavigationViewport.matches){if(panel&&view==='detail')playMotion(panel,[{opacity:.76},{opacity:1}],microModule.MICRO.account);return;}
+ const saved=view==='directory'?directoryScroll.take(page):undefined;
+ if(saved!==undefined)window.scrollTo({top:saved,behavior:'instant'});
+ else panel?.scrollIntoView({block:'start',behavior:'instant'});
+ if(heading&&saved===undefined){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ if(panel&&view==='detail')playMotion(panel,[{opacity:.78},{opacity:1}],microModule.MICRO.account);
 }
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 let themeStorage=null;
@@ -344,7 +354,7 @@ async function navigateToTab(tab){
  const fromOverlay=mobileMenuOpen||state.globalSearchOpen||Boolean(document.activeElement?.closest('.po-mobile-dock'));
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
- if(tab!==state.tab&&Object.hasOwn(accountViews,tab))accountViews[tab]='directory';
+ if(tab!==state.tab&&Object.hasOwn(accountViews,tab)){accountViews[tab]='directory';directoryScroll.clear(tab);}
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
@@ -424,12 +434,19 @@ function setMobileMenuOpen(open,{restoreFocus=true}={}){
  if(mobileMenuOpen)drawer.querySelector('.mobile-menu-close')?.focus();
  else if(restoreFocus)trigger?.focus();
 }
-mobileNavigationViewport.addEventListener('change',event=>{
- if(!event.matches&&mobileMenuOpen){
-  setMobileMenuOpen(false,{restoreFocus:false});
-  app.querySelector('[data-action="sidebar-toggle"]')?.focus();
- }
-});
+// The shared bottom navigation stays available when resizing between desktop and mobile.
+let drawerGesture=null;
+function gesturePoint(e){return {id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};}
+document.addEventListener('pointerdown',e=>{
+ if(!mobileMenuOpen||!e.isPrimary||e.pointerType==='mouse'||!e.target.closest('.mobile-drawer-header')||e.target.closest('button,a,input'))return;
+ drawerGesture=gesturePoint(e);
+},{passive:true});
+document.addEventListener('pointerup',e=>{
+ if(!drawerGesture)return;
+ const start=drawerGesture;drawerGesture=null;
+ if(mobileMenuOpen&&nativeWorkspaceModule.isDrawerDismissGesture(start,gesturePoint(e)))setMobileMenuOpen(false);
+},{passive:true});
+document.addEventListener('pointercancel',()=>{drawerGesture=null;},{passive:true});
 function toggleDesktopSidebar(){
  // Change layout in place to preserve forms, drafts, and scroll positions.
  sidebarCollapsed=!sidebarCollapsed;
@@ -591,12 +608,14 @@ function updateSyncIndicator(status){
  const info=staffRealtimeModule.syncStatusInfo(status,navigator.onLine!==false);
  const node=app.querySelector('[data-sync-status]');
  if(!node)return;
+ const changed=microModule.statusChanged(node.dataset.syncStatus,info.tone);
  node.dataset.syncStatus=info.tone;node.title=info.detail;node.setAttribute('aria-label',info.label+'. '+info.detail);
  const label=node.querySelector('span');if(label&&label.textContent!==info.label)label.textContent=info.label;
+ if(changed)animateSyncStatus(node);
 }
 function shell(){
  const name=state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections">${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="Mobile sections"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout po-v3-bottom-shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="po-v3-header-brand"><span class="po-v3-brand-mark" aria-hidden="true">P</span><strong>padel on.</strong></div><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace po-v3-editorial ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="All workspaces"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -684,7 +703,13 @@ function dashboardAgenda(){
   }).join('')+'</ol>'+(rows.length>5?'<p class="po-agenda-note">'+(rows.length-5)+' more entries in the timetable.</p>':''):'<p class="po-agenda-empty">No planned reservations or blocks recorded for today.</p>';
  return '<section class="panel po-dashboard-agenda"><div class="panel-head"><div><h2>Today’s court agenda</h2><p>Planned bookings and blocks · start-time order</p></div><button type="button" class="link" data-tab="court-timetable">Full timetable '+icon('arrow')+'</button></div>'+content+'</section>';
 }
-function overviewExtra(quickActions=''){
+function dashboardOccupancy(){
+ const occupancy=dashboardLayoutModule.plannedCourtOccupancy(cafeteriaFinances.dashboardReservations(),today());
+ return '<article class="panel po-v3-occupancy"><div class="panel-head"><div><div class="eyebrow">Court usage</div><h2>Occupancy</h2></div><button class="link" data-tab="court-timetable" aria-label="Open court timetable">'+icon('arrow')+'</button></div>'+
+ (occupancy?'<div class="po-v3-occupancy-body"><div class="po-v3-ring" style="--occupied:'+occupancy.percent+'%" role="img" aria-label="'+occupancy.percent+' percent of planned court capacity occupied"><div><strong>'+occupancy.percent+'%</strong><small>scheduled</small></div></div><div class="po-v3-court-list">'+occupancy.courts.map(c=>'<div class="po-v3-court-row" data-motion-court="'+esc(c.sport+'-'+c.court)+'"><span>'+esc(c.label)+'</span><b>'+c.percent+'%</b><span class="po-v3-court-track"><i style="width:'+c.percent+'%"></i></span></div>').join('')+'</div></div>':'<div class="panel-empty">Today’s court schedule is not available yet.</div>')+
+ '<p class="po-v3-occupancy-note">09:00 to 01:00 · scheduled bookings and blocks, not paid play.</p></article>';
+}
+function overviewExtra(quickActions='',activityPanel=''){
  const todayDate=today(),snapshot=clubFinancialSnapshot(todayDate,'day'),balance=clubBalanceSnapshot();
  const latest=state.privateLoaded&&!state.privateError?validPrivateEntries()
   .filter(e=>e.entry_type==='session'&&e.entry_date===todayDate)
@@ -719,7 +744,9 @@ function overviewExtra(quickActions=''){
  ${overviewMetrics}
  ${quickActions}
  ${clubInsights.overviewHTML()}
+ ${dashboardOccupancy()}
  ${dashboardAgenda()}
+ ${activityPanel}
  <div class="management-panels po-dash-attention">${managementAlertPanel()}${commissions}</div>
  <div class="po-dash-coaching"><div class="management-section-label"><h2>Daily coaching activity</h2></div>${todayPanel}</div>
  </div>`;
@@ -736,7 +763,7 @@ function activityVisualization(){
   const subtitle=[day.team+' team',day.special+' benefits',day.matchmaking+' matchmaking',day.sessions+' training'].join(', ');
   const segments=[['team',day.team],['special',day.special],['matchmaking',day.matchmaking],['sessions',day.sessions]]
    .filter(([,count])=>count>0).map(([kind,count])=>'<i class="po-chart-segment po-chart-'+kind+'" style="flex:'+count+'"></i>').join('');
-  return '<div class="po-chart-day"><div class="po-chart-count">'+day.total+'</div>'+
+  return '<div class="po-chart-day" data-motion-day="'+esc(day.date)+'"><div class="po-chart-count">'+day.total+'</div>'+
    '<div class="po-chart-track"><div class="po-chart-bar" style="height:'+Math.round(day.total/maximum*100)+'%" title="'+esc(day.date+' — '+subtitle)+'" aria-label="'+esc(day.date+' — '+subtitle)+'">'+segments+'</div></div>'+
    '<span>'+weekday+'</span></div>';
  }).join('');
@@ -755,7 +782,7 @@ function benefitUsageMarkup(used,left){
  return `<section class="po-benefit-usage" aria-label="Weekly standard member benefits"><div class="po-benefit-copy"><strong>Weekly benefit usage</strong><small>${used} used · ${left} remaining</small></div><div class="po-benefit-track" role="progressbar" aria-label="Share of used and remaining benefits that have been used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="po-benefit-fill" style="width:${percent}%"></div></div><strong class="po-benefit-percent">${percent}%</strong></section>`;
 }
 function dashboard(){const normal=normalMembers();const used=normal.reduce((n,m)=>n+status(m).used,0),left=normal.reduce((n,m)=>n+status(m).remain,0),empty=normal.filter(m=>status(m).remain===0).length;const recent=recentActivity(6);return `
-${heading('Club operations','Today at PADEL ON','Daily accounts, team benefits and activity in one place.',btn(`${icon('plus')} Quick Match`,'quick-team','btn-primary'))}
+${heading('Club operations','Your club, today.','Daily accounts, team benefits and activity in one place.',btn(`${icon('plus')} Quick Match`,'quick-team','btn-primary'))}
 ${overviewExtra(`<article class="panel po-frost-quick po-dashboard-shortcuts"><div class="panel-head"><div><h2>Shortcuts</h2><p>Frequently used club tools</p></div></div><div class="panel-body quick-list po-frost-quick-grid">${[
  ['court-timetable','Courts','Manage reservations','calendar','tab'],
  ['cafeteria-finances','Cashbook','Open daily ledger','coins','tab'],
@@ -765,11 +792,11 @@ ${overviewExtra(`<article class="panel po-frost-quick po-dashboard-shortcuts"><d
  ['add-nazih','Matchmaking','Log revenue','activity','action'],
  ['other','Benefits','Player eligibility','gift','tab'],
  ['settings','Settings','Management tools','settings','tab']
- ].filter(([key,,, ,kind])=>kind==='action'||canAccessTab(key,state.staff?.role)).map(([key,label,description,glyph,kind])=>'<button type="button" class="quick-link" data-'+kind+'="'+key+'" aria-label="'+esc(label+': '+description)+'"><i class="po-shortcut-icon">'+icon(glyph)+'</i><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span></button>').join('')}</div></article>`)}
+ ].filter(([key,,, ,kind])=>kind==='action'||canAccessTab(key,state.staff?.role)).map(([key,label,description,glyph,kind])=>'<button type="button" class="quick-link" data-'+kind+'="'+key+'" aria-label="'+esc(label+': '+description)+'"><i class="po-shortcut-icon">'+icon(glyph)+'</i><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span></button>').join('')}</div></article>`,activityVisualization())}
 <div class="management-section-label po-week-label"><h2>Team benefits this week</h2><span>${weekLabel(today())} · weekly reset</span></div>
 <section class="summary po-dashboard-weekly">${summaryCard('Active team members',state.members.filter(m=>m.active).length,'','users',true)}${summaryCard('Benefits used',used,'This week · standard members','activity')}${summaryCard('Benefits remaining',left,'Available this week','gift')}${summaryCard('Allowances exhausted',empty,'Members with 0 remaining','shield')}</section>
 ${benefitUsageMarkup(used,left)}
-<section class="two-col po-frost-activity-grid">${activityVisualization()}<article class="panel"><div class="panel-head"><div><h2>Recent game activity</h2><p>Last 30 days · latest first</p></div><button class="link" data-tab="activity">View all ${icon('arrow')}</button></div><div class="panel-body">${recent.length?recent.map(a=>`<div class="activity-line"><div class="activity-avatar">${esc(initials(a.names.split(',')[0]))}</div><div class="activity-copy"><strong>${esc(a.names)}</strong><small>${esc(a.type)}</small></div><span class="small-date">${niceDay(a.date)}</span></div>`).join(''):`<div class="empty-prompt">${icon('calendar')}<strong>No new games yet</strong><span>Recorded games will appear here.</span></div>`}</div></article></section>`}
+<section class="po-v3-recent-workspace"><article class="panel"><div class="panel-head"><div><h2>Recent game activity</h2><p>Last 30 days · latest first</p></div><button class="link" data-tab="activity">View all ${icon('arrow')}</button></div><div class="panel-body">${recent.length?recent.map(a=>`<div class="activity-line"><div class="activity-avatar">${esc(initials(a.names.split(',')[0]))}</div><div class="activity-copy"><strong>${esc(a.names)}</strong><small>${esc(a.type)}</small></div><span class="small-date">${niceDay(a.date)}</span></div>`).join(''):`<div class="empty-prompt">${icon('calendar')}<strong>No new games yet</strong><span>Recorded games will appear here.</span></div>`}</div></article></section>`}
 function teamCategoryOptions(){return '<option value=all>All teams</option>'+TEAM_GROUPS.map(([id,name])=>'<option value='+id+(state.teamCategoryFilter===id?' selected':'')+'>'+esc(name)+'</option>').join('');}
 function groupedMemberCards(members,selected){let out='';for(const [key,label] of TEAM_GROUPS){if(state.teamCategoryFilter!=='all'&&state.teamCategoryFilter!==key)continue;const group=members.filter(m=>(m.team_category||'team')===key);if(!group.length)continue;out+='<section class=team-category-section><div class=team-category-heading><h2>'+esc(label)+'</h2><span>'+group.length+' members</span></div><div class=member-grid>'+group.map(m=>memberCard(m,selected)).join('')+'</div></section>';}return out||`<div class="empty-prompt team-empty-state">${icon('users')}<strong>No members match the current filters</strong><span>Clear the search or choose All members to see the full roster.</span></div>`;}
 function teamPage(){
@@ -1104,7 +1131,7 @@ function debtPage(){
  const filters=`<div class="debt-filter-controls"><label class="search">${icon('search')}<input id="debt-search" autocomplete="off" placeholder="Find a person…" value="${esc(state.debtSearch)}"/></label><select id="debt-filter" class="select" aria-label="Debt status"><option value="all" ${state.debtFilter==='all'?'selected':''}>All people</option><option value="open" ${state.debtFilter==='open'?'selected':''}>Unpaid</option><option value="credit" ${state.debtFilter==='credit'?'selected':''}>Prepaid credit</option><option value="settled" ${state.debtFilter==='settled'?'selected':''}>Paid in full</option></select></div>`;
  const directory=`<article class="panel debt-directory"><div class="panel-head"><div><h2>Cafeteria accounts</h2><p>${open.length} unpaid · ${all.length} total</p></div></div>${filters}<div class="debt-people-list">${displayed.map(p=>{
  const remaining=debtOutstanding(p.id);
- return `<button class="debt-person-item ${selected?.id===p.id?'selected':''}" data-action="debt-select-person" data-id="${p.id}"><div><strong>${esc(p.name)}</strong>${p.active?'':tag('Inactive','amber')}</div><span class="debt-person-sub">${remaining>0?'Remaining to pay':remaining<0?'Prepaid credit':'Paid in full'}</span><b class="${remaining>0?'debt-owing':'debt-clear'}">${remaining<0?amount(-remaining)+' credit':amount(remaining)}</b></button>`;
+ return `<button class="debt-person-item ${selected?.id===p.id?'selected':''}" data-action="debt-select-person" data-id="${p.id}"><span class="po-v3-account-avatar" aria-hidden="true">${esc(initials(p.name))}</span><div><strong>${esc(p.name)}</strong>${p.active?'':tag('Inactive','amber')}</div><span class="debt-person-sub">${remaining>0?'Remaining to pay':remaining<0?'Prepaid credit':'Paid in full'}</span><b class="${remaining>0?'debt-owing':'debt-clear'}">${remaining<0?amount(-remaining)+' credit':amount(remaining)}</b></button>`;
  }).join('')||'<div class="panel-empty">No matching people.</div>'}</div></article>`;
  if(!selected)return `${header}${metrics}${daily}<div class="debt-layout">${directory}<article class="panel"><div class="empty-prompt"><strong>No cafeteria accounts yet</strong><span>Add someone along with their starting debt to begin.</span>${btn(`${icon('plus')} Add First Person`,'debt-new-person','btn-primary')}</div></article></div>`;
  const balance=debtOutstanding(selected.id);
@@ -1311,7 +1338,7 @@ function privateClientsPage(){
 
  const clientButtons=rows.map(c=>{
   const balance=privateClientBalance(c);
-  return `<button type="button" class="private-client-row ${selected?.id===c.id?'selected':''}" data-action="private-select-client" data-id="${c.id}"><div class="private-client-heading"><strong>${esc(c.name)}</strong>${c.active?'':tag('Inactive','gray')}</div><small>${esc(c.client_code||'No ID assigned')}</small><span class="private-client-balance ${balance<0?'negative':''}">${privateBalanceLabel(balance)}</span></button>`;
+  return `<button type="button" class="private-client-row ${selected?.id===c.id?'selected':''}" data-action="private-select-client" data-id="${c.id}"><span class="po-v3-account-avatar" aria-hidden="true">${esc(initials(c.name))}</span><div class="private-client-heading"><strong>${esc(c.name)}</strong>${c.active?'':tag('Inactive','gray')}</div><small>${esc(c.client_code||'No ID assigned')}</small><span class="private-client-balance ${balance<0?'negative':''}">${privateBalanceLabel(balance)}</span></button>`;
  }).join('')||'<div class="panel-empty">No matching clients.</div>';
  const panel=`<article class="panel private-directory"><div class="panel-head"><div><h2>Clients</h2><p>${rows.length} shown · ${active.length} active${state.privateListFilter==='owing'?' · outstanding balances only':state.privateListFilter==='credit'?' · credit balances only':''}</p></div></div>${search}<div class="private-client-list">${clientButtons}</div></article>`;
  if(!selected){
@@ -1357,7 +1384,7 @@ function financePage(){
  return `${heading('Matchmaking / commissions','Revenue & Commission',`Monthly revenue and commissions for ${esc(person.name)}.`,btn(`${icon('plus')} Add Matchmaking Game`,'add-nazih','btn-primary')+btn(`${icon('download')} Export CSV`,'export-finance','btn-light'))}
  <div class="matchmaker-switch"><div class="matchmaker-switch-label">Select matchmaker</div><div class="matchmaker-tabs" role="group" aria-label="Choose matchmaking person">${tabs}</div></div>
  ${incomplete}
- <div class="toolbar"><div class="inline-info">${tag(commissionModeLabel(person),'gray')}${state.staff?.role==='admin'?btn('Edit Commission','edit-matchmaker-commission','btn-light',`data-id="${esc(person.id)}"`):''}</div></div>
+ <div class="toolbar po-v3-commission-controls"><div class="inline-info">${tag(commissionModeLabel(person),'gray')}${state.staff?.role==='admin'?btn('Edit Commission','edit-matchmaker-commission','btn-light',`data-id="${esc(person.id)}"`):''}</div></div>
  <div class="toolbar"><div class="money-note">Matchmaking game amounts · full court total, Cash + Whish combined · ${esc(person.name)}</div><div class="month-control"><button data-action="prev-month" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(state.month)}</strong><button data-action="next-month" ${state.month>=monthKey(today())?'disabled':''} title="Next month" aria-label="Next month">${icon('chevronRight')}</button></div></div>
  <section class="finance-grid four-up matchmaking-streak-grid">${summaryCard('Revenue collected',amount(f.total),esc(person.name)+' · this month','wallet',true)}${summaryCard('Commission this month',amount(f.fee),'Sum of each game’s applicable rate','coins')}${payableCommissionCard(state.month,person)}${summaryCard('Current commission',currentRate+'%',fixed?'Rate applicable today · per matchmaker':('Streak: '+streak.currentStreak+' day'+(streak.currentStreak===1?'':'s')+' · '+(streak.continuesToday?(streak.lastActiveDay===today()?'Active today':'Can continue today'):'Starts again on next game')),'spark')}</section>
  ${commissionSettlementPanel(state.month,person)}
@@ -1460,9 +1487,26 @@ function enhanceResponsiveTables(root){
 }
 // Lively UI: stagger real components on navigation, not polling. Keep values and court geometry intact.
 let lastAnimatedContentReady=false,dashboardChartAnimated=false,dashboardChartObserver=null;
-function playMotion(node,frames,duration,delay=0){
- if(!node||typeof node.animate!=='function')return;
- return node.animate(frames,{duration,delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionEngine=motionEngineModule.createMotionEngine({reduced:()=>reducedMotion.matches});
+const {MOTION,entryFrames,staggerDelay,routeMotionAllowed,updateRailMarker}=motionEngineModule;
+function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}
+function animateSyncStatus(node){if(document.hidden)return;playMotion(node?.querySelector('i'),[{opacity:.4,scale:'.7'},{opacity:1,scale:'1'}],microModule.MICRO.status);}
+reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)motionEngine.cancelAll();});
+let markerFrame=0;
+function scheduleRailMarker(){
+ cancelAnimationFrame(markerFrame);
+ markerFrame=requestAnimationFrame(()=>{markerFrame=0;updateRailMarker(app);});
+}
+window.addEventListener('resize',scheduleRailMarker,{passive:true});
+let selectionResizeFrame=0;
+window.addEventListener('resize',()=>{cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=requestAnimationFrame(()=>microModule.syncSelectionMarkers(app.querySelector('.workspace'),null,{enabled:false}));},{passive:true});
+const railResize=typeof ResizeObserver==='function'?new ResizeObserver(scheduleRailMarker):null;
+let observedRail=null;
+function syncRailMarker(){
+ const rail=app.querySelector('.sidebar .menu');
+ if(rail!==observedRail){railResize?.disconnect();observedRail=rail;if(rail)railResize?.observe(rail);}
+ updateRailMarker(app);
 }
 const dashboardMotion=dashboardMotionModule.createDashboardMotion({play:playMotion});
 const interactionMotion=interactionMotionModule.createInteractionMotion({play:playMotion});
@@ -1470,14 +1514,14 @@ function beginResultInteraction(event){
  if(!state.staff||state.modal||state.globalSearchOpen||mobileMenuOpen)return;
  interactionMotion.begin(event,app.querySelector('.workspace'),document.activeElement);
 }
-function animateWorkspaceEntry(animateNavigation=false){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+function animateWorkspaceEntry(){
+ if(reducedMotion.matches)return;
  const workspace=app.querySelector('.workspace');
  if(!workspace)return;
  const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
  // Never apply a transform to booking lanes, drag targets, fixed actions or payment tables.
  const selectors=operational?'.heading-row,.cafe-datebar,.cafe-scheduler-toolbar,.cafe-summary>article':
-  '.heading-row,.management-section-label,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.member-card,.other-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel,.private-directory,.private-detail,.private-daily-panel,.debt-directory,.debt-details,.debt-daily-panel,.cpay-card,.cpay-form,.inv-editor,.inv-table-panel,.tm-browser-card,.tm-workspace-panel,.order-lists-box,.report-comparison-panel,.consolidated-finance-panel';
+  '.heading-row,.management-section-label,.quick-link,.summary-card,.club-insight-metrics>article,.management-panels>.panel,.po-frost-activity-grid>.panel,.po-v3-occupancy,.po-activity-panel,.member-card,.other-card,.ob-mobile-card,.settings-box,.order-metric,.period-control,.matchmaker-switch,.workspace > .panel,.private-directory,.private-detail,.private-daily-panel,.debt-directory,.debt-details,.debt-daily-panel,.cpay-card,.cpay-form,.inv-editor,.inv-table-panel,.tm-browser-card,.tm-workspace-panel,.order-lists-box,.report-comparison-panel,.consolidated-finance-panel';
  const candidates=[...workspace.querySelectorAll(selectors)].filter(node=>!node.closest('.cafe-timeboard,.cafe-scheduler-overlay,.modal,.global-search-dialog')&&!node.matches('.po-frost-quick')&&node.getBoundingClientRect().top<window.innerHeight+160);
  // Animate the outer surface only when a selected component contains another selected component.
  const selected=new Set(candidates);
@@ -1488,9 +1532,8 @@ function animateWorkspaceEntry(animateNavigation=false){
   // and the entrance never blocks input or changes booking dimensions.
   if(node.contains(document.activeElement))return;
   const stationary=heading||operational;
-  const frames=stationary?[{opacity:.82},{opacity:1}]:
-   [{opacity:.76,transform:'translateY(9px)'},{opacity:1,transform:'none'}];
-  const animation=playMotion(node,frames,stationary?220:340,Math.min(index*24,120));
+  const frames=entryFrames({stationary:operational,title:heading&&!operational});
+  const animation=playMotion(node,frames,stationary?MOTION.title:MOTION.page,staggerDelay(index));
   // A keyboard or pointer interaction ends the cosmetic animation immediately.
   if(animation){
    const finish=()=>{animation.cancel();cleanup();};
@@ -1500,12 +1543,7 @@ function animateWorkspaceEntry(animateNavigation=false){
    animation.finished.then(cleanup,cleanup);
   }
  });
- if(animateNavigation){
-  for(const active of app.querySelectorAll('.sidebar .nav-item.active,.mobile-drawer-links .nav-item.active')){
-   active.classList.add('po-fluid-nav-arrived');
-   playMotion(active.querySelector('svg'),[{transform:'scale(.85)',opacity:.8},{transform:'scale(1.08)',opacity:1,offset:.65},{transform:'none',opacity:1}],300);
-  }
- }
+
 }
 function observeDashboardChart(){
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;
@@ -1535,6 +1573,7 @@ function render(){
     ((state.tab==='cafeteria-finances'&&cafeteriaFinances.isTimetableMounted())||
      (state.tab==='court-timetable'&&cafeteriaFinances.schedulerMounted())))return;
  const pageChanged=lastRenderedTab!==state.tab;
+ if(pageChanged)motionEngine.beginRoute(state.tab);
  formMotion.begin(state.modal);
  const html=shell();
  // Ignore identical poll results rather than replacing the whole DOM.
@@ -1543,9 +1582,10 @@ function render(){
  const hadSearch=Boolean(app.querySelector('.global-search-layer'));
  const previousModal=lastRenderedModal;
  const interactionTicket=interactionMotion.take();
- const previousDockIndex=lastRenderedTab===null?null:mobileDockModule.mobileDockIndex(lastRenderedTab);
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
+ const oldSync=app.querySelector('[data-sync-status]')?.dataset.syncStatus;
+ const microBefore=pageChanged||reducedMotion.matches||document.hidden||state.modal||state.globalSearchOpen||mobileMenuOpen?null:microModule.captureMicroState(app.querySelector('.workspace'));
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
@@ -1553,38 +1593,39 @@ function render(){
  const cursor=searchFocus?document.activeElement.selectionStart:null;
  const scroll=lastRenderedTab===state.tab?
   scrollPreservation.captureScrollPosition(app,window):null;
- app.innerHTML=html;
+ const regionChanges=workspaceRenderer.render(html,{forceModal:previousModal!==state.modal});
+ motionEngine.sweep();
  noteInitialViewRendered();
- enhanceResponsiveTables(app);
+ if(regionChanges.workspaceChanged)enhanceResponsiveTables(app.querySelector('.workspace'));
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;lastRenderedModal=state.modal;
- const navigationChanged=pageChanged&&!autoRefreshRunning;
- const motionAllowed=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const motionAllowed=!reducedMotion.matches;
+ const navigationChanged=routeMotionAllowed({changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted});
  const overlayEntries=overlayMotionModule.overlayEntryFlags({previousModal,nextModal:state.modal,hadModal,hadSearch,searchOpen:state.globalSearchOpen,autoRefresh:autoRefreshRunning,motionAllowed});
- if(overlayEntries.modal)app.querySelector('#modal-root > .modal-backdrop')?.classList.add('po-overlay-enter');
- if(overlayEntries.search)app.querySelector('.global-search-layer')?.classList.add('po-overlay-enter');
- navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:navigationChanged&&motionAllowed});
- if(navigationChanged&&motionAllowed&&mobileNavigationViewport.matches&&!mobileMenuOpen&&!state.globalSearchOpen&&!state.modal&&previousDockIndex!==null){
-  const dock=app.querySelector('.po-mobile-dock');
-  const indicator=dock?.querySelector('.po-mobile-dock-indicator');
-  const offset=(previousDockIndex-mobileDockModule.mobileDockIndex(state.tab))*(dock?.clientWidth||0)/5;
-  if(indicator&&offset)playMotion(indicator,[{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],280);
+ const overlayFrames=[{opacity:.86,translate:mobileNavigationViewport.matches?'0 16px':'0 8px'},{opacity:1,translate:'0 0'}];
+ if(overlayEntries.modal)playMotion(app.querySelector('#modal-root > .modal-backdrop > .modal'),overlayFrames,MOTION.overlay);
+ if(overlayEntries.search){
+  playMotion(app.querySelector('.global-search-layer > .global-search-dialog'),overlayFrames,MOTION.overlay);
+  playMotion(app.querySelector('.global-search-backdrop'),[{opacity:.45},{opacity:1}],180);
  }
+ navigationMotion.restoreNavigation(app,navigationSnapshot,{animate:false});
+ syncRailMarker();
  if(navigationChanged&&motionAllowed&&oldTitle){
   const title=app.querySelector('.topbar-main');
   if(title&&title.textContent!==oldTitle&&!pageFocus&&!state.globalSearchOpen&&!mobileMenuOpen)
-   playMotion(title,[{opacity:.75,translate:'0 4px'},{opacity:1,translate:'none'}],240);
+   playMotion(title,entryFrames({title:true}),MOTION.title);
  }
  if(pageChanged){lastAnimatedContentReady=false;dashboardChartAnimated=false;dashboardMotion.reset();}
- if(pageChanged&&!autoRefreshRunning){
-  if(motionAllowed&&state.tab==='dashboard')app.querySelector('.workspace[data-page="dashboard"] > .heading-row')?.classList.add('po-fluid-hero-enter');
-  animateWorkspaceEntry(true);
- }
+ if(navigationChanged)animateWorkspaceEntry();
  // The fast-loading shell can arrive before shared records. Give the real first view its own reveal.
- if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady)animateWorkspaceEntry();
+ if(!autoRefreshRunning&&!pageChanged&&initialSharedDataReady&&!lastAnimatedContentReady&&regionChanges.workspaceChanged)animateWorkspaceEntry();
  if(initialSharedDataReady)lastAnimatedContentReady=true;
  if(scroll)scrollPreservation.restoreScrollPosition(app,window,scroll);
+ const microAllowed=motionAllowed&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen&&!document.hidden;
+ microModule.applyMicroChanges(app.querySelector('.workspace'),microBefore,{play:playMotion,enabled:microAllowed,animateSelection:!autoRefreshRunning});
+ const syncNode=app.querySelector('[data-sync-status]');
+ if(microModule.statusChanged(oldSync,syncNode?.dataset.syncStatus))animateSyncStatus(syncNode);
  if(!pageChanged&&!autoRefreshRunning&&!state.modal&&!state.globalSearchOpen&&!mobileMenuOpen){
   const workspace=app.querySelector('.workspace');
   interactionMotion.finish(interactionTicket,workspace,{animate:motionAllowed,restoreFocus:id=>{
@@ -1593,8 +1634,8 @@ function render(){
   }});
  }
  if(pageChanged)interactionMotion.reset();
- if(!autoRefreshRunning)observeDashboardChart();
- else {dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
+ if(!autoRefreshRunning&&(regionChanges.workspaceChanged||!dashboardChartObserver))observeDashboardChart();
+ else if(autoRefreshRunning){dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
  dashboardMotion.observe(app.querySelector('.workspace[data-page="dashboard"]'),{enabled:motionAllowed&&!autoRefreshRunning&&!state.globalSearchOpen&&!mobileMenuOpen});
  if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
  else if(overlayFocus>=0){
@@ -1856,12 +1897,14 @@ function closeModal({force=false,restoreFocus=true}={}){
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
  formMotion.reset();modalReturnTarget=null;
- accountViews.debts='directory';accountViews['private-clients']='directory';
+ accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
  searchOwner='';searchRecent=[];searchOpened=[];clearHistoricalSearch({cache:true});
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
+ motionEngine.reset();cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=0;railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
+ workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
@@ -2402,7 +2445,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   document.getElementById('debt-account-details')?.scrollIntoView({behavior:'smooth',block:'start'});break;
  case 'debt-retry':await loadDebtData();break;
  case 'debt-new-person':if(!state.debtLoaded||state.debtError)throw Error('Cafeteria debt records are unavailable. Try refreshing.');openModal('debt-person');break;
- case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
+ case 'debt-select-person':if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Person not found.');rememberDirectory('debts');state.debtSelected=id;accountViews.debts='detail';render();focusAccountWorkspace('debts','detail');break;
  case 'order-workspace-view':{
   if(!Object.hasOwn(orderViews,state.tab)||!['catalog','message'].includes(target.dataset.view)||!canUseOrderLists())break;
   const view=target.dataset.view;
@@ -2420,6 +2463,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
+  if(target.dataset.view==='detail')rememberDirectory(state.tab);
   accountViews[state.tab]=target.dataset.view;render();focusAccountWorkspace(state.tab,target.dataset.view);break;
  }
  case 'debt-edit-person':if(!state.debtSelected)throw Error('Select a person.');openModal('debt-person',null,{personId:state.debtSelected});break;
@@ -2475,7 +2519,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'private-retry':await loadPrivateClients();break;
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
- case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
+ case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');

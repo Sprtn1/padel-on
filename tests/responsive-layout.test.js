@@ -8,7 +8,7 @@ test('Known transaction tables get adaptive card labels without altering the led
  assert.match(app,/\.private-daily-table,\.debt-daily-table/);
  assert.match(app,/\.po-mobile-cell-value/);
  assert.match(app,/while\(cell\.firstChild\)value\.appendChild\(cell\.firstChild\)/);
- assert.match(app,/enhanceResponsiveTables\(app\)/);
+ assert.match(app,/if\(regionChanges\.workspaceChanged\)enhanceResponsiveTables\(app\.querySelector\('\.workspace'\)\)/);
  assert.match(app,/data-table po-overview-sessions/);
 });
 test('Desktop tables and tournament payment scroll retain their borders and native operations',()=>{
