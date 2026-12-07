@@ -41,10 +41,11 @@ test('Sidebar toggle never rerenders financial forms or changes navigation state
  const boot=read('../bootstrap.js');
  assert.match(app,/data-action="sidebar-toggle"/);
  assert.match(app,/aria-controls="sidebar-menu"/);
- assert.match(app,/class="app-layout \$\{sidebarCollapsed\?'sidebar-collapsed':''\}"/);
+ assert.match(app,/class="app-layout po-v3-bottom-shell \$\{sidebarCollapsed\?'sidebar-collapsed':''\}"/);
  assert.match(app,/layout\.classList\.toggle\('sidebar-collapsed',sidebarCollapsed\)/);
  assert.match(app,/case 'sidebar-toggle':toggleDesktopSidebar\(\);break;/);
- const toggle=app.slice(app.indexOf('function toggleDesktopSidebar()'),app.indexOf('function globalSearchCandidates()'));
+ const toggle=app.slice(app.indexOf('function toggleDesktopSidebar()'),app.indexOf('let searchCategory='));
+ assert.match(read('../styles/v3-native-workspace.css'),/\.po-v3-bottom-shell>\.sidebar\{display:none!important\}/);
  assert.doesNotMatch(toggle,/\brender\(/);
  assert.match(boot,/styles\/interface-polish\.css/);
  assert.match(css,/\.sidebar-collapsed \.sidebar:is\(:hover,:has\(\.nav-item:focus-visible\)\)/);
