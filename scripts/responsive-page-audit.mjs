@@ -86,7 +86,12 @@ try{
      }
      await idInput.fill('131');
      assert.equal(await idInput.evaluate(el=>el.checkValidity()),true);
+     // This fixture deliberately edits the form: acknowledge the unsaved-change confirmation.
+     const acceptDiscard=async dialog=>{assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/discard unsaved changes/i);await dialog.accept();};
+     page.once('dialog',acceptDiscard);
      await page.locator('#modal-root .modal-close').click();
+     await page.locator('#modal-root .modal').waitFor({state:'hidden',timeout:5000});
+     page.off('dialog',acceptDiscard);
     }
     await page.waitForTimeout(90);
     const issues=await page.evaluate(({key,view})=>{
