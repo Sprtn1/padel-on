@@ -17,7 +17,8 @@ test('editorial motion follows workspace styles, precedes the brand color lock a
 test('navigation entry animations cover operational modules without repeating on polling',()=>{
  const app=read('app.js');
  for(const name of ['private-directory','debt-directory','cpay-card','inv-editor','tm-browser-card','other-card','report-comparison-panel']) assert.ok(app.includes('.'+name));
- assert.match(app,/if\(pageChanged&&!autoRefreshRunning\)\{[^{}]*animateWorkspaceEntry\(true\);/);
+ assert.match(app,/if\(navigationChanged\)animateWorkspaceEntry\(\);/);
+ assert.match(app,/routeMotionAllowed\(\{changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted\}\)/);
  assert.match(app,/const selected=new Set\(candidates\)/);
  assert.match(app,/node\.closest\('\.cafe-timeboard,\.cafe-scheduler-overlay/);
 });
