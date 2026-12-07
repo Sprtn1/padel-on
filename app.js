@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -41,7 +41,8 @@ const [
  import(`./lib/mobile-dock.js?v=${assetVersion}`),
  import(`./lib/dashboard-layout.js?v=${assetVersion}`),
  import(`./lib/operational-layout.js?v=${assetVersion}`),
- import(`./lib/form-motion.js?v=${assetVersion}`)
+ import(`./lib/form-motion.js?v=${assetVersion}`),
+ import(`./lib/workspace-renderer.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -57,6 +58,7 @@ const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFin
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
 const {OTHER_RULES,otherBenefitsView,normalizeOtherPlayerInput} = otherBenefitsModule;
 const app=document.getElementById('app');
+const workspaceRenderer=workspaceRendererModule.createWorkspaceRenderer(app);
 let initialViewRendered=false;
 function noteInitialViewRendered(){
  if(initialViewRendered)return;
@@ -1553,9 +1555,9 @@ function render(){
  const cursor=searchFocus?document.activeElement.selectionStart:null;
  const scroll=lastRenderedTab===state.tab?
   scrollPreservation.captureScrollPosition(app,window):null;
- app.innerHTML=html;
+ const regionChanges=workspaceRenderer.render(html,{forceModal:previousModal!==state.modal});
  noteInitialViewRendered();
- enhanceResponsiveTables(app);
+ if(regionChanges.workspaceChanged)enhanceResponsiveTables(app.querySelector('.workspace'));
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;lastRenderedModal=state.modal;
@@ -1568,7 +1570,7 @@ function render(){
  if(navigationChanged&&motionAllowed&&mobileNavigationViewport.matches&&!mobileMenuOpen&&!state.globalSearchOpen&&!state.modal&&previousDockIndex!==null){
   const dock=app.querySelector('.po-mobile-dock');
   const indicator=dock?.querySelector('.po-mobile-dock-indicator');
-  const offset=(previousDockIndex-mobileDockModule.mobileDockIndex(state.tab))*(dock?.clientWidth||0)/5;
+  const offset=(previousDockIndex-mobileDockModule.mobileDockIndex(state.tab))*(dock?.clientWidth||0)/mobileDockModule.MOBILE_DOCK_COUNT;
   if(indicator&&offset)playMotion(indicator,[{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],280);
  }
  if(navigationChanged&&motionAllowed&&oldTitle){
@@ -1593,7 +1595,7 @@ function render(){
   }});
  }
  if(pageChanged)interactionMotion.reset();
- if(!autoRefreshRunning)observeDashboardChart();
+ if(!autoRefreshRunning&&(regionChanges.workspaceChanged||!dashboardChartObserver))observeDashboardChart();
  else {dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
  dashboardMotion.observe(app.querySelector('.workspace[data-page="dashboard"]'),{enabled:motionAllowed&&!autoRefreshRunning&&!state.globalSearchOpen&&!mobileMenuOpen});
  if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
@@ -1862,6 +1864,7 @@ function renderAuth(message=''){
  markMatchHistoryDirty(true,true);
  const animateLogin=!message&&!app.querySelector('.po-frost-auth');
  dashboardChartObserver?.disconnect();dashboardChartObserver=null;dashboardChartAnimated=false;lastAnimatedContentReady=false;dashboardMotion.reset();
+ workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
