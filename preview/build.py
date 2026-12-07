@@ -1,4 +1,4 @@
-"""Publish both V3.1 design and V3.5 real-app preview, with no production access."""
+"""Publish both V3.1 design and V3.6 real-app preview, with no production access."""
 from pathlib import Path
 import re
 import shutil
@@ -25,7 +25,7 @@ html=html.replace('<head>','<head>\n'+policy,1)
 (dest/'index.html').write_text(html,encoding='utf-8')
 (dest/'v3').mkdir()
 (dest/'v3/index.html').write_text(html,encoding='utf-8')
-# V3.5 runs the existing operational pages with the new region renderer.
+# V3.6 runs the existing operational pages with the new region renderer.
 app=dest/'app';app.mkdir()
 for name in ('assets','styles','lib','vendor'):
     src=root/name
@@ -40,8 +40,8 @@ for asset in re.findall(r"['\"]\./([^'\"]+\.css)['\"]",(app/'bootstrap.js').read
 p=app/'index.html';page=p.read_text()
 page,n=re.subn(r'connect-src [^;]+;', "connect-src 'none';",page);assert n==1
 revision=subprocess.check_output(['git','rev-parse','--short','HEAD'],cwd=root,text=True).strip()
-page=page.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:8px;text-align:center;font:600 12px system-ui">V3.5 '+revision+' | Read-only demo | Login: demo@example.invalid / preview</div>\n  <div id="app">')
-page=page.replace('PADEL ON · Management','PADEL ON | V3.5 staging')
+page=page.replace('<div id="app">','<div role="note" style="background:#173b30;color:#fff;padding:8px;text-align:center;font:600 12px system-ui">V3.6 '+revision+' | Read-only demo | Login: demo@example.invalid / preview</div>\n  <div id="app">')
+page=page.replace('PADEL ON · Management','PADEL ON | V3.6 staging')
 page,n=re.subn(r'(src="\./bootstrap\.js\?v=)[^"]+',lambda m:m.group(1)+revision,page);assert n==1
 page=page.replace('; upgrade-insecure-requests','')
 p.write_text(page)
@@ -53,11 +53,11 @@ for file in dest.rglob('*'):
         data=file.read_text(errors='ignore')
         for secret in hosts+keys:
             if secret and secret in data: raise RuntimeError(f'Production configuration in {file.relative_to(dest)}')
-for name in ('app.js','lib/workspace-renderer.js','lib/motion-engine.js','lib/native-workspace.js','lib/dashboard-layout.js','lib/club-finance-insights.js','lib/mobile-dock.js','lib/api.js','lib/staff-realtime.js'):
+for name in ('app.js','lib/workspace-renderer.js','lib/motion-engine.js','lib/microinteractions.js','lib/native-workspace.js','lib/dashboard-layout.js','lib/club-finance-insights.js','lib/mobile-dock.js','lib/api.js','lib/staff-realtime.js'):
     subprocess.run(['node','--check',str(app/name)],check=True)
-subprocess.run(['node','--test','tests/mobile-dock.test.js','tests/motion-engine.test.js','tests/native-workspace.test.js','tests/desktop-workspaces.test.js'],cwd=root,check=True)
+subprocess.run(['node','--test','tests/mobile-dock.test.js','tests/motion-engine.test.js','tests/native-workspace.test.js','tests/desktop-workspaces.test.js','tests/microinteractions.test.js'],cwd=root,check=True)
 # Serve self-contained browser identity tests alongside the actual app.
 for name in ('renderer-test.html','renderer-test.js'):
     source=root/'preview'/name
     if source.exists(): shutil.copy2(source,app/name)
-print('V3.5 isolated application and V3.1 reference built. Syntax, dock, motion and native and desktop workspace tests, and production-config isolation passed.')
+print('V3.6 isolated application and V3.1 reference built. Syntax, dock, motion, native, desktop and microinteraction tests, and production-config isolation passed.')
