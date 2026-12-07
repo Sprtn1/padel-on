@@ -147,7 +147,7 @@ test('Export rows include period finances and Whish separately, without rounding
  assert.deepEqual(insights.csvRows('2026-09-01','2026-09-30'),[]);
 });
 
-test('Whish detail retains each saved transaction, source, exact amount, and date filter without extra reads',async()=>{
+test('Whish reports group repeated descriptions, keep exact totals and filter dates without extra reads',async()=>{
  const data=sample(),calls=[];
  data.whish=[
   {id:'b',entry_date:start,entry_type:'deposit',name:'Court <A>',amount_cents:1250,source_court_split_id:'split',created_at:start+'T11:00:00Z'},
@@ -164,8 +164,35 @@ test('Whish detail retains each saved transaction, source, exact amount, and dat
  assert.equal(t.whishDeposits,2724);assert.equal(t.whishWithdrawals,250);assert.equal(t.whishNet,2474);assert.equal(t.recordedIncome,3400);
  assert.equal(t.whishTransactions.find(e=>e.id==='b').source,'Court payment');
  assert.equal(t.whishTransactions.find(e=>e.id==='d').source,'Private session / top-up');
- const html=tool.reportHTML(start,end);assert.match(html,/Whish transaction details/);assert.match(html,/Court &lt;A&gt;/);assert.doesNotMatch(html,/VOID|OUTSIDE/);
- assert.equal(tool.csvRows(start,end).filter(r=>r[1]==='Court <A>').length,2);
+ const html=tool.reportHTML(start,end);assert.match(html,/Whish payment summary/);assert.match(html,/Court &lt;A&gt;/);assert.match(html,/\$17\.25/);assert.doesNotMatch(html,/VOID|OUTSIDE/);
+ assert.deepEqual(tool.csvRows(start,end).find(r=>r[0]==='Court <A>'),['Court <A>','deposit',2,'17.25']);
+ assert.deepEqual(t.whishGroups.map(g=>[g.name,g.type,g.amountCents,g.count]),[['Court <A>','deposit',1725,2],['Deposit','deposit',999,1],['Withdrawal','withdrawal',250,1]]);
  assert.equal(calls.length,5);assert.equal(calls.filter(c=>c[0]==='whish_ledger_entries').length,1);
  assert.equal(tool.whishDetailHTML('2026-01-01','2026-01-01'),'');
+});
+
+test('Whish payment summaries normalize safe name variations across dates, never net opposing directions or lose cents',()=>{
+ const input=[
+  ['Padel Courts','deposit',1500],[' padel court ','deposit',2500],['PADEL-COURTS','deposit',75],
+  ['Goods Sold','deposit',115],['goods sold!','deposit',101],
+  ['Padel Courts','withdrawal',400],['PADEL COURTS','withdrawal',500],
+  ['Client 1','deposit',111],['Client 2','deposit',222],['','deposit',333],['Deposit','deposit',444],
+  ['Unknown A','withdrawal',555],['Unknown B','withdrawal',666],
+  ['علي','deposit',75],['علي','deposit',125],['constructor','deposit',99],['Constructor','deposit',1]
+ ].map(([name,entry_type,amount_cents],i)=>({id:String(i),entry_date:i%2?start:end,name,entry_type,amount_cents}));
+ const original=JSON.stringify(input);
+ const t=summarizeCashPeriod(start,end,[],[],[],input,[]);
+ const find=(name,type)=>t.whishGroups.find(g=>g.name===name&&g.type===type);
+ assert.deepEqual(find('Padel Courts','deposit'),{name:'Padel Courts',type:'deposit',amountCents:4075,count:3});
+ assert.equal(find('Padel Courts','withdrawal').amountCents,900);
+ assert.equal(find('Goods Sold','deposit').amountCents,216);
+ assert.equal(find('Deposit','deposit').amountCents,1110);
+ assert.equal(find('Withdrawal','withdrawal').amountCents,1221);
+ assert.equal(find('علي','deposit').amountCents,200);
+ assert.equal(find('constructor','deposit').amountCents,100);
+ assert.equal(t.whishGroups.filter(g=>g.type==='deposit').reduce((s,g)=>s+g.amountCents,0),t.whishDeposits);
+ assert.equal(t.whishGroups.filter(g=>g.type==='withdrawal').reduce((s,g)=>s+g.amountCents,0),t.whishWithdrawals);
+ assert.equal(t.whishGroups.reduce((s,g)=>s+g.count,0),input.length);
+ assert.equal(JSON.stringify(input),original);
+ assert.deepEqual(summarizeCashPeriod(start,end,[],[],[],[],[]).whishGroups,[]);
 });

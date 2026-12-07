@@ -973,7 +973,7 @@ function fullComparisonHTML(){
   const rows=s.rows.map(r=>'<tr>'+s.columns.map((c,i)=>'<td'+(typeof r[i]==='number'?' class="num"':'')+'>'+esc(reportExportModule.displayValue(r[i],reportExportModule.reportColumn(s,r,i)))+'</td>').join('')+'</tr>').join('');
   return '<details class="panel po-full-compare-section"><summary><strong>'+heading+'</strong> <small>'+s.rows.length+' rows</small></summary><p class="club-insight-note">'+esc(s.note)+'</p><div class="data-table-wrap"><table class="data-table"><thead><tr>'+s.columns.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+s.columns.length+'">No records.</td></tr>')+'</tbody></table></div></details>';
  }).join('');
- return '<article class="po-compare-whish po-full-comparison"><div class="panel-head"><div><h2>Complete period comparison</h2><p>Side-by-side breakdowns and period reports for both periods. Whish totals are included; individual Whish transactions are available in standalone reports. Expand any section to inspect its records.</p></div></div>'+panels+'</article>';
+ return '<article class="po-compare-whish po-full-comparison"><div class="panel-head"><div><h2>Complete period comparison</h2><p>Side-by-side breakdowns and period reports for both periods. Whish totals are included; the grouped Whish payment summary is available in standalone reports. Expand any section to inspect its records.</p></div></div>'+panels+'</article>';
 }
 function reportComparisonHTML(){
  if(!state.reportCompare)return '';
