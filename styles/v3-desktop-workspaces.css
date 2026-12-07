@@ -30,14 +30,14 @@
  html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial{width:100%;max-width:1480px;padding:28px clamp(22px,3.2vw,48px) calc(var(--v3-dock-clearance) + 30px);background:transparent;margin-inline:auto;min-width:0}
  html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial:is([data-page="court-timetable"],[data-page="cafeteria-finances"],[data-page="private-clients"],[data-page="debts"],[data-page="tournament"],[data-page="consignment"]){max-width:1650px}
  html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial[data-page="cafeteria-finances"]{padding-bottom:calc(var(--v3-dock-clearance) + 160px)}
- html[data-theme] .po-v3-editorial>.heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;min-height:0;margin:0 0 28px;padding:0 2px 5px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
- html[data-theme] .po-v3-editorial>.heading-row::before,html[data-theme] .po-v3-editorial>.heading-row::after{content:none}
- html[data-theme] .po-v3-editorial>.heading-row h1{color:var(--v3-ink);font-size:clamp(37px,4.3vw,60px);line-height:1.04;letter-spacing:-.07em;font-weight:560;margin:8px 0 10px}
- html[data-theme] .po-v3-editorial>.heading-row :is(.eyebrow,p){color:var(--v3-muted)}
- html[data-theme] .po-v3-editorial>.heading-row .eyebrow{font-size:10px;letter-spacing:.15em}
- html[data-theme] .po-v3-editorial>.heading-row .heading-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:55%}
- html[data-theme] .po-v3-editorial>.heading-row .heading-actions .btn{min-height:44px;padding-inline:16px;border-radius:14px}
- html[data-theme] .po-v3-editorial>.heading-row .heading-actions .btn-primary{background:var(--v3-accent);color:var(--v3-onaccent);border-color:transparent;box-shadow:none}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;min-height:0;margin:0 0 28px;padding:0 2px 5px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row::before,html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row::after{content:none}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row h1{color:var(--v3-ink);font-size:clamp(37px,4.3vw,60px);line-height:1.04;letter-spacing:-.07em;font-weight:560;margin:8px 0 10px}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row :is(.eyebrow,p){color:var(--v3-muted)}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row .eyebrow{font-size:10px;letter-spacing:.15em}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row .heading-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:55%}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row .heading-actions .btn{min-height:44px;padding-inline:16px;border-radius:14px}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row .heading-actions .btn-primary{background:var(--v3-accent);color:var(--v3-onaccent);border-color:transparent;box-shadow:none}
  html[data-theme] .po-v3-editorial :is(.panel,.summary-card:not(.feature),.member-card,.other-card,.settings-box){background:var(--v3-surface);border-color:transparent;border-radius:24px;box-shadow:var(--v3-shadow);min-width:0}
  html[data-theme] .po-v3-editorial :is(.panel-head h2,.panel-head h3,.settings-box h3){color:var(--v3-ink);font-weight:690;letter-spacing:-.035em}
  html[data-theme] .po-v3-editorial .panel-head{padding:20px 22px 14px;gap:12px}
@@ -118,7 +118,7 @@
  html[data-theme] #modal-root>.modal-backdrop>.modal{background:var(--v3-surface);border-radius:24px}
 }
 @media screen and (min-width:831px) and (max-width:1100px){
- html[data-theme] .po-v3-editorial>.heading-row{align-items:flex-start}
+ html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row{align-items:flex-start}
  html[data-theme] .po-v3-editorial .finance-grid.four-up{grid-template-columns:repeat(2,minmax(0,1fr))}
  html[data-theme] .po-v3-editorial[data-page="cafeteria-finances"] .cafe-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
  html[data-theme] .po-v3-editorial:is([data-page="private-clients"],[data-page="debts"]) .po-account-layout{grid-template-columns:minmax(230px,.8fr) minmax(0,1.4fr)}
