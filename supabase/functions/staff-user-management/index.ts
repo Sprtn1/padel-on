@@ -26,8 +26,8 @@ Deno.serve(async(req)=>{
   }
   if(input.action==="permissions"){
    if(typeof input.id!=="string"||!input.permissions||typeof input.permissions!=="object"||Array.isArray(input.permissions))return failure("Invalid permissions");
-   const keys=["other_view","other_add","consignment_view"];
-   if(Object.keys(input.permissions).some(k=>!keys.includes(k))||keys.some(k=>typeof input.permissions[k]!=="boolean")||(!input.permissions.other_view&&input.permissions.other_add))return failure("Invalid permissions");
+   const keys=["court-timetable_view","court-timetable_manage","court-timetable_confirm","cafeteria-finances_view","cafeteria-finances_add","cafeteria-finances_edit","cafeteria-finances_delete","cafeteria-finances_confirm","debts_view","debts_add","debts_edit","debts_delete","private-clients_view","private-clients_add","private-clients_edit","private-clients_delete","private-clients_confirm","team_view","team_add","team_delete","other_view","other_add","finance_view","finance_add","finance_edit","tournament_view","tournament_add","tournament_edit","tournament_confirm","consignment_view","order-counter_view","order-counter_add","reem-items_view","reem-items_add","dashboard_view","activity_view","reports_view","reports_export","settings_view"];
+   if(Object.keys(input.permissions).some(k=>!keys.includes(k))||keys.some(k=>typeof input.permissions[k]!=="boolean")||keys.some(k=>!k.endsWith("_view")&&input.permissions[k]&&!input.permissions[k.replace(/_[^_]+$/,"_view")]))return failure("Invalid permissions");
    const {data:updated,error}=await admin.from("staff_profiles").update({page_permissions:input.permissions}).eq("id",input.id).eq("role","staff").eq("is_owner",false).select("id").maybeSingle();
    if(error||!updated)return failure("Only staff permissions can be changed here",403);
    return response({ok:true});
