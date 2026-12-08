@@ -1522,48 +1522,6 @@ function settingsPage(){
 let initialSharedDataReady=false,initialSharedDataError='';
 let matchHistoryReady=false,matchHistoryError='',matchHistoryEpoch=0,matchHistoryPending=null;
 
-const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
-function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
-async function loadUsersWorkspace(){
- if(state.staff?.role!=='admin'||state.tab!=='users'||usersWorkspace.loading)return;
- const id=api.getSession()?.user?.id;if(!id)return;
- usersWorkspace.loading=true;usersWorkspace.error='';usersWorkspace.sessionId=id;
- try{const data=await api.functionCall('staff-user-management',{action:'list'});
- if(api.getSession()?.user?.id===id&&usersWorkspace.sessionId===id)usersWorkspace.rows=data.users||[];
- }catch(e){if(usersWorkspace.sessionId===id)usersWorkspace.error=e.message||'Unable to load staff users.';}
- finally{if(usersWorkspace.sessionId===id){usersWorkspace.loading=false;if(state.tab==='users'&&api.getSession()?.user?.id===id)render();}}
-}
-function usersPage(){
- if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
- const rows=usersWorkspace.rows.map(u=>{
-  const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
-  const allowed=!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner);
-  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>':'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
- }).join('');
- const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
- const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label><div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
- return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section><article class="panel settings-box"><h3>Page permissions</h3><p>Custom page and action permissions are not enabled in this build. Existing staff and administrator access rules remain unchanged.</p></article>';
-}
-document.addEventListener('click',e=>{
- const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]');
- if(state.tab!=='users'||state.staff?.role!=='admin'||(!edit&&!cancel))return;
- usersWorkspace.editing=edit?edit.dataset.staffUserEdit:null;render();
-});
-document.addEventListener('submit',async e=>{
- if(e.target.id!=='staff-user-form')return;
- e.preventDefault();if(state.staff?.role!=='admin'||state.tab!=='users')return;
- const f=e.target,button=f.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
- const sessionId=api.getSession()?.user?.id, data=new FormData(f), id=usersWorkspace.editing;
- try{
-  await api.functionCall('staff-user-management',{action:id?'update':'create',id,username:data.get('username'),display_name:data.get('display_name'),password:data.get('password')});
-  if(api.getSession()?.user?.id!==sessionId)return;
-  usersWorkspace.editing=null;f.reset();toast(id?'Staff account updated':'Staff account created');
-  await loadUsersWorkspace();
- }catch(err){if(api.getSession()?.user?.id===sessionId)toast(err.message||'Account operation failed',true);}
- finally{if(button.isConnected)button.disabled=false;}
-});
-
 function renderPage(){
  if(refreshPolicy.needsMatchmakingHistory(state.tab)&&!matchHistoryReady&&initialSharedDataReady)
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div><section class="panel" role="status" style="padding:20px">'+esc(matchHistoryError||'Loading commission records…')+'</section>';
@@ -2848,6 +2806,49 @@ document.addEventListener('submit',async e=>{
  await runMutation(()=>saveForm(form),mutationSuccessMessage(form));
  }
 });
+const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
+function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
+async function loadUsersWorkspace(){
+ if(state.staff?.role!=='admin'||state.tab!=='users'||usersWorkspace.loading)return;
+ const id=api.getSession()?.user?.id;if(!id)return;
+ usersWorkspace.loading=true;usersWorkspace.error='';usersWorkspace.sessionId=id;
+ try{const data=await api.functionCall('staff-user-management',{action:'list'});
+ if(api.getSession()?.user?.id===id&&usersWorkspace.sessionId===id)usersWorkspace.rows=data.users||[];
+ }catch(e){if(usersWorkspace.sessionId===id)usersWorkspace.error=e.message||'Unable to load staff users.';}
+ finally{if(usersWorkspace.sessionId===id){usersWorkspace.loading=false;if(state.tab==='users'&&api.getSession()?.user?.id===id)render();}}
+}
+function usersPage(){
+ if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
+ const rows=usersWorkspace.rows.map(u=>{
+  const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
+  const allowed=!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner);
+  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>':'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
+ }).join('');
+ const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
+ const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label><div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
+ return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section><article class="panel settings-box"><h3>Page permissions</h3><p>Custom page and action permissions are not enabled in this build. Existing staff and administrator access rules remain unchanged.</p></article>';
+}
+document.addEventListener('click',e=>{
+ const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]');
+ if(state.tab!=='users'||state.staff?.role!=='admin'||(!edit&&!cancel))return;
+ usersWorkspace.editing=edit?edit.dataset.staffUserEdit:null;render();
+});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='staff-user-form')return;
+ e.preventDefault();if(state.staff?.role!=='admin'||state.tab!=='users')return;
+ const f=e.target,button=f.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;
+ const sessionId=api.getSession()?.user?.id, data=new FormData(f), id=usersWorkspace.editing;
+ try{
+  await api.functionCall('staff-user-management',{action:id?'update':'create',id,username:data.get('username'),display_name:data.get('display_name'),password:data.get('password')});
+  if(api.getSession()?.user?.id!==sessionId)return;
+  usersWorkspace.editing=null;f.reset();toast(id?'Staff account updated':'Staff account created');
+  await loadUsersWorkspace();
+ }catch(err){if(api.getSession()?.user?.id===sessionId)toast(err.message||'Account operation failed',true);}
+ finally{if(button.isConnected)button.disabled=false;}
+});
+
+
 document.addEventListener('input',e=>{
  if(e.isTrusted&&e.target.closest('#modal-form'))formMotion.mark(state.modal);
  beginResultInteraction(e);

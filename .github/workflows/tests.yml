@@ -1,7 +1,7 @@
 name: Tests
 on:
   push:
-    branches: [main]
+    branches: [main, feature/users-owner-access]
   pull_request:
     branches: [main]
   workflow_dispatch:

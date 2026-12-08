@@ -37,6 +37,10 @@ test('Internal IDs and friendly aliases resolve to supported pages',()=>{
  assert.equal(canAccessTab('training','admin'),false);
 });
 test('Admin-only routes remain unavailable to staff and unauthorized viewers',()=>{
+ assert.equal(canAccessTab('users','admin'),true);
+ assert.equal(canAccessTab('users','staff'),false);
+ assert.equal(resolveTabFromHash('#users','staff'),'dashboard');
+ assert.equal(resolveTabFromHash('#users','admin'),'users');
  assert.equal(canAccessTab('cafeteria-payments','admin'),true);
  assert.equal(canAccessTab('cafeteria-payments','staff'),false);
  assert.equal(resolveTabFromHash('#cafeteria-payments','staff'),'dashboard');
