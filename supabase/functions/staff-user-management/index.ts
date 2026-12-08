@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.1";
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const response=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const failure=(message:string,status=400)=>response({message},status);
-const fields="id,email,role,display_name,is_owner,suspended,created_at";
+const fields="id,email,role,display_name,is_owner,suspended,page_permissions,created_at";
 const usernamePattern=/^[a-zA-Z0-9._-]{1,64}$/;
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{headers});
@@ -23,6 +23,14 @@ Deno.serve(async(req)=>{
    const {data,error}=await admin.from("staff_profiles").select(fields).order("email");
    if(error)return failure("Could not load staff users",500);
    return response({users:data});
+  }
+  if(input.action==="permissions"){
+   if(typeof input.id!=="string"||!input.permissions||typeof input.permissions!=="object"||Array.isArray(input.permissions))return failure("Invalid permissions");
+   const keys=["other_view","other_add","consignment_view"];
+   if(Object.keys(input.permissions).some(k=>!keys.includes(k))||keys.some(k=>typeof input.permissions[k]!=="boolean")||(!input.permissions.other_view&&input.permissions.other_add))return failure("Invalid permissions");
+   const {data:updated,error}=await admin.from("staff_profiles").update({page_permissions:input.permissions}).eq("id",input.id).eq("role","staff").eq("is_owner",false).select("id").maybeSingle();
+   if(error||!updated)return failure("Only staff permissions can be changed here",403);
+   return response({ok:true});
   }
   if(input.action==="suspend"){
    if(typeof input.id!=="string"||typeof input.suspended!=="boolean")return failure("Invalid suspension request");
@@ -54,13 +62,29 @@ Deno.serve(async(req)=>{
   if(typeof input.id!=="string")return failure("Invalid staff account");
   const {data:target,error:targetError}=await admin.from("staff_profiles").select(fields).eq("id",input.id).maybeSingle();
   if(targetError||!target)return failure("Account not found",404);
-  if(target.is_owner||target.id===actor.id||(target.role!=="staff"&&!actor.is_owner))return failure("This account is protected",403);
+  const ownerSelf=target.is_owner&&actor.is_owner&&target.id===actor.id;
+  if(!ownerSelf&&(target.is_owner||target.id===actor.id||(target.role!=="staff"&&!actor.is_owner)))return failure("This account is protected",403);
+  if(ownerSelf){
+   const anonKey=Deno.env.get("SUPABASE_ANON_KEY");
+   if(!anonKey)return failure("Reauthentication unavailable",503);
+   const currentPassword=typeof input.current_password==="string"?input.current_password:"";
+   if(!currentPassword)return failure("Enter your current password",400);
+   const verifier=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:verified,error:verifyError}=await verifier.auth.signInWithPassword({email:actor.email,password:currentPassword});
+   if(verifyError||verified.user?.id!==actor.id)return failure("Current password verification failed",403);
+   // Revoke only the temporary reauthentication session, not the original session.
+   await verifier.auth.signOut({scope:"local"});
+  }
   const domain=target.email.split("@")[1];
   if(!domain)return failure("Invalid account email",500);
   const email=username+"@"+domain;
   // Keep the profile and login address in sync. Update the profile first;
   // restore it if Auth rejects the login change. Never return passwords.
-  const {data:updated,error:profileError}=await admin.from("staff_profiles").update({email,display_name:displayName}).eq("id",target.id).eq("is_owner",false).eq("email",target.email).select("id").maybeSingle();
+  const writeProfile=async(expected:string,next:string,name:string|null)=>{
+   if(ownerSelf){const {data,error}=await admin.rpc("staff_owner_self_profile",{p_actor:actor.id,p_expected_email:expected,p_email:next,p_display_name:name||target.email.split("@")[0]});return {data,error};}
+   return await admin.from("staff_profiles").update({email:next,display_name:name}).eq("id",target.id).eq("is_owner",false).eq("email",expected).select("id").maybeSingle();
+  };
+  const {data:updated,error:profileError}=await writeProfile(target.email,email,displayName);
   if(profileError||!updated)return failure("Account changed or is protected. Refresh and retry.",409);
   if(email!==target.email||password){
    const changes:{email?:string;email_confirm?:boolean;password?:string}={};
@@ -68,11 +92,11 @@ Deno.serve(async(req)=>{
    if(password)changes.password=password;
    const {error}=await admin.auth.admin.updateUserById(target.id,changes);
    if(error){
-    const {error:restoreError}=await admin.from("staff_profiles").update({email:target.email,display_name:target.display_name}).eq("id",target.id).eq("is_owner",false).eq("email",email);
+    const {error:restoreError}=await writeProfile(email,target.email,target.display_name);
     if(restoreError)console.error("Staff update rollback failed",target.id);
     return failure("Login update failed. Check the username or password.",409);
    }
   }
-  return response({ok:true});
+  return response({ok:true,reauthenticate:ownerSelf&&(email!==target.email||Boolean(password))});
  }catch{return failure("Account service could not complete the request",500);}
 });
