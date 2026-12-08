@@ -68,14 +68,17 @@ test('App uses pushState for clicks and hash/popstate for browser history',()=>{
  assert.match(code,/async function navigateToTab\(tab\)/);
  assert.match(code,/await navigateToTab\(tab\.dataset\.tab\)/);
  assert.match(code,/if\(tab!==state\.tab\)await navigateToTab\(tab\)/);
- assert.doesNotMatch(code,/window\.location\.reload\(/);
+ // Account permissions must discard previously loaded data; normal route changes must not reload.
+ const permissionRefresh=code.match(/if\(permissionsChanged\)\{[^\n]*window\.location\.reload\(\);return;\}/);
+ assert.ok(permissionRefresh,'Permission refresh must clear cached data and reload');
+ assert.doesNotMatch(code.replace(permissionRefresh[0],''),/window\.location\.reload\(/);
 });
 test('Deep links survive login and forbidden links normalize without business changes',()=>{
  const code=app();
  assert.match(code,/if\(resetTab\|\|!routeInitialized\)/);
  assert.match(code,/resolveTabFromHash\(window\.location\.hash,state\.staff\?\.role\)/);
  assert.match(code,/syncBrowserRoute\(state\.tab,\{replace:true\}\)/);
- assert.match(code,/if\(state\.staff&&!canAccessTab\(state\.tab,state\.staff\.role\)\)state\.tab='dashboard'/);
+ assert.match(code,/if\(state\.staff&&!canAccessTab\(state\.tab,state\.staff\.role\)\)state\.tab=firstAllowedStaffTab\(state\.staff\.role\)/);
  assert.match(code,/if\(routeInitialized&&state\.staff\)\{syncBrowserRoute\(state\.tab\)/);
  assert.match(code,/document\.title='PADEL ON · '\+titleFor\(\)/);
  assert.match(code,/routeInitialized=false/);
