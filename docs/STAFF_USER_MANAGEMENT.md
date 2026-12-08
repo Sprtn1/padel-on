@@ -1,0 +1,11 @@
+# Users & protected owner - staged implementation
+
+This branch is not production-ready. Do not deploy before the permission audit and authenticated staging tests.
+
+Stage 1 adds a Users page after Reports, admin-only navigation and hash routing, staff creation, username/email-local-part editing, display name editing, optional password resets, and an immutable owner marker. The legacy database role remains admin so the existing policies and functions continue to recognize the owner. Only the verified owner may manage other administrators. The owner is protected even from the owner-management endpoint itself.
+
+Deployment: apply the migration in an isolated test database first, deploy the staff-user-management Edge Function, and set is_owner=true for the verified existing account using its immutable auth UUID via a trusted database migration. Never select a user merely by display name. Do not add service credentials to client code. The staging app must use a nonproduction Supabase project.
+
+Outstanding: enforce page-level permissions and per-action view/create/edit/delete/confirm/export rules on all applicable tables, RLS policies, SECURITY DEFINER RPCs and Edge Functions; audit shared reports, historical search, realtime, overview and cross-page workflows. Implement account suspension with immediate data-access revocation. No editable permission matrix is provided until the rules are enforced. Keep existing users' access unchanged until explicitly migrated.
+
+Test scenarios: staff cannot navigate to Users or call the endpoint; ordinary admin can create/update staff but cannot update another admin or owner; owner retains legacy admin actions; protected owner row rejects direct application updates/deletes; username change updates Auth login and display-name changes don't alter username; duplicate username and failed profile creation do not create staff access; no password or privileged key is returned; UI remains responsive on desktop and mobile. Test session revocation and concurrent updates before release.
