@@ -2111,6 +2111,15 @@ function loadMatchmakingHistory({background=false,tables=null}={}){
  }).finally(()=>{if(matchHistoryPending?.promise===task)matchHistoryPending=null;});
  matchHistoryPending={epoch,owner,promise:task};return task;
 }
+function denyStaffAccess(message){
+ clearStaffActivity();state.staff=null;routeInitialized=false;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
+ initialSharedDataReady=false;initialSharedDataError='';
+ cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
+ pauseStaffSync();
+ // Clear local credentials immediately; a slow logout request must not delay the alert.
+ void api.signOut();
+ renderAuth(message);
+}
 async function loadData(resetTab=false,{background=false,tables=null}={}){
  if(state.loading)return;
  state.loading=true;
@@ -2119,7 +2128,12 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
   if(resetTab)markMatchHistoryDirty(true,true);
   if(!state.staff||refreshPolicy.shouldReadDataset({background,loaded:initialSharedDataReady,tables,table:'staff_profiles',knownTables:refreshPolicy.ALL})){
    const profiles=await api.list('staff_profiles',`id=eq.${auth.user.id}`);
-   if(!profiles.length){await api.signOut();throw Error('This account does not have staff access. Contact an administrator.');}
+   if(!profiles.length||profiles[0].suspended){
+    let status=profiles[0]?.suspended?'suspended':'missing';
+    if(!profiles.length){try{status=await api.request('GET','rpc/staff_login_status')}catch{status='unknown';}}
+    denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');
+    return;
+   }
    const permissionsChanged=state.staff&&JSON.stringify(state.staff.page_permissions||{})!==JSON.stringify(profiles[0].page_permissions||{});
    state.staff=profiles[0];
    if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});app.innerHTML='<main class="auth-wrap"><p>Updating account access…</p></main>';window.location.reload();return;}
@@ -2159,9 +2173,10 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
    else if(canAutoRender())render();
   }
  }catch(e){
-  if((idleLogoutStarted||!api.getSession()?.access_token)&&!e.message.includes('no PADEL ON staff access'))return;
+  if(idleLogoutStarted)return;
+  if(!api.getSession()?.access_token&&background)return;
   if(e.message.includes('sign in')||e.message.includes('JWT')||e.message.includes('refresh token')){
-   clearStaffActivity();await api.signOut();renderAuth(e.message);
+   denyStaffAccess(e.message);
   }else if(state.staff){
    initialSharedDataError='Could not load the shared club records. Use Refresh to retry.';
    if(!background&&(!initialSharedDataReady||!matchHistoryReady))render();
@@ -2815,7 +2830,7 @@ document.addEventListener('submit',async e=>{
  }
  if(e.target.id==='login-form'){
  e.preventDefault();if(working)return;working=true;const f=new FormData(e.target);const button=e.target.querySelector('[type=submit]');button.disabled=true;button.textContent='Signing in…';
- try{await api.login(f.get('email'),f.get('password'));beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message)}finally{working=false}return;
+ try{await api.login(f.get('email'),f.get('password'));beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message||'Unable to sign in. Please try again.')}finally{working=false;if(button.isConnected){button.disabled=false;button.innerHTML='Sign In '+icon('arrow');}}return;
  }
  if(e.target.id==='modal-form'){
  e.preventDefault();
@@ -3274,6 +3289,13 @@ async function checkStaffVersions(){
  try{
   const rows=await api.request('GET','staff_sync_events?select=id,source_table&order=id.desc&limit=128');
   if(epoch!==revisionEpoch||!staffSyncIsActive()||!api.getSession()?.access_token)return;
+  if(Array.isArray(rows)&&rows.length===0){
+   // A suspended account cannot see the sync stream. Check its own status only
+   // when the stream is empty, using the existing periodic version check.
+   const status=await api.request('GET','rpc/staff_login_status');
+   if(epoch!==revisionEpoch||api.getSession()?.user?.id!==auth.user?.id)return;
+   if(status!=='active'){denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');return;}
+  }
   applyRevision(revisions.reconcile(rows));api.setReadCacheActive?.(true);revisionFailures=0;
  }catch(err){
   if(epoch!==revisionEpoch)return;
