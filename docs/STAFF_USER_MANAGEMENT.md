@@ -13,3 +13,7 @@ Test scenarios: staff cannot navigate to Users or call the endpoint; ordinary ad
 ## Production activation (December 8, 2026)
 
 Owner identity migration applied and the verified existing owner marked. Edge Function deployed with JWT verification. Staff suspension migration and function version 2 are active; ordinary staff only can be suspended, and their historical records remain intact. Database authorization checks reject suspended staff even with an existing access token. The application does not delete the Auth identity. Custom per-page and per-action permission controls remain outstanding. Authenticated end-to-end testing is still required.
+
+## Owner self-edit and permission pilot
+
+Owner can edit own username, display name and password after current-password reauthentication. The service-only profile RPC cannot change role, owner identity or suspension. Staff-specific permissions currently cover Other Benefits viewing/recording and Consignment Inventory viewing. Database RLS and the record RPC enforce those restrictions. Existing accounts retain their previous access. Complete reports are blocked in the UI for staff without Other Benefits view to avoid incomplete totals.
