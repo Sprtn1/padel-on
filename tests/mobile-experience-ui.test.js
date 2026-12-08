@@ -8,7 +8,7 @@ test('Mobile drawer replaces the scrolling bottom bar and retains role-filtered 
  assert.match(app,/navMarkup\(false,'drawer'\)/);
  assert.match(app,/data-action="mobile-menu-toggle"/);
  assert.match(app,/if\(mobileMenuOpen\)setMobileMenuOpen\(false/);
- assert.match(nav,/isAdmin\|\|key!=='cafeteria-payments'/);
+ assert.match(nav,/isAdmin\|\|!\['cafeteria-payments','users'\]\.includes\(key\)/);
  assert.match(styles,/\.mobile-bar\{display:none!important\}/);
  assert.match(styles,/safe-area-inset-bottom/);
  assert.match(styles,/width:44px;height:44px/);

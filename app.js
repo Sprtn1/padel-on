@@ -1966,8 +1966,8 @@ function closeModal({force=false,restoreFocus=true}={}){
  return true;
 }
 function renderAuth(message=''){
- resetUsersWorkspace();
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ resetUsersWorkspace();
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2809,7 +2809,7 @@ document.addEventListener('submit',async e=>{
 const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
 function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
 async function loadUsersWorkspace(){
- if(state.staff?.role!=='admin'||state.tab!=='users'||usersWorkspace.loading)return;
+ if(state.staff?.role!=='admin'||!Object.hasOwn(state.staff,'is_owner')||state.tab!=='users'||usersWorkspace.loading)return;
  const id=api.getSession()?.user?.id;if(!id)return;
  usersWorkspace.loading=true;usersWorkspace.error='';usersWorkspace.sessionId=id;
  try{const data=await api.functionCall('staff-user-management',{action:'list'});
@@ -2819,6 +2819,7 @@ async function loadUsersWorkspace(){
 }
 function usersPage(){
  if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
+ if(!Object.hasOwn(state.staff,'is_owner'))return heading('Management & System','Users','Account management is not activated yet.')+'<article class="panel settings-box"><p>The Users workspace is installed. It will become available once its secure backend has been configured.</p></article>';
  const rows=usersWorkspace.rows.map(u=>{
   const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
   const allowed=!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner);

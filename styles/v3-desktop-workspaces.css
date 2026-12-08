@@ -129,3 +129,7 @@
  html[data-theme] .po-v3-editorial:is([data-page="order-counter"],[data-page="reem-items"]) .order-preview-panel{position:static;max-height:none;overflow:visible}
 }
 @media print{.po-v3-account-avatar{display:none!important}}
+
+/* Staff account directory and editor share the responsive desktop workspace. */
+@media screen and (min-width:831px){.workspace[data-page="users"] .settings-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}.workspace[data-page="users"] .settings-grid>.panel{min-width:0}.workspace[data-page="users"] .settings-box{overflow-wrap:anywhere}}
+@media screen and (max-width:830px){.workspace[data-page="users"] .settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.workspace[data-page="users"] .panel{min-width:0;overflow-wrap:anywhere}}
