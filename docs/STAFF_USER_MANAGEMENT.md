@@ -17,3 +17,7 @@ Owner identity migration applied and the verified existing owner marked. Edge Fu
 ## Owner self-edit and permission pilot
 
 Owner can edit own username, display name and password after current-password reauthentication. The service-only profile RPC cannot change role, owner identity or suspension. Staff-specific permissions currently cover Other Benefits viewing/recording and Consignment Inventory viewing. Database RLS and the record RPC enforce those restrictions. Existing accounts retain their previous access. Complete reports are blocked in the UI for staff without Other Benefits view to avoid incomplete totals.
+
+## Expanded staff permissions
+
+The production database migration adds domain-specific read policies and function guards. Staff can be restricted per page and applicable action, including booking management, recording, editing, voiding, and confirming. Missing values preserve legacy permissions. Existing administrator-only operations remain administrator-only; permissions do not promote staff. The Owner is unrestricted. Reports/overview/activity/settings are client presentation controls, not separate database tables; complete financial reports and overview totals require the underlying data scopes. Browser-local exports cannot prevent copying already-visible data. Shared transactions can require multiple permission scopes; use the manifest for the specific RPC mapping. The two ordering catalogs are independently protected at row level. Existing sessions reload when the permission profile changes.

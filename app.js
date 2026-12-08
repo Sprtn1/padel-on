@@ -54,9 +54,16 @@ const {icon} = iconsModule;
 const {tabs,renderNavigation,navSectionForTab} = navigationModule;
 const {readSidebarCollapsed,storeSidebarCollapsed,sidebarToggleLabel} = sidebarModule;
 const {hashForTab,canAccessTab:baseCanAccessTab,resolveTabFromHash:baseResolveTabFromHash} = routeModule;
-function staffPermission(key){return state.staff?.role==='admin'||(state.staff?.role==='staff'&&state.staff?.page_permissions?.[key]!==false);}
-function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(!['other','consignment'].includes(tab)||staffPermission(tab+'_view'));}
-function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role);return canAccessTab(tab,role)?tab:'dashboard';}
+const STAFF_PAGE_PERMISSIONS=Object.freeze({"court-timetable":["view","manage","confirm"],"cafeteria-finances":["view","add","edit","delete","confirm"],"debts":["view","add","edit","delete"],"private-clients":["view","add","edit","delete","confirm"],"team":["view","add","delete"],"other":["view","add"],"finance":["view","add","edit"],"tournament":["view","add","edit","confirm"],"consignment":["view"],"order-counter":["view","add"],"reem-items":["view","add"],"dashboard":["view"],"activity":["view"],"reports":["view","export"],"settings":["view"]});
+const STAFF_TABLE_SCOPES=Object.freeze({"padel_court_reservations":"court-timetable_view","matchpoint_sync_status":"court-timetable_view","cafeteria_day_closings":"cafeteria-finances_view","cafeteria_finance_days":"cafeteria-finances_view","cafeteria_finance_entries":"cafeteria-finances_view","cafeteria_shift_handovers":"cafeteria-finances_view","whish_ledger_entries":"cafeteria-finances_view","whish_wallet_settings":"cafeteria-finances_view","court_payment_cash_movements":"cafeteria-finances_view","court_payment_splits":"cafeteria-finances_view","cafeteria_debt_entries":"debts_view","cafeteria_debt_people":"debts_view","private_clients":"private-clients_view","private_coaches":"private-clients_view","private_ledger_entries":"private-clients_view","initial_balances":"team_view","reset_events":"team_view","team_games":"team_view","team_matches":"team_view","team_members":"team_view","matchmakers":"finance_view","nazih_games":"finance_view","nazih_settlements":"finance_view","tournament_activity_events":"tournament_view","tournament_registration_status":"tournament_view","tournaments":"tournament_view","other_players":"other_view","other_games":"other_view","consignment_items":"consignment_view"});
+const STAFF_PERMISSION_LABELS=Object.freeze({dashboard:'Overview','court-timetable':'Court Timetable','cafeteria-finances':'Cafeteria Finances',debts:'Cafeteria Debts','private-clients':'Private Sessions',team:'Team Members',other:'Other Benefits',finance:'Matchmaking',tournament:'Tournament Management',activity:'Game Activity',reports:'Reports & Analytics',consignment:'Consignment Inventory',settings:'Settings','order-counter':'Order Counter','reem-items':"Reem's Items List"});
+const STAFF_ACTION_LABELS=Object.freeze({view:'View',manage:'Manage bookings',add:'Add / record',edit:'Edit',delete:'Void / remove',confirm:'Confirm / close',export:'Export'});
+function staffPermission(key){return state.staff?.role==='admin'||(state.staff?.role==='staff'&&state.staff?.page_permissions?.[key]!==false&&state.staff?.page_permissions?.[key.replace(/_[^_]+$/,'_view')]!==false);}
+function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
+function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
+function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role);return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
+function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
+function completeDashboardAccess(){return ['dashboard','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
 const {visiblePrivateClientSelection} = privateSelectionModule;
@@ -886,7 +893,7 @@ function shiftedComparison(steps){
 }
 function ensureDifferentComparison(){if(state.reportCompare&&reportPeriodValue(true)===reportPeriodValue(false))resetReportComparison()}
 async function loadReport({background=false}={}){
- if(!staffPermission('other_view'))return;
+ if(!completeReportAccess())return;
  if(background&&state.reportLoading)return;
  const [start,end]=reportRange(),mode=state.reportMode;
  const compareRange=state.reportCompare?reportRange(true):null;
@@ -1011,12 +1018,12 @@ function reportTrendMarkup(t){
  return '<section class="panel po-report-trend"><div class="panel-head"><div><h2>Income & expenses</h2><p>Recorded daily amounts, not profit.</p></div></div><div class="po-report-trend-list">'+days.map(d=>'<div class="po-report-trend-row"><span>'+esc(d.date)+'</span><div><i style="--bar:'+Math.max(0,d.income/max*100)+'%"></i><small>'+amount(d.income)+'</small></div><div class="expense"><i style="--bar:'+Math.max(0,d.expenses/max*100)+'%"></i><small>'+amount(d.expenses)+'</small></div></div>').join('')+'</div><p class="management-note">Green: income · Amber: expenses</p></section>';
 }
 function reportsPage(){
- if(!staffPermission('other_view'))return heading('Operations overview','Reports & Analytics','Complete reports require access to Other Benefits records.')+'<article class="panel settings-box"><p>Your account cannot view the complete report because some underlying records are restricted.</p></article>';
+ if(!completeReportAccess())return heading('Operations overview','Reports & Analytics','Complete reports require access to the underlying records.')+'<article class="panel settings-box"><p>Your account cannot view the complete report because some underlying records are restricted.</p></article>';
  const [start,end]=reportRange();
  const weekly=state.reportMode==='week',daily=state.reportMode==='day',m=reportMetrics(),cm=reportCompareMetrics();
  const title=reportPeriodTitle(false),comparisonTitle=reportPeriodTitle(true);
  const view=workspaceMode('reports'),financial=clubInsights.reportTotals(start,end);
- const exportDisabled=!reportExportReady();
+ const exportDisabled=!reportExportReady()||!staffPermission('reports_export');
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
  return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':'')+btn('Compare & export','report-compare-open','btn-light'))}
@@ -1064,7 +1071,7 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
  return sections;
 }
 function reportDocument(comparisonOnly=false){
- if(!staffPermission('other_view'))throw Error('Complete reports require Other Benefits access.');
+ if(!completeReportAccess()||!staffPermission('reports_export'))throw Error('Report export is not permitted for this account.');
  if(!(comparisonOnly?comparisonExportReady():reportExportReady()))throw Error('Wait for all report data to load before exporting.');
  const [start,end]=reportRange(),weekly=state.reportMode==='week';
  const comparison=state.reportCompare?{start:reportRange(true)[0],end:reportRange(true)[1]}:undefined;
@@ -1080,6 +1087,7 @@ function reportDocument(comparisonOnly=false){
  return {...metadata,sections:primary};
 }
 async function exportReport(format,ids,comparisonOnly=false){
+ if(!completeReportAccess()||!staffPermission('reports_export'))throw Error('Report export is not permitted for this account.');
  if(state.tab!=='reports'||!state.staff||!api.getSession()?.access_token)throw Error('Authorized staff only.');
  if(!reportExportModule.REPORT_FORMATS.includes(format))throw Error('Unknown report format.');
  const doc=reportExportModule.selectedSections(reportDocument(comparisonOnly),ids);
@@ -1464,7 +1472,7 @@ function legacyFinancePage(){const f=getMatchmakingFinance(state.finance,state.m
 <section class="finance-grid four-up matchmaking-streak-grid">${summaryCard('Revenue collected',amount(f.total),'From other players','wallet',true)}${summaryCard('Commission this month',amount(f.fee),'Daily streak rates','coins')}${payableCommissionCard(state.month,null)}${summaryCard('Current commission',streak.currentCommissionBps/100+'%','Streak: '+streak.currentStreak+' day'+(streak.currentStreak===1?'':'s')+' · per active day','spark')}</section>
 ${commissionSettlementPanel(state.month,null)}
 <article class="panel"><div class="panel-head"><div><h2>Matchmaking history</h2><p>${monthLabel(state.month)} · ${f.rows.length} records</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Players / Notes</th><th>Revenue collected</th><th>Commission</th><th>Actions</th></tr></thead><tbody>${f.rows.length?f.rows.map(r=>`<tr><td>${niceDay(r.played_on)}</td><td><strong>${esc(r.players||'Matchmaking game')}</strong><br/><small>${esc(r.notes||'—')}</small></td><td><strong class="num">${amount(r.amount_cents)}</strong></td><td class="num">${amount(r.commission_cents)}</td><td>${btn(icon('edit'),'edit-nazih','btn-light btn-icon btn-xs',`data-id="${r.id}" title="Edit"`)} ${btn(icon('trash'),'delete-nazih','btn-danger btn-icon btn-xs',`data-id="${r.id}" title="Delete"`)}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty-prompt">${icon('wallet')}<strong>No matchmaking records</strong><span>Add a game to start tracking revenue for this month.</span></div></td></tr>`}</tbody></table></div></article><div class="archive-note">Commission uses each game's assigned rate.</div>`}
-function activityPage(){const recent=recentActivity(10000,state.activitySearch),showReference=state.staff?.role==='admin';return `${heading('History','Game Activity','Review recent games and benefit usage.',btn(`${icon('refresh')} Refresh`,'refresh','btn-light'))}<div class="toolbar"><label class="search">${icon('search')}<input id="activity-search" placeholder="Search player…" value="${esc(state.activitySearch)}"/></label><span class="tiny">${recent.length} entries</span></div><article class="panel"><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Player(s)</th><th>Benefit type</th>${showReference?'<th>Reference</th>':''}<th>Action</th></tr></thead><tbody>${recent.length?recent.map(r=>`<tr><td>${niceDay(r.date)}</td><td><strong>${esc(r.names)}</strong></td><td>${tag(r.type,r.type==='Paid Game'?'gray':'green')}</td>${showReference?`<td><small>${esc(r.ref.slice(0,8))}…</small></td>`:''}<td>${r.kind==='team'?btn('Void match','void-match','btn-danger btn-xs',`data-id="${r.key}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):`<tr><td colspan="${showReference?5:4}" class="panel-empty">No activity found.</td></tr>`}</tbody></table></div></article>`}
+function activityPage(){const recent=recentActivity(10000,state.activitySearch),showReference=state.staff?.role==='admin';return `${heading('History','Game Activity','Review recent games and benefit usage.',btn(`${icon('refresh')} Refresh`,'refresh','btn-light'))}<div class="toolbar"><label class="search">${icon('search')}<input id="activity-search" placeholder="Search player…" value="${esc(state.activitySearch)}"/></label><span class="tiny">${recent.length} entries</span></div><article class="panel"><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Player(s)</th><th>Benefit type</th>${showReference?'<th>Reference</th>':''}<th>Action</th></tr></thead><tbody>${recent.length?recent.map(r=>`<tr><td>${niceDay(r.date)}</td><td><strong>${esc(r.names)}</strong></td><td>${tag(r.type,r.type==='Paid Game'?'gray':'green')}</td>${showReference?`<td><small>${esc(r.ref.slice(0,8))}…</small></td>`:''}<td>${r.kind==='team'&&staffPermission('team_delete')?btn('Void match','void-match','btn-danger btn-xs',`data-id="${r.key}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):`<tr><td colspan="${showReference?5:4}" class="panel-empty">No activity found.</td></tr>`}</tbody></table></div></article>`}
 function adminAccountManagementCards(section='all'){
  const privReady=state.privateLoaded&&!state.privateError;
  const cafeReady=state.debtLoaded&&!state.debtError;
@@ -1497,7 +1505,7 @@ function adminAccountManagementCards(section='all'){
  if(section==='cafeteria')return cafeteriaCard;
  return privateCard+cafeteriaCard;
 }
-function canUseOrderLists(){return Boolean(api.getSession()?.access_token&&['admin','staff'].includes(state.staff?.role));}
+function canUseOrderLists(){return Boolean(api.getSession()?.access_token&&['admin','staff'].includes(state.staff?.role)&&(staffPermission('order-counter_view')||staffPermission('reem-items_view')));}
 function matchmakerCommissionSettings(){
  if(state.staff?.role!=='admin')return '';
  return `<article id="po-settings-commissions" class="panel settings-box"><h3>Matchmaking commissions</h3><p>Set an independent commission policy for each matchmaker. New policies apply to newly recorded games.</p>${state.matchmakers.map(p=>`<div class="toolbar"><div><strong>${esc(p.name)}</strong><div class="hint">${esc(commissionModeLabel(p))}</div></div>${btn('Edit','edit-matchmaker-commission','btn-light',`data-id="${esc(p.id)}"`)}</div>`).join('')||'<div class="notice">No matchmakers loaded.</div>'}<div class="notice">Streak: 15% · 15% · 20% · 20% · 25% · 25% · 30%. Fixed: the same chosen percentage for each new game.</div></article>`;
@@ -1529,6 +1537,8 @@ let initialSharedDataReady=false,initialSharedDataError='';
 let matchHistoryReady=false,matchHistoryError='',matchHistoryEpoch=0,matchHistoryPending=null;
 
 function renderPage(){
+ if(!canAccessTab(state.tab,state.staff?.role))return heading('Account access','No workspaces available','Contact an administrator to request page permissions.',btn('Sign out','signout','btn-light'));
+ if(state.tab==='dashboard'&&!completeDashboardAccess())return heading('Club workspace','Overview','Full overview totals require access to the underlying records.')+'<article class="panel settings-box"><p>Some club records are restricted for this account. Use the workspaces available in the navigation. Complete club totals are hidden to avoid misleading balances.</p>'+btn('Sign out','signout','btn-light')+'</article>';
  if(refreshPolicy.needsMatchmakingHistory(state.tab)&&!matchHistoryReady&&initialSharedDataReady)
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div><section class="panel" role="status" style="padding:20px">'+esc(matchHistoryError||'Loading commission records…')+'</section>';
  if(!initialSharedDataReady&&['dashboard','team','other','finance','activity','reports','settings','order-counter','reem-items'].includes(state.tab))
@@ -1637,7 +1647,7 @@ function observeDashboardChart(){
  dashboardChartObserver.observe(chart);
 }
 function render(){
- if(state.staff&&!canAccessTab(state.tab,state.staff.role))state.tab='dashboard';
+ if(state.staff&&!canAccessTab(state.tab,state.staff.role))state.tab=firstAllowedStaffTab(state.staff.role);
  if(routeInitialized&&state.staff){syncBrowserRoute(state.tab);document.title='PADEL ON · '+titleFor();}
  // The scheduler patches booking nodes without remounting the static
  // 09:00–01:00 grid, date, sport switch, or horizontal scroll state.
@@ -2074,7 +2084,7 @@ function loadVisiblePageFeeds(){
  }
 }
 function readDataset(table,stateKey,filter,options,dependencies=[]){
- if(['other_players','other_games'].includes(table)&&!staffPermission('other_view'))return Promise.resolve([]);
+ if(STAFF_TABLE_SCOPES[table]&&!staffPermission(STAFF_TABLE_SCOPES[table]))return Promise.resolve([]);
  const read=refreshPolicy.shouldReadDataset({...options,table,dependencies,knownTables:refreshPolicy.ALL});
  return read?api.listAll(table,filter):Promise.resolve(state[stateKey]);
 }
@@ -2112,7 +2122,7 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
    if(!profiles.length){await api.signOut();throw Error('This account does not have staff access. Contact an administrator.');}
    const permissionsChanged=state.staff&&JSON.stringify(state.staff.page_permissions||{})!==JSON.stringify(profiles[0].page_permissions||{});
    state.staff=profiles[0];
-   if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});state.modal=null;state.reportData=null;state.reportCompareData=null;reportSeq++;state.reportLoading=false;if(!staffPermission('other_view')){state.special=[];state.specialGames=[];state.otherHistoryRows=[];}if(!staffPermission('consignment_view'))consignmentInventory.reset();if(!canAccessTab(state.tab,state.staff.role))state.tab='dashboard';}
+   if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});app.innerHTML='<main class="auth-wrap"><p>Updating account access…</p></main>';window.location.reload();return;}
   }
   if(resetTab||!routeInitialized){
    state.tab=resolveTabFromHash(window.location.hash,state.staff?.role);
@@ -2837,7 +2847,7 @@ function usersPage(){
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
  const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. Your Owner status cannot change.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Database-enforced controls for '+esc(selected.display_name||selected.email)+'. Unchecked access also restricts the underlying records.</p><label class="form-field"><span><input type="checkbox" name="other_view" '+(selected.page_permissions?.other_view!==false?'checked':'')+'> View Other Benefits</span></label><label class="form-field"><span><input type="checkbox" name="other_add" '+(selected.page_permissions?.other_add!==false?'checked':'')+'> Record Other Benefits games</span></label><label class="form-field"><span><input type="checkbox" name="consignment_view" '+(selected.page_permissions?.consignment_view!==false?'checked':'')+'> View Consignment Inventory</span></label><p class="hint">Other pages retain their existing permissions. Complete reports are unavailable if Other Benefits viewing is denied.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to manage the first database-enforced permissions. Owner and administrator access remains unchanged.</p></article>');
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const enabled=selected.page_permissions?.[key]!==false&&(action==='view'||selected.page_permissions?.[page+'_view']!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+'> '+esc(STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. Shared transactions may require permissions in more than one workspace. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
 }
 document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
@@ -2855,8 +2865,8 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();if(state.tab!=='users'||state.staff?.role!=='admin')return;
   const f=e.target,u=usersWorkspace.rows.find(row=>row.id===usersWorkspace.editing);if(!u||u.role!=='staff'||u.is_owner)return;
   const b=f.querySelector('[type=submit]');if(b.disabled)return;b.disabled=true;
-  const data=new FormData(f),other_view=data.has('other_view');
-  try{await api.functionCall('staff-user-management',{action:'permissions',id:u.id,permissions:{other_view,other_add:other_view&&data.has('other_add'),consignment_view:data.has('consignment_view')}});toast('Staff permissions saved');await loadUsersWorkspace();}catch(err){toast(err.message||'Could not save permissions',true);}finally{if(b.isConnected)b.disabled=false;}return;
+  const data=new FormData(f),permissions=Object.fromEntries(Object.entries(STAFF_PAGE_PERMISSIONS).flatMap(([page,actions])=>actions.map(action=>[page+'_'+action,data.has(page+'_view')&&data.has(page+'_'+action)])));
+  try{await api.functionCall('staff-user-management',{action:'permissions',id:u.id,permissions});toast('Staff permissions saved');await loadUsersWorkspace();}catch(err){toast(err.message||'Could not save permissions',true);}finally{if(b.isConnected)b.disabled=false;}return;
  }
  if(e.target.id!=='staff-user-form')return;
  e.preventDefault();if(state.staff?.role!=='admin'||state.tab!=='users')return;
