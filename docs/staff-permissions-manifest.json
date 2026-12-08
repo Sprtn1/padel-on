@@ -1,0 +1,359 @@
+{
+  "sections": {
+    "court-timetable": [
+      "view",
+      "manage",
+      "confirm"
+    ],
+    "cafeteria-finances": [
+      "view",
+      "add",
+      "edit",
+      "delete",
+      "confirm"
+    ],
+    "debts": [
+      "view",
+      "add",
+      "edit",
+      "delete"
+    ],
+    "private-clients": [
+      "view",
+      "add",
+      "edit",
+      "delete",
+      "confirm"
+    ],
+    "team": [
+      "view",
+      "add",
+      "delete"
+    ],
+    "other": [
+      "view",
+      "add"
+    ],
+    "finance": [
+      "view",
+      "add",
+      "edit"
+    ],
+    "tournament": [
+      "view",
+      "add",
+      "edit",
+      "confirm"
+    ],
+    "consignment": [
+      "view"
+    ],
+    "order-counter": [
+      "view",
+      "add"
+    ],
+    "reem-items": [
+      "view",
+      "add"
+    ],
+    "dashboard": [
+      "view"
+    ],
+    "activity": [
+      "view"
+    ],
+    "reports": [
+      "view",
+      "export"
+    ],
+    "settings": [
+      "view"
+    ]
+  },
+  "tables": {
+    "court-timetable": [
+      "padel_court_reservations",
+      "matchpoint_sync_status"
+    ],
+    "cafeteria-finances": [
+      "cafeteria_day_closings",
+      "cafeteria_finance_days",
+      "cafeteria_finance_entries",
+      "cafeteria_shift_handovers",
+      "whish_ledger_entries",
+      "whish_wallet_settings",
+      "court_payment_cash_movements",
+      "court_payment_splits"
+    ],
+    "debts": [
+      "cafeteria_debt_entries",
+      "cafeteria_debt_people"
+    ],
+    "private-clients": [
+      "private_clients",
+      "private_coaches",
+      "private_ledger_entries"
+    ],
+    "team": [
+      "initial_balances",
+      "reset_events",
+      "team_games",
+      "team_matches",
+      "team_members"
+    ],
+    "finance": [
+      "matchmakers",
+      "nazih_games",
+      "nazih_settlements"
+    ],
+    "tournament": [
+      "tournament_activity_events",
+      "tournament_registration_status",
+      "tournaments"
+    ]
+  },
+  "rpc": {
+    "cafeteria_add_person": [
+      "debts_add"
+    ],
+    "cafeteria_record_entry": [
+      "debts_add"
+    ],
+    "cafeteria_record_entry_with_channel": [
+      "debts_add"
+    ],
+    "cafeteria_update_person": [
+      "debts_edit"
+    ],
+    "cafeteria_set_person_removed": [
+      "debts_delete"
+    ],
+    "cafeteria_void_entry": [
+      "debts_delete"
+    ],
+    "cafeteria_change_day_status": [
+      "cafeteria-finances_confirm",
+      "private-clients_view"
+    ],
+    "cafeteria_finance_record_entry": [
+      "cafeteria-finances_add"
+    ],
+    "cafeteria_finance_record_court_booking": [
+      "cafeteria-finances_add",
+      "court-timetable_manage"
+    ],
+    "cafeteria_finance_record_pickleball_booking": [
+      "cafeteria-finances_add",
+      "court-timetable_manage"
+    ],
+    "cafeteria_finance_set_booking_details": [
+      "cafeteria-finances_edit",
+      "court-timetable_manage"
+    ],
+    "cafeteria_finance_set_closing_cash": [
+      "cafeteria-finances_confirm"
+    ],
+    "cafeteria_finance_set_court_amount": [
+      "cafeteria-finances_edit"
+    ],
+    "cafeteria_finance_set_court_notes": [
+      "cafeteria-finances_edit"
+    ],
+    "cafeteria_finance_set_marks": [
+      "cafeteria-finances_confirm"
+    ],
+    "cafeteria_finance_set_player_paid": [
+      "cafeteria-finances_confirm"
+    ],
+    "cafeteria_finance_update_pickleball_booking": [
+      "cafeteria-finances_edit",
+      "court-timetable_manage"
+    ],
+    "cafeteria_finance_void_entry": [
+      "cafeteria-finances_delete"
+    ],
+    "cafeteria_handover_accept": [
+      "cafeteria-finances_confirm"
+    ],
+    "cafeteria_handover_record": [
+      "cafeteria-finances_confirm",
+      "private-clients_view"
+    ],
+    "cafeteria_handover_snapshot": [
+      "cafeteria-finances_view",
+      "private-clients_view"
+    ],
+    "cafeteria_handover_staff_directory": [
+      "cafeteria-finances_view"
+    ],
+    "cafeteria_handover_void": [
+      "cafeteria-finances_delete"
+    ],
+    "whish_record_entry": [
+      "cafeteria-finances_add"
+    ],
+    "whish_void_entry": [
+      "cafeteria-finances_delete"
+    ],
+    "club_court_reservation_extras_save": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "club_court_reservation_finance_save": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "club_court_reservation_priced_save": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "club_court_reservation_rental_save": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "club_court_reservation_save": [
+      "court-timetable_manage"
+    ],
+    "club_court_reservation_matchmaker_set": [
+      "court-timetable_manage",
+      "finance_edit"
+    ],
+    "club_ledger_reposition": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "padel_ledger_reposition": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "padel_reservation_save": [
+      "court-timetable_manage"
+    ],
+    "padel_reservation_save_with_split": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "court_payment_split_save": [
+      "court-timetable_manage",
+      "cafeteria-finances_edit"
+    ],
+    "club_reservation_set_player_paid": [
+      "court-timetable_confirm",
+      "cafeteria-finances_confirm"
+    ],
+    "matchpoint_keep_local": [
+      "court-timetable_manage"
+    ],
+    "matchpoint_resolve_all_remote": [
+      "court-timetable_manage"
+    ],
+    "matchpoint_resolve_skipped": [
+      "court-timetable_manage"
+    ],
+    "club_private_training_save": [
+      "court-timetable_manage",
+      "private-clients_add",
+      "private-clients_edit"
+    ],
+    "club_private_training_complete": [
+      "court-timetable_manage",
+      "private-clients_confirm",
+      "private-clients_add"
+    ],
+    "club_private_training_correct": [
+      "court-timetable_manage",
+      "private-clients_edit",
+      "private-clients_delete"
+    ],
+    "private_add_client": [
+      "private-clients_add"
+    ],
+    "private_log_entry": [
+      "private-clients_add"
+    ],
+    "private_close_balance": [
+      "private-clients_confirm"
+    ],
+    "private_set_arabic_name": [
+      "private-clients_edit"
+    ],
+    "private_set_client_removed": [
+      "private-clients_delete"
+    ],
+    "private_set_payment_channel": [
+      "private-clients_edit"
+    ],
+    "private_update_client": [
+      "private-clients_edit"
+    ],
+    "private_void_entry": [
+      "private-clients_delete"
+    ],
+    "record_quick_team_match": [
+      "team_add"
+    ],
+    "record_team_match": [
+      "team_add"
+    ],
+    "void_team_match": [
+      "team_delete"
+    ],
+    "record_other_game": [
+      "other_add"
+    ],
+    "tournament_create": [
+      "tournament_add"
+    ],
+    "tournament_create_v2": [
+      "tournament_add"
+    ],
+    "tournament_change": [
+      "tournament_edit"
+    ],
+    "tournament_close": [
+      "tournament_confirm"
+    ],
+    "tournament_americano_score": [
+      "tournament_edit"
+    ],
+    "tournament_americano_start_final": [
+      "tournament_confirm"
+    ],
+    "tournament_americano_set_schedule": [
+      "tournament_edit"
+    ],
+    "tournament_reseed": [
+      "tournament_edit"
+    ],
+    "tournament_resize_teams": [
+      "tournament_edit"
+    ],
+    "tournament_set_group_scoring": [
+      "tournament_edit"
+    ],
+    "tournament_set_knockout_scoring": [
+      "tournament_edit"
+    ],
+    "tournament_set_match_schedule": [
+      "tournament_edit"
+    ],
+    "tournament_set_match_time": [
+      "tournament_edit"
+    ],
+    "tournament_set_member_note": [
+      "tournament_edit"
+    ],
+    "tournament_set_shuffle_lock": [
+      "tournament_edit"
+    ],
+    "tournament_shuffle_groups": [
+      "tournament_edit"
+    ],
+    "tournament_update_registration_status": [
+      "tournament_edit"
+    ],
+    "tournament_update_settings": [
+      "tournament_edit"
+    ]
+  }
+}
