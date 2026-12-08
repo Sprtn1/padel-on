@@ -2823,15 +2823,21 @@ function usersPage(){
  const rows=usersWorkspace.rows.map(u=>{
   const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
   const allowed=!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner);
-  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small></td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>':'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
+  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small>'+(u.suspended?'<br><span class="hint">Suspended</span>':'')+'</td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>'+(u.role==='staff'&&Object.hasOwn(u,'suspended')?' <button type="button" class="btn btn-light" data-staff-user-suspend="'+esc(u.id)+'">'+(u.suspended?'Restore access':'Suspend access')+'</button>':''):'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
  }).join('');
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
  const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label><div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
  '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section><article class="panel settings-box"><h3>Page permissions</h3><p>Custom page and action permissions are not enabled in this build. Existing staff and administrator access rules remain unchanged.</p></article>';
 }
-document.addEventListener('click',e=>{
- const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]');
+document.addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
+ if(suspend&&state.tab==='users'&&state.staff?.role==='admin'){
+  const u=usersWorkspace.rows.find(row=>row.id===suspend.dataset.staffUserSuspend);if(!u||u.role!=='staff'||u.is_owner||suspend.disabled)return;
+  const next=!u.suspended;if(!window.confirm((next?'Suspend access for ':'Restore access for ')+(u.display_name||u.email)+'?'))return;
+  suspend.disabled=true;const sid=api.getSession()?.user?.id;
+  try{await api.functionCall('staff-user-management',{action:'suspend',id:u.id,suspended:next});if(api.getSession()?.user?.id!==sid)return;toast(next?'Staff access suspended':'Staff access restored');await loadUsersWorkspace();}catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account status update failed',true);}finally{if(suspend.isConnected)suspend.disabled=false;}return;
+ }
  if(state.tab!=='users'||state.staff?.role!=='admin'||(!edit&&!cancel))return;
  usersWorkspace.editing=edit?edit.dataset.staffUserEdit:null;render();
 });

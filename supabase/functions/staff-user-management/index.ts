@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.1";
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const response=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const failure=(message:string,status=400)=>response({message},status);
-const fields="id,email,role,display_name,is_owner,created_at";
+const fields="id,email,role,display_name,is_owner,suspended,created_at";
 const usernamePattern=/^[a-zA-Z0-9._-]{1,64}$/;
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{headers});
@@ -17,12 +17,21 @@ Deno.serve(async(req)=>{
   const {data:identity,error:authError}=await admin.auth.getUser(jwt);
   if(authError||!identity.user)return failure("Sign in required",401);
   const {data:actor,error:actorError}=await admin.from("staff_profiles").select(fields).eq("id",identity.user.id).maybeSingle();
-  if(actorError||actor?.role!=="admin")return failure("Administrator access required",403);
+  if(actorError||actor?.role!=="admin"||actor.suspended)return failure("Administrator access required",403);
   const input=await req.json();
   if(input.action==="list"){
    const {data,error}=await admin.from("staff_profiles").select(fields).order("email");
    if(error)return failure("Could not load staff users",500);
    return response({users:data});
+  }
+  if(input.action==="suspend"){
+   if(typeof input.id!=="string"||typeof input.suspended!=="boolean")return failure("Invalid suspension request");
+   const {data:target,error}=await admin.from("staff_profiles").select(fields).eq("id",input.id).maybeSingle();
+   if(error||!target)return failure("Account not found",404);
+   if(target.is_owner||target.id===actor.id||target.role!=="staff")return failure("Only staff accounts can be suspended here",403);
+   const {data:updated,error:updateError}=await admin.from("staff_profiles").update({suspended:input.suspended}).eq("id",target.id).eq("is_owner",false).eq("role","staff").select("id").maybeSingle();
+   if(updateError||!updated)return failure("Could not change account status",409);
+   return response({ok:true});
   }
   if(!["create","update"].includes(input.action))return failure("Invalid action");
   const username=typeof input.username==="string"?input.username.trim().toLowerCase():"";
