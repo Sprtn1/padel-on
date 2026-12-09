@@ -39,6 +39,7 @@ try{
   let body=[];
   if(url.pathname.includes('/auth/v1/token'))body={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user:{id:uid,email:'audit@example.invalid'}};
   else if(url.pathname==='/rest/v1/rpc/staff_login_status')body='active';
+  else if(url.pathname==='/rest/v1/rpc/list_staff_activity_feed')body=[{id:'log-demo',happened_at:day+'T10:00:00Z',actor_name:'Example Staff Member',kind:'create',area:'Cafeteria Debts',summary:'Recorded a debt of $5.00 for Example Customer with a long account name',detail:'Via Cash'}];
   else if(url.pathname.startsWith('/rest/v1/rpc/'))body=[];
   else if(url.pathname.startsWith('/rest/v1/'))body=rows[url.pathname.split('/').at(-1)]||[];
   return route.fulfill({status:200,headers,body:JSON.stringify(body)});
@@ -64,6 +65,12 @@ try{
      await nav.waitFor({state:'visible',timeout:15000});
      await nav.locator('button[data-view="'+view+'"]').click();
      assert.equal(await nav.locator('button[aria-pressed="true"]').getAttribute('data-view'),view);
+    }
+    if(key==='logs'){
+     const event=page.locator('.logs-event').first();await event.waitFor({state:'visible',timeout:10000});
+     assert.match(await event.innerText(),/Recorded a debt of \$5\.00/);
+     const metrics=await event.evaluate(el=>{const content=el.querySelector('.logs-event-content'),periods=document.querySelector('.logs-periods'),buttons=[...periods.querySelectorAll('button')],r=buttons[0].getBoundingClientRect(),next=buttons[1].getBoundingClientRect();return {content:content.getBoundingClientRect().width,gap:next.left-r.right,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+3}});
+     assert.ok(metrics.content>=110,'Log descriptions must remain readable');assert.ok(metrics.gap<24,'Date controls must stay grouped');assert.equal(metrics.overflow,false,'Logs must not overflow the viewport');
     }
     if(key==='private-clients'&&view==='history')await page.locator('.private-history-filters #private-history-client').waitFor({state:'visible',timeout:10000});
     if(key==='private-clients'&&view==='clients'){
