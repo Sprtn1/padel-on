@@ -133,3 +133,11 @@
 /* Staff account directory and editor share the responsive desktop workspace. */
 @media screen and (min-width:831px){.workspace[data-page="users"] .settings-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}.workspace[data-page="users"] .settings-grid>.panel{min-width:0}.workspace[data-page="users"] .settings-box{overflow-wrap:anywhere}}
 @media screen and (max-width:830px){.workspace[data-page="users"] .settings-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.workspace[data-page="users"] .panel{min-width:0;overflow-wrap:anywhere}}
+
+/* Logs workspace: prevent long audit labels from breaking narrow layouts. */
+.workspace[data-page="logs"] .panel{min-width:0;overflow-wrap:anywhere}
+.workspace[data-page="logs"] .toolbar>.form-field{min-width:0;max-width:100%}
+.workspace[data-page="logs"] .form-input{max-width:100%;min-width:0}
+.workspace[data-page="logs"] .data-table-wrap{max-width:100%;overflow-x:auto}
+@media screen and (min-width:831px){.workspace[data-page="logs"] .settings-box{padding:22px}}
+@media screen and (max-width:830px){.workspace[data-page="logs"] .settings-box{padding:14px}}

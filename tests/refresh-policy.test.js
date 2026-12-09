@@ -174,7 +174,7 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
    invalidate=options.onInvalidate;connected=options.onConnected;
    return {tick(){},resume(){calls.push('connect');connected()},stop(){calls.push('disconnect');}};
   }},
-  api:{getSession:()=>({access_token:'staff',user:{id:'u'}}),request:async()=>{calls.push('version');return []},invalidateReadCache(){},setReadCacheActive(){}},
+  api:{getSession:()=>({access_token:'staff',user:{id:'u'}}),request:async(method,path)=>{if(path==='rpc/staff_login_status')return 'active';calls.push('version');return []},invalidateReadCache(){},setReadCacheActive(){}},
   state:{staff:{id:'u'},modal:null,loading:false,tab:'team'},
   canAutoRender:()=>false,idleExpired:()=>false,checkStaffInactivity(){},syncSolarTheme(){},
   refreshStaffData:async()=>{calls.push('read');return true;}

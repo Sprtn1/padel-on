@@ -6,7 +6,7 @@ import {canAccessTab,resolveTabFromHash} from '../lib/hash-routing.js';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('Users appears directly after Reports in Management & System, only for admins',()=>{
  const ids=tabs.map(t=>t[0]); assert.equal(ids[ids.indexOf('reports')+1],'users');
- assert.deepEqual(NAV_SECTIONS.find(s=>s.id==='system').tabs,['reports','users','settings']);
+ assert.deepEqual(NAV_SECTIONS.find(s=>s.id==='system').tabs,['reports','users','settings','logs']);
  for(const mobile of [true,false]){
   assert.match(renderNavigation('users',()=>'',mobile,true),/data-tab="users"/);
   assert.doesNotMatch(renderNavigation('users',()=>'',mobile,false),/data-tab="users"/);
