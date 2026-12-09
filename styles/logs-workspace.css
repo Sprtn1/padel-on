@@ -1,0 +1,45 @@
+/* Audit workspace: own layout, independent of shared settings/toolbars. */
+.workspace[data-page="logs"] .logs-panel{display:block;min-width:0;max-width:100%;padding:clamp(14px,2vw,24px);overflow-wrap:normal}
+.workspace[data-page="logs"] .logs-controls{display:grid;gap:12px;margin-bottom:14px}
+.workspace[data-page="logs"] .logs-periods{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
+.workspace[data-page="logs"] .logs-periods .btn{flex:0 0 auto;min-width:52px;min-height:36px;width:auto;border-radius:999px;padding:8px 15px;white-space:nowrap}
+.workspace[data-page="logs"] :is(.logs-filters,.logs-custom){display:grid;grid-template-columns:minmax(200px,360px) minmax(140px,210px) max-content;justify-content:start;align-items:end;gap:10px;max-width:100%}
+.workspace[data-page="logs"] .logs-custom{grid-template-columns:repeat(2,minmax(140px,220px)) max-content}
+.workspace[data-page="logs"] :is(.logs-filters,.logs-custom) .form-field{min-width:0;margin:0;max-width:100%;width:100%}
+.workspace[data-page="logs"] :is(.logs-filters,.logs-custom) .form-input{width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:40px;font-size:14px}
+.workspace[data-page="logs"] :is(.logs-filters,.logs-custom) .btn{width:auto;min-height:40px;white-space:nowrap}
+.workspace[data-page="logs"] .logs-range{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;color:var(--v3-muted,inherit);font-size:12px;line-height:1.5}
+.workspace[data-page="logs"] .logs-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;border-radius:12px;border:1px solid var(--v3-edge,transparent)}
+.workspace[data-page="logs"] .logs-table{display:table;table-layout:fixed;width:100%;min-width:800px;max-width:none;border-collapse:collapse;overflow-wrap:normal;word-break:normal}
+.workspace[data-page="logs"] .logs-col-date{width:16%}.workspace[data-page="logs"] .logs-col-account{width:18%}.workspace[data-page="logs"] .logs-col-action{width:15%}.workspace[data-page="logs"] .logs-col-record{width:25%}.workspace[data-page="logs"] .logs-col-changes{width:26%}
+html[data-theme] .workspace[data-page="logs"] .logs-table :is(th,td){padding:12px 14px;text-align:left;vertical-align:top;font-size:13px;line-height:1.5;word-break:normal;overflow-wrap:break-word;white-space:normal}
+html[data-theme] .workspace[data-page="logs"] .logs-table th{font-size:11px;letter-spacing:.025em;white-space:nowrap}
+.workspace[data-page="logs"] .logs-table :is(strong,small){display:block;line-height:1.5}
+.workspace[data-page="logs"] .logs-table strong{font-size:13px;font-weight:650;color:var(--v3-ink,inherit)}
+.workspace[data-page="logs"] .logs-table small{font-size:12px;color:var(--v3-muted,inherit);margin-top:3px}
+.workspace[data-page="logs"] .logs-date time{display:block;white-space:nowrap;font-variant-numeric:tabular-nums}
+.workspace[data-page="logs"] .logs-id{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.workspace[data-page="logs"] .logs-action-tag{display:inline-block;max-width:100%;padding:3px 9px;border-radius:7px;background:var(--v3-page);color:var(--v3-ink);border:1px solid var(--v3-edge);font-size:12px;font-weight:650;line-height:1.5;overflow-wrap:normal;word-break:normal}
+.workspace[data-page="logs"] .logs-field-list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px}
+.workspace[data-page="logs"] .logs-field-list span{display:inline-block;max-width:100%;padding:3px 7px;border-radius:5px;background:var(--v3-page);color:var(--v3-ink);font-size:11px;line-height:1.4;overflow-wrap:break-word}
+.workspace[data-page="logs"] .logs-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;font-size:13px}
+.workspace[data-page="logs"] .logs-pagination .btn{width:auto;min-width:76px}
+.workspace[data-page="logs"] .logs-footnote{font-size:11px;line-height:1.5;color:var(--v3-muted,inherit);margin:12px 0 0}
+.workspace[data-page="logs"] .logs-empty{text-align:center;padding:30px 10px}
+.workspace[data-page="logs"] .logs-muted{color:var(--v3-muted,inherit)}
+@media(max-width:830px){
+ .workspace[data-page="logs"] :is(.logs-filters,.logs-custom){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .workspace[data-page="logs"] .logs-filters>label:first-child{grid-column:1/-1}
+ .workspace[data-page="logs"] .logs-custom>.btn{grid-column:1/-1;justify-self:start}
+ .workspace[data-page="logs"] .logs-periods .btn{padding:7px 12px;min-height:36px}
+ .workspace[data-page="logs"] .logs-table-wrap{overflow:visible;border:0}
+ .workspace[data-page="logs"] .logs-table{display:block;min-width:0!important;width:100%}
+ .workspace[data-page="logs"] .logs-table :is(colgroup,thead){display:none}
+ .workspace[data-page="logs"] .logs-table tbody{display:grid;gap:10px}
+ .workspace[data-page="logs"] .logs-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:12px;border:1px solid var(--v3-edge);border-radius:12px}
+ html[data-theme] .workspace[data-page="logs"] .logs-table td{display:block;min-width:0;padding:0;border:0;background:transparent}
+ .workspace[data-page="logs"] .logs-table td::before{content:attr(data-label);display:block;margin-bottom:4px;font-size:10px;font-weight:650;color:var(--v3-muted);text-transform:uppercase;letter-spacing:.03em}
+ .workspace[data-page="logs"] .logs-table :is(.logs-record,.logs-changes){grid-column:1/-1}
+ .workspace[data-page="logs"] .logs-date time{white-space:normal}
+}
+@media(max-width:360px){.workspace[data-page="logs"] .logs-custom{grid-template-columns:minmax(0,1fr)}.workspace[data-page="logs"] .logs-periods{gap:5px}}
