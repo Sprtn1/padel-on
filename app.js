@@ -383,6 +383,7 @@ async function navigateToTab(tab){
   if(state.tab===tab&&api.getSession()?.access_token)render();
  }
  if(tab==='users')await loadUsersWorkspace();
+ if(tab==='logs')await loadLogsWorkspace();
  if(tab==='reports'){void loadClubSources();await loadReport();}
  if(tab==='dashboard'){loadClubSources();void clubInsights.loadOverview(true);void cafeteriaFinances.load(true);}
  if(tab==='team'){await refreshHistoricalWeekInBackground();if(state.tab===tab&&canAutoRender())render();}
@@ -1544,7 +1545,7 @@ function renderPage(){
  if(!initialSharedDataReady&&['dashboard','team','other','finance','activity','reports','settings','order-counter','reem-items'].includes(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
- switch(state.tab){case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.orderCounterPage(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.reemItemsPage(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
+ switch(state.tab){case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.orderCounterPage(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.reemItemsPage(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
 let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
@@ -1983,7 +1984,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 }
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- resetUsersWorkspace();
+ resetUsersWorkspace();resetLogsWorkspace();
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2065,6 +2066,7 @@ async function refreshVisibleOrderCatalog(tab=state.tab){
 }
 function loadVisiblePageFeeds(){
  if(state.tab==='users')void loadUsersWorkspace();
+ if(state.tab==='logs')void loadLogsWorkspace();
  void refreshVisibleOrderCatalog();
  if(state.tab==='reports'){void loadReport();loadClubSources();}
  if(state.tab==='private-clients')void loadPrivateClients();
@@ -2669,7 +2671,9 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-void-entry':if(state.staff?.role!=='admin')throw Error('Only admins can correct financial entries.');if(!state.privateEntries.some(e=>e.id===id))throw Error('Entry not found.');openModal('private-void',id);break;
  case 'private-export':exportPrivateClientCSV();break;
  case 'sync-diagnostics-refresh':if(state.staff?.role==='admin')render();break;
- case 'refresh':api.invalidateReadCache();if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+ case 'logs-search':{if(state.tab!=='logs'||state.staff?.role!=='admin')return;logsWorkspace.search=(app.querySelector('#logs-search')?.value||'').trim();logsWorkspace.action=app.querySelector('#logs-action')?.value||'';logsWorkspace.offset=0;await loadLogsWorkspace();break;}
+ case 'logs-prev':case 'logs-next':{if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;logsWorkspace.offset=Math.max(0,logsWorkspace.offset+(act==='logs-next'?50:-50));await loadLogsWorkspace();break;}
+ case 'refresh':api.invalidateReadCache();if(state.tab==='logs'){await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -2840,6 +2844,32 @@ document.addEventListener('submit',async e=>{
  await runMutation(()=>saveForm(form),mutationSuccessMessage(form));
  }
 });
+
+const logsWorkspace={rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:0};
+function resetLogsWorkspace(){Object.assign(logsWorkspace,{rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:logsWorkspace.request+1});}
+async function loadLogsWorkspace(){
+ if(state.staff?.role!=='admin'||state.tab!=='logs')return;
+ const sid=api.getSession()?.user?.id;if(!sid)return;
+ const request=++logsWorkspace.request;logsWorkspace.loading=true;logsWorkspace.error='';render();
+ try{
+  const rows=await api.rpc('list_staff_action_logs',{p_offset:logsWorkspace.offset,p_action:logsWorkspace.action||null,p_search:logsWorkspace.search||null});
+  if(request!==logsWorkspace.request||api.getSession()?.user?.id!==sid)return;
+  logsWorkspace.rows=rows.slice(0,50);logsWorkspace.more=rows.length>50;
+ }catch(e){if(request===logsWorkspace.request){logsWorkspace.rows=[];logsWorkspace.more=false;logsWorkspace.error=e.message||'Unable to load logs.';}}
+ finally{if(request===logsWorkspace.request){logsWorkspace.loading=false;if(state.tab==='logs'&&api.getSession()?.user?.id===sid)render();}}
+}
+function logLabel(value){return String(value||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());}
+function logsPage(){
+ if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
+ const w=logsWorkspace, actions={INSERT:'Created',UPDATE:'Updated',DELETE:'Deleted'};
+ const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'});
+ const rows=w.rows.map(r=>'<tr><td data-label="Date & time">'+esc(dates.format(new Date(r.happened_at)))+'</td><td data-label="Account"><strong>'+esc(r.actor_name)+'</strong></td><td data-label="Action">'+esc(actions[r.action]||logLabel(r.action))+'</td><td data-label="Record">'+esc(logLabel(r.entity))+'<br><small>'+esc(r.record_label||r.entity_id||'')+'</small></td><td data-label="Changes">'+esc((r.changed_fields||[]).map(logLabel).join(', ')||'—')+'</td></tr>').join('');
+ return heading('Management & System','Logs','Read-only account activity history. Times are shown in Beirut time.',btn('Refresh','refresh','btn-light'))+
+ '<article class="panel settings-box"><div class="toolbar" style="flex-wrap:wrap"><label class="form-field"><span>Account, record or action</span><input id="logs-search" class="form-input" maxlength="100" value="'+esc(w.search)+'" placeholder="Search logs"></label><label class="form-field"><span>Action</span><select class="form-input" id="logs-action">'+[['','All actions'],['INSERT','Created'],['UPDATE','Updated'],['DELETE','Deleted']].map(([v,l])=>'<option value="'+v+'" '+(w.action===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+btn('Search','logs-search','btn-primary',w.loading?'disabled':'')+'</div>'+
+ (w.loading?'<p role="status">Loading activity…</p>':w.error?'<p class="notice" role="alert">'+esc(w.error)+'</p>':!rows?'<p>No matching activity found.</p>':'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date & time</th><th>Account</th><th>Action</th><th>Record</th><th>Changed fields</th></tr></thead><tbody>'+rows+'</tbody></table></div>')+
+ '<div class="toolbar" style="flex-wrap:wrap">'+btn('Previous','logs-prev','btn-light',w.offset===0||w.loading?'disabled':'')+'<span>Page '+(Math.floor(w.offset/50)+1)+'</span>'+btn('Next','logs-next','btn-light',!w.more||w.loading?'disabled':'')+'</div><p><small>System or legacy events may not have a verified staff identity. Older missing events cannot be reconstructed.</small></p></article>';
+}
+
 const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
 function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
 async function loadUsersWorkspace(){
