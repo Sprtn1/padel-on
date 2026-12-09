@@ -13,11 +13,12 @@ Deno.serve(async(req)=>{
   if(!jwt)return failure("Sign in required",401);
   const url=Deno.env.get("SUPABASE_URL"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!secret)return failure("Account service unavailable",503);
-  const admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+  let admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:identity,error:authError}=await admin.auth.getUser(jwt);
   if(authError||!identity.user)return failure("Sign in required",401);
   const {data:actor,error:actorError}=await admin.from("staff_profiles").select(fields).eq("id",identity.user.id).maybeSingle();
   if(actorError||actor?.role!=="admin"||actor.suspended)return failure("Administrator access required",403);
+  admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{"x-padelon-audit-actor":actor.id}}});
   const input=await req.json();
   if(input.action==="list"){
    const {data,error}=await admin.from("staff_profiles").select(fields).order("email");
@@ -97,6 +98,7 @@ Deno.serve(async(req)=>{
     return failure("Login update failed. Check the username or password.",409);
    }
   }
+  if(password){const {error:auditError}=await admin.rpc("record_staff_password_change",{p_actor:actor.id,p_target:target.id});if(auditError)console.error("Password change audit failed",auditError.code);}
   return response({ok:true,reauthenticate:ownerSelf&&(email!==target.email||Boolean(password))});
  }catch{return failure("Account service could not complete the request",500);}
 });
