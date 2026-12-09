@@ -59,3 +59,81 @@
  .po-compare-whish{min-width:0}
 }
 @media screen and (max-width:830px){.po-whish-report-detail{padding:10px 12px}}
+
+/* Private training: keep the schedule on a readable theme surface rather
+   than the transparent workspace canvas. Booking semantics are unchanged. */
+@media screen {
+ html[data-theme] .workspace[data-page="private-clients"] .private-scheduled-bookings {
+  min-width:0;margin:0 0 16px;padding:0;overflow:hidden;
+  background:var(--v3-surface);border:1px solid var(--v3-edge);
+  border-radius:16px;box-shadow:var(--v3-shadow);color:var(--v3-ink);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-scheduled-head {
+  padding:16px 18px;background:var(--v3-glass);
+  background:color-mix(in srgb,var(--v3-surface) 92%,var(--v3-accent));
+  border:0;border-bottom:1px solid var(--v3-edge);color:var(--v3-ink);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-scheduled-head h3 {
+  margin:0 0 4px;font-size:15px;color:var(--v3-accent);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-scheduled-head p {
+  margin:0;font-size:12px;line-height:1.5;color:var(--v3-muted);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-list {
+  display:grid;gap:0;padding:0;background:var(--v3-surface);color:var(--v3-ink);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  gap:12px 20px;align-items:center;min-width:0;padding:15px 18px;
+  background:var(--v3-surface);color:var(--v3-ink);
+  border:0;border-bottom:1px solid var(--v3-edge);border-radius:0;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item:last-child {border-bottom:0}
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item>div {min-width:0}
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item strong {
+  display:block;color:var(--v3-ink);font-size:14px;overflow-wrap:anywhere;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item small {
+  display:block;margin-top:4px;color:var(--v3-muted);font-size:12px;line-height:1.5;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-fee {
+  font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--v3-accent);
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions {justify-self:end}
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn {
+  min-height:38px;background:var(--v3-accent);color:var(--v3-onaccent);
+  border:1px solid transparent;box-shadow:none;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn:focus-visible {
+  outline:2px solid var(--v3-accent);outline-offset:3px;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item:focus-within {
+  background:var(--v3-glass);
+ }
+}
+@media screen and (max-width:600px) {
+ html[data-theme] .workspace[data-page="private-clients"] .private-scheduled-head {padding:12px 14px}
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item {
+  grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 14px;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions {
+  grid-column:1/-1;justify-self:start;
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn {min-height:44px}
+}
+@media screen and (hover:hover) and (pointer:fine) {
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item:hover {
+  background:color-mix(in srgb,var(--v3-surface) 95%,var(--v3-accent));
+ }
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn:not(:disabled):hover {
+  filter:brightness(.94);
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item {transition:background-color 160ms ease}
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn {transition:filter 160ms ease}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-item,
+ html[data-theme] .workspace[data-page="private-clients"] .private-training-actions .btn {transition:none}
+}
