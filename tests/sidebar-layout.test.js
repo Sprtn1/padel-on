@@ -27,7 +27,7 @@ test('Desktop icon rail keeps full accessible labels and admin-only destinations
  const admin=renderNavigation('dashboard',icon,false,true);
  const staff=renderNavigation('dashboard',icon,false,false);
  assert.equal((admin.match(/data-tab=/g)||[]).length,tabs.length);
- assert.equal((staff.match(/data-tab=/g)||[]).length,tabs.length-2);
+ assert.equal((staff.match(/data-tab=/g)||[]).length,tabs.length-3);
  assert.match(admin,/data-tab="cafeteria-payments"/);
  assert.doesNotMatch(staff,/data-tab="cafeteria-payments"/);
  assert.doesNotMatch(staff,/data-tab="users"/);

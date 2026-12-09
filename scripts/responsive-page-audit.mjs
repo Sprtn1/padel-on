@@ -38,6 +38,7 @@ try{
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
   let body=[];
   if(url.pathname.includes('/auth/v1/token'))body={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user:{id:uid,email:'audit@example.invalid'}};
+  else if(url.pathname==='/rest/v1/rpc/staff_login_status')body='active';
   else if(url.pathname.startsWith('/rest/v1/rpc/'))body=[];
   else if(url.pathname.startsWith('/rest/v1/'))body=rows[url.pathname.split('/').at(-1)]||[];
   return route.fulfill({status:200,headers,body:JSON.stringify(body)});
