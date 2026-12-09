@@ -373,6 +373,7 @@ async function navigateToTab(tab){
  if(tab!==state.tab&&Object.hasOwn(accountViews,tab)){accountViews[tab]='directory';directoryScroll.clear(tab);}
  if(tab!==state.tab&&Object.hasOwn(pageViews,tab))pageViews[tab]=operationalLayoutModule.workspaceMode(tab,'',{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
+ if(tab==='logs'&&state.tab!==tab)resetLogsWorkspace();
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -2671,9 +2672,22 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-void-entry':if(state.staff?.role!=='admin')throw Error('Only admins can correct financial entries.');if(!state.privateEntries.some(e=>e.id===id))throw Error('Entry not found.');openModal('private-void',id);break;
  case 'private-export':exportPrivateClientCSV();break;
  case 'sync-diagnostics-refresh':if(state.staff?.role==='admin')render();break;
+ case 'logs-period':{
+  if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;
+  const period=id;if(!LOG_PERIODS.some(([key])=>key===period))return;
+  if(period==='custom'){logsWorkspace.customOpen=!logsWorkspace.customOpen;render();break;}
+  if(logsWorkspace.period===period&&!logsWorkspace.customOpen)break;
+  logsWorkspace.period=period;logsWorkspace.customOpen=false;logsWorkspace.offset=0;await loadLogsWorkspace();break;
+ }
+ case 'logs-custom-apply':{
+  if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;
+  const from=app.querySelector('#logs-from')?.value,to=app.querySelector('#logs-to')?.value;
+  if(!from||!to||from>to||to>today())throw Error('Select a valid date range ending today or earlier.');
+  logsWorkspace.period='custom';logsWorkspace.from=from;logsWorkspace.to=to;logsWorkspace.offset=0;logsWorkspace.customOpen=false;await loadLogsWorkspace();break;
+ }
  case 'logs-search':{if(state.tab!=='logs'||state.staff?.role!=='admin')return;logsWorkspace.search=(app.querySelector('#logs-search')?.value||'').trim();logsWorkspace.action=app.querySelector('#logs-action')?.value||'';logsWorkspace.offset=0;await loadLogsWorkspace();break;}
  case 'logs-prev':case 'logs-next':{if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;logsWorkspace.offset=Math.max(0,logsWorkspace.offset+(act==='logs-next'?50:-50));await loadLogsWorkspace();break;}
- case 'refresh':api.invalidateReadCache();if(state.tab==='logs'){await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+ case 'refresh':api.invalidateReadCache();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -2845,14 +2859,15 @@ document.addEventListener('submit',async e=>{
  }
 });
 
-const logsWorkspace={rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:0};
-function resetLogsWorkspace(){Object.assign(logsWorkspace,{rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:logsWorkspace.request+1});}
+const LOG_PERIODS=Object.freeze([['24h','24 H'],['7d','1 W'],['month','This Month'],['3m','3 M'],['custom','Custom Date']]);
+const logsWorkspace={rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:0,period:'24h',from:'',to:'',customOpen:false};
+function resetLogsWorkspace(){Object.assign(logsWorkspace,{rows:[],loading:false,error:'',offset:0,search:'',action:'',more:false,request:logsWorkspace.request+1,period:'24h',from:'',to:'',customOpen:false});}
 async function loadLogsWorkspace(){
- if(state.staff?.role!=='admin'||state.tab!=='logs')return;
+ if(state.staff?.role!=='admin'||state.tab!=='logs'||logsWorkspace.loading)return;
  const sid=api.getSession()?.user?.id;if(!sid)return;
  const request=++logsWorkspace.request;logsWorkspace.loading=true;logsWorkspace.error='';render();
  try{
-  const rows=await api.rpc('list_staff_action_logs',{p_offset:logsWorkspace.offset,p_action:logsWorkspace.action||null,p_search:logsWorkspace.search||null});
+  const rows=await api.rpc('list_staff_action_logs_period',{p_offset:logsWorkspace.offset,p_action:logsWorkspace.action||null,p_search:logsWorkspace.search||null,p_period:logsWorkspace.period,p_from:logsWorkspace.period==='custom'?logsWorkspace.from:null,p_to:logsWorkspace.period==='custom'?logsWorkspace.to:null});
   if(request!==logsWorkspace.request||api.getSession()?.user?.id!==sid)return;
   logsWorkspace.rows=rows.slice(0,50);logsWorkspace.more=rows.length>50;
  }catch(e){if(request===logsWorkspace.request){logsWorkspace.rows=[];logsWorkspace.more=false;logsWorkspace.error=e.message||'Unable to load logs.';}}
@@ -2863,10 +2878,14 @@ function logsPage(){
  if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
  const w=logsWorkspace, actions={INSERT:'Created',UPDATE:'Updated',DELETE:'Deleted',PASSWORD_CHANGED:'Password changed'};
  const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',dateStyle:'medium',timeStyle:'short'});
+ const rangeLabel=w.period==='custom'?w.from+' to '+w.to:({'24h':'Last 24 hours','7d':'Last 7 days','month':'This calendar month','3m':'Last 3 months'}[w.period]||'Last 24 hours');
+ const periodButtons='<div class="toolbar" role="group" aria-label="Log date range" style="display:flex;flex-wrap:wrap;gap:8px">'+LOG_PERIODS.map(([key,label])=>btn((key==='custom'?icon('calendar')+' ':'')+label,'logs-period',w.period===key?'btn-primary':'btn-light','data-id="'+key+'" aria-pressed="'+(w.period===key)+'" '+(key==='custom'?'aria-expanded="'+w.customOpen+'" ':'')+'style="border-radius:999px;white-space:nowrap" '+(w.loading?'disabled':''))).join('')+'</div>';
+ const customForm=w.customOpen?'<div class="toolbar" style="display:flex;flex-wrap:wrap;gap:12px"><label class="form-field"><span>From (Beirut)</span><input type="date" class="form-input" id="logs-from" value="'+esc(w.from||today())+'" max="'+esc(today())+'"></label><label class="form-field"><span>To (inclusive)</span><input type="date" class="form-input" id="logs-to" value="'+esc(w.to||today())+'" max="'+esc(today())+'"></label>'+btn('Apply dates','logs-custom-apply','btn-primary',w.loading?'disabled':'')+'</div>':'';
+
  const rows=w.rows.map(r=>'<tr><td data-label="Date & time">'+esc(dates.format(new Date(r.happened_at)))+'</td><td data-label="Account"><strong>'+esc(r.actor_name)+'</strong></td><td data-label="Action">'+esc(actions[r.action]||logLabel(r.action))+'</td><td data-label="Record">'+esc(logLabel(r.entity))+'<br><small>'+esc(r.record_label||r.entity_id||'')+'</small></td><td data-label="Changes">'+esc((r.changed_fields||[]).map(logLabel).join(', ')||'—')+'</td></tr>').join('');
  return heading('Management & System','Logs','Read-only account activity history. Times are shown in Beirut time.',btn('Refresh','refresh','btn-light'))+
- '<article class="panel settings-box"><div class="toolbar" style="flex-wrap:wrap"><label class="form-field"><span>Account, record or action</span><input id="logs-search" class="form-input" maxlength="100" value="'+esc(w.search)+'" placeholder="Search logs"></label><label class="form-field"><span>Action</span><select class="form-input" id="logs-action">'+[['','All actions'],['INSERT','Created'],['UPDATE','Updated'],['DELETE','Deleted'],['PASSWORD_CHANGED','Password changed']].map(([v,l])=>'<option value="'+v+'" '+(w.action===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+btn('Search','logs-search','btn-primary',w.loading?'disabled':'')+'</div>'+
- (w.loading?'<p role="status">Loading activity…</p>':w.error?'<p class="notice" role="alert">'+esc(w.error)+'</p>':!rows?'<p>No matching activity found.</p>':'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date & time</th><th>Account</th><th>Action</th><th>Record</th><th>Changed fields</th></tr></thead><tbody>'+rows+'</tbody></table></div>')+
+ '<article class="panel settings-box">'+periodButtons+customForm+'<p><small>Showing: '+esc(rangeLabel)+' · Beirut time</small></p><div class="toolbar" style="flex-wrap:wrap"><label class="form-field"><span>Account, record or action</span><input id="logs-search" class="form-input" maxlength="100" value="'+esc(w.search)+'" placeholder="Search logs"></label><label class="form-field"><span>Action</span><select class="form-input" id="logs-action">'+[['','All actions'],['INSERT','Created'],['UPDATE','Updated'],['DELETE','Deleted'],['PASSWORD_CHANGED','Password changed']].map(([v,l])=>'<option value="'+v+'" '+(w.action===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+btn('Search','logs-search','btn-primary',w.loading?'disabled':'')+'</div>'+
+ (w.loading?'<p role="status">Loading activity…</p>':w.error?'<p class="notice" role="alert">'+esc(w.error)+'</p>':!rows?'<div role="status" style="text-align:center;padding:36px 12px">'+icon('list')+'<h3>No activity in this period</h3><p>Try a different date range or search filter.</p></div>':'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date & time</th><th>Account</th><th>Action</th><th>Record</th><th>Changed fields</th></tr></thead><tbody>'+rows+'</tbody></table></div>')+
  '<div class="toolbar" style="flex-wrap:wrap">'+btn('Previous','logs-prev','btn-light',w.offset===0||w.loading?'disabled':'')+'<span>Page '+(Math.floor(w.offset/50)+1)+'</span>'+btn('Next','logs-next','btn-light',!w.more||w.loading?'disabled':'')+'</div><p><small>System or legacy events may not have a verified staff identity. Older missing events cannot be reconstructed.</small></p></article>';
 }
 
