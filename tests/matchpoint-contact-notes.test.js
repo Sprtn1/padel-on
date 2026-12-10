@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadCourtMap,normalizeMatchPointRecord} from '../lib/matchpoint-normalize.js';
+import {loadCourtMap,normalizeMatchPointRecord,matchpointNoteFieldDiagnostic} from '../lib/matchpoint-normalize.js';
 import {matchpointProtectedPatch,matchpointBookingSnapshot,matchpointContactPatch} from '../scripts/matchpoint-sync.mjs';
 const map=loadCourtMap({'MAIN|Court 1':{sport:'padel',court:'C1'}});
 const base={id:12,venueCode:'MAIN',resourceName:'Court 1',date:'2026-12-10',startTime:'18:00',endTime:'19:00',status:'ACTIVE'};
@@ -44,4 +44,22 @@ test('duplicate titles and punctuation disappear; actual discounts and guests re
  assert.equal(normalize({participants:[{name:'Test Customer'}],description:'Test Customer, 25% off'}).external_notes,'Test Customer, 25% off');
  assert.equal(normalize({participants:[{name:'Padel On'}],description:'Guest: Test Customer'}).external_notes,'Guest: Test Customer');
  assert.equal(normalize({participants:[{name:'Test Customer'}],notes:'—'}).external_notes,null);
+});
+
+test('guest account notes preserve number strings, including a leading zero',()=>{
+ const guest={participants:[{name:'Padel On'}]};
+ assert.equal(normalize({...guest,notes:'',description:'03000000'}).external_notes,'03000000');
+ assert.equal(normalize({...guest,notes:'Padel On',comment:'03000000'}).external_notes,'03000000');
+ assert.equal(normalize({...guest,description:3000000}).external_notes,'3000000');
+ assert.equal(normalize({...guest,description:'Padel On, booking 11/12/2026 of 10:00 AM-11:00 AM'}).external_notes,null);
+ assert.equal(normalize({...guest,description:'Padel On, booking 11/12/2026 of 10:00 AM-11:00 AM, 25% off'}).external_notes,'Padel On, booking 11/12/2026 of 10:00 AM-11:00 AM, 25% off');
+ assert.equal(normalize({...guest,description:'Padel On',locator:'03000000',accessCode:'1234'}).external_notes,null);
+});
+test('guest note diagnostic records field categories only',()=>{
+ const record={participants:[{name:'Padel On'}],notes:'',description:'Padel On',locator:'03000000',accessCode:'1234',comment:'03000000'};
+ const row=normalize(record);
+ const d=matchpointNoteFieldDiagnostic(record,row);
+ assert.deepEqual(d,{notes:'blank',comment:'numeric_text',description:'filtered_duplicate_or_generated',locator:'numeric_locator'});
+ assert.equal(JSON.stringify(d).includes('03000000'),false);
+ assert.equal(JSON.stringify(d).includes('1234'),false);
 });
