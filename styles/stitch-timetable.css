@@ -15,7 +15,7 @@
 .cafe-scheduler-stats>div{background:#f7f9fc;border-color:#e2e9ef;border-radius:11px}
 .cafe-scheduler-stats b{color:#1b4f3b}
 .cafe-scheduler .cafe-timeboard-scroll{border:1px solid #dfe7ee;border-radius:12px;background:#fff;box-shadow:0 2px 12px rgba(16,45,48,.025)}
-.cafe-scheduler .cafe-timeboard{grid-template-rows:56px 1216px}
+.cafe-scheduler .cafe-timeboard{grid-template-rows:56px 1024px}
 .cafe-scheduler .cafe-timeboard-corner,.cafe-scheduler .cafe-timeboard-court-head{background:#f7f9fc;color:#3b5265;border-color:#e2e9f1}
 .cafe-scheduler .cafe-timeboard-corner{font-size:9px;line-height:1.35;letter-spacing:.5px}
 .cafe-scheduler .cafe-timeboard-court-head{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;padding:9px 12px;gap:9px}
@@ -24,9 +24,9 @@
 .cafe-scheduler .cafe-timeboard-court-head .ck-court-heading{display:flex;flex-direction:column;min-width:0;gap:3px}
 .cafe-scheduler .cafe-timeboard-court-head strong{font-size:12px;color:#203a50;font-weight:800;white-space:nowrap}
 .cafe-scheduler .cafe-timeboard-court-head small{color:#708398;font-size:10px;white-space:nowrap}
-.cafe-scheduler .cafe-timeboard-axis{background-color:#f9fbfd;border-color:#e4eaf1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 37px,#edf1f6 37px,#edf1f6 38px,transparent 38px,transparent 75px,#dde5ee 75px,#dde5ee 76px)}
+.cafe-scheduler .cafe-timeboard-axis{background-color:#f9fbfd;border-color:#e4eaf1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#edf1f6 31px,#edf1f6 32px,transparent 32px,transparent 63px,#dde5ee 63px,#dde5ee 64px)}
 .cafe-scheduler .cafe-timeboard-hour{color:#617388;font-size:10px;font-weight:700;padding-left:8px;background:#f9fbfd}
-.cafe-scheduler .cafe-timeboard-court{border-top:1px solid #e2e9f1;border-right:1px solid #e2e9f1;background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 37px,#f1f4f7 37px,#f1f4f7 38px,transparent 38px,transparent 75px,#dfe7ee 75px,#dfe7ee 76px)}
+.cafe-scheduler .cafe-timeboard-court{border-top:1px solid #e2e9f1;border-right:1px solid #e2e9f1;background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#f1f4f7 31px,#f1f4f7 32px,transparent 32px,transparent 63px,#dfe7ee 63px,#dfe7ee 64px)}
 .cafe-scheduler .cafe-timeboard-booking{display:flex;flex-direction:column;gap:3px;justify-content:flex-start;align-items:stretch;text-align:left;padding:5px 7px;border:1px solid;border-left-width:2px;border-radius:7px;box-shadow:0 1px 3px rgba(20,54,58,.06);font-size:11px;line-height:1.17;color:#23445b;overflow:hidden}
 .cafe-scheduler .cafe-timeboard-booking .ck-booking-top{display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;width:100%}
 .cafe-scheduler .cafe-timeboard-booking .cafe-timeboard-booking-time{min-width:0;font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -75,9 +75,9 @@ html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court-head strong{color:
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court-head small{color:#b4c8cf}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court-head .ck-court-token{background:#30485a;border-color:#536e83;color:#dbeeff}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court-head[data-court="C1"] .ck-court-token{background:#184936;border-color:#41896a;color:#adf3c9}
-html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-axis{background-color:#1e333e;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 37px,#2c4451 37px,#2c4451 38px,transparent 38px,transparent 75px,#39515c 75px,#39515c 76px);border-color:#405562}
+html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-axis{background-color:#1e333e;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#2c4451 31px,#2c4451 32px,transparent 32px,transparent 63px,#39515c 63px,#39515c 64px);border-color:#405562}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-hour{background:#1e333e;color:#bccfd6}
-html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court{background-color:#1b303b;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 37px,#2b414b 37px,#2b414b 38px,transparent 38px,transparent 75px,#39505b 75px,#39505b 76px);border-color:#3c5360}
+html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court{background-color:#1b303b;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#2b414b 31px,#2b414b 32px,transparent 32px,transparent 63px,#39505b 63px,#39505b 64px);border-color:#3c5360}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.schedule-confirmed,html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.status-some{background:#21483a;border-color:#4b9b76;color:#dcffe9}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.status-all,html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.status-none,html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.status-unknown{background:#263e54;border-color:#557593;color:#e2f1ff}
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.schedule-training{background:#253f58;border-color:#5e8eb4;color:#e0f0ff}
@@ -174,9 +174,13 @@ html[data-theme="dark"] .cafe-matchmaking-note{color:#70e4ec}
 }
 .cafe-scheduler .cafe-timeboard-booking.ck-short-event .ck-booking-matchmaker{display:none}
 
-/* One hour = 76px, half hour = 38px. Keep each row legible rather than flex-shrinking text. */
+/* One hour = 64px, half hour = 32px. Keep each row legible rather than flex-shrinking text. */
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>:is(.ck-booking-top,strong,.ck-booking-matchmaker,.ck-booking-bottom){flex:0 0 auto;min-width:0;max-width:100%}
-.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>strong{display:block;line-height:14px}
+.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>strong{display:block;line-height:13px}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-provider-note{line-height:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>.ck-booking-bottom{line-height:12px}
-.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event){gap:2px;padding-top:4px;padding-bottom:4px}
+.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event){gap:1px;padding-top:3px;padding-bottom:3px}
+
+/* Compact booking header: 12px high without shrinking the name or note. */
+.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-badge{line-height:10px;padding:1px 4px}
+.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-top{min-height:12px}
