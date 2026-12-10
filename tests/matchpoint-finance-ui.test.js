@@ -256,7 +256,7 @@ test('maintenance saved from Finance uses block reservation RPC with zero court 
  assert.equal(writes[0].args.p_duration,960);
 });
 
-test('Sync Issues is a third court view and shows cross-date issues and local resolution controls',async()=>{
+test('Sync Issues remains a separate court view and shows cross-date issues and local resolution controls',async()=>{
  const issue={...imported,id:'issue-uuid',business_date:'2026-11-20',revision:4,external_status:'CANCELED',
   external_alert:'Cancelled in MatchPoint. Local changes require review.',
   external_remote_snapshot:{business_date:'2026-11-20',court_number:'C1',booking_start_time:'18:00',booking_end_time:'19:30',status:'cancelled'}};
