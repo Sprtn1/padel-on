@@ -54,3 +54,16 @@ test('existing court overlaps are flagged, but consecutive and other-court booki
  assert.equal(grid.conflicts[0].court,'C3');
  assert.deepEqual(new Set([grid.conflicts[0].first.id,grid.conflicts[0].second.id]),new Set(['second','third']));
 });
+
+test('76px hour scale aligns bookings, labels, drag movements and selection',async()=>{
+ const {padelCourtTimeGrid,COURT_GRID_HOUR_HEIGHT,COURT_GRID_HEIGHT,COURT_GRID_HOURS}=await import('../lib/court-timetable.js');
+ const {courtSchedulerMove,courtSchedulerSelection}=await import('../lib/court-scheduler-ui.js');
+ const grid=padelCourtTimeGrid([{id:'hour',name:'Example',category:'padel_courts',court_number:'C1',booking_start_time:'09:30',booking_end_time:'10:30'}]);
+ assert.equal(COURT_GRID_HOUR_HEIGHT,76);
+ assert.equal(COURT_GRID_HEIGHT,1216);
+ assert.equal(COURT_GRID_HOURS[1].topPx,76);
+ assert.equal(grid.columns[0].bookings[0].topPx,38);
+ assert.equal(grid.columns[0].bookings[0].heightPx,76);
+ assert.equal(courtSchedulerMove('09:30',60,38),'10:00');
+ assert.deepEqual(courtSchedulerSelection(570,570),{startMinute:570,endMinute:630,durationMinutes:60,topPx:38,heightPx:76});
+});
