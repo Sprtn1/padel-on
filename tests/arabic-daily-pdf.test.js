@@ -666,3 +666,7 @@ test('Training total is bold on white in the header amount column without adding
   assert.ok(paints.some(p=>p.value==='ساعات تدريب'&&p.x===214&&p.y===319));
  }finally{globalThis.document=previousDocument;}
 });
+
+test('Cafeteria account receipts are excluded from the daily PDF and its wallet balance',()=>{
+ const data=sample();const before=prepareArabicDailySheet(data);data.whishRows.push({entry_date:DAY,entry_type:'deposit',name:'Cafeteria account: Test',amount_cents:700,source_cafeteria_debt_entry_id:'d1'});const after=prepareArabicDailySheet(data);assert.deepEqual(after,before);
+});
