@@ -177,7 +177,6 @@ html[data-theme="dark"] .cafe-matchmaking-note{color:#70e4ec}
 /* One hour = 64px, half hour = 32px. Keep each row legible rather than flex-shrinking text. */
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>:is(.ck-booking-top,strong,.ck-booking-matchmaker,.ck-booking-bottom){flex:0 0 auto;min-width:0;max-width:100%}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>strong{display:block;line-height:13px}
-.cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-provider-note{line-height:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event)>.ck-booking-bottom{line-height:12px}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event){gap:1px;padding-top:3px;padding-bottom:3px}
 
