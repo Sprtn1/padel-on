@@ -448,7 +448,7 @@ html[data-theme="dark"] .cafe-timeboard-court,
 html[data-theme="dark"] .cafe-timetable-lane,
 html[data-theme="dark"] .cafe-timetable-slot{background-color:#15242e;color:var(--dm-text);border-color:var(--dm-border)}
 
-html[data-theme="dark"] .cafe-timeboard-court{background-image:repeating-linear-gradient(to bottom,transparent 0px,transparent 27px,#223742 27px,#223742 28px,transparent 28px,transparent 55px,#35505a 55px,#35505a 56px)}
+html[data-theme="dark"] .cafe-timeboard-court{background-image:repeating-linear-gradient(to bottom,transparent 0px,transparent 37px,#223742 37px,#223742 38px,transparent 38px,transparent 75px,#35505a 75px,#35505a 76px)}
 
 html[data-theme="dark"] .cafe-timeboard-corner,
 html[data-theme="dark"] .cafe-timeboard-court-head,
