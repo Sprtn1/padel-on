@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {courtCurrentTimeBeirut} from '../lib/court-scheduler-ui.js';
+import {COURT_GRID_HOUR_HEIGHT} from '../lib/court-timetable.js';
 import {addDays} from '../lib/date.js';
 test('current-time line follows Asia/Beirut and matches the selected business date',()=>{
  const line=courtCurrentTimeBeirut('2026-11-14',addDays,new Date('2026-11-14T13:25:00Z'));
  assert.equal(line?.label,'15:25');
- assert.equal(line?.topPx,Math.round((15*60+25-9*60)*56/60));
+ assert.equal(line?.topPx,Math.round((15*60+25-9*60)*COURT_GRID_HOUR_HEIGHT/60));
  assert.equal(courtCurrentTimeBeirut('2026-11-13',addDays,new Date('2026-11-14T13:25:00Z')),null);
 });
 test('after midnight through 00:59 belongs to the prior court business day',()=>{
  const line=courtCurrentTimeBeirut('2026-11-14',addDays,new Date('2026-11-14T22:30:00Z'));
  assert.equal(line?.label,'00:30');
- assert.equal(line?.topPx,Math.round((24*60+30-9*60)*56/60));
+ assert.equal(line?.topPx,Math.round((24*60+30-9*60)*COURT_GRID_HOUR_HEIGHT/60));
  assert.equal(courtCurrentTimeBeirut('2026-11-15',addDays,new Date('2026-11-14T22:30:00Z')),null);
  assert.equal(courtCurrentTimeBeirut('2026-11-14',addDays,new Date('2026-11-14T23:30:00Z')),null);
 });
@@ -19,7 +20,7 @@ test('after midnight through 00:59 belongs to the prior court business day',()=>
 test('slot brush snaps both edges to half hours',async()=>{
  const {courtSchedulerSelection}=await import('../lib/court-scheduler-ui.js');
  assert.deepEqual(courtSchedulerSelection(9*60+17,11*60+16,true),
-  {startMinute:540,endMinute:690,durationMinutes:150,topPx:0,heightPx:140});
+  {startMinute:540,endMinute:690,durationMinutes:150,topPx:0,heightPx:2.5*COURT_GRID_HOUR_HEIGHT});
  const backwards=courtSchedulerSelection(13*60+10,11*60+40,true);
  assert.equal(backwards.startMinute,690);
  assert.equal(backwards.endMinute,810);
@@ -47,14 +48,14 @@ test('mobile bookings align with the hour grid, including overlapping reservatio
  const grid=padelCourtTimeGrid(rows,'padel');
  const court1=grid.columns.find(column=>column.court==='C1').bookings;
  const court3=grid.columns.find(column=>column.court==='C3').bookings;
- assert.deepEqual(court1.map(x=>[x.topPx,x.heightPx]),[[420,84]]); // 16:30–18:00
+ assert.deepEqual(court1.map(x=>[x.topPx,x.heightPx]),[[7.5*COURT_GRID_HOUR_HEIGHT,1.5*COURT_GRID_HOUR_HEIGHT]]); // 16:30–18:00
  assert.deepEqual(court3.map(x=>[x.topPx,x.heightPx,x.tracks]),[
-  [532,56,1], // 18:30–19:30
-  [588,84,2], // 19:30–21:00
-  [616,84,2]  // 20:00–21:30
+  [9.5*COURT_GRID_HOUR_HEIGHT,COURT_GRID_HOUR_HEIGHT,1], // 18:30–19:30
+  [10.5*COURT_GRID_HOUR_HEIGHT,1.5*COURT_GRID_HOUR_HEIGHT,2], // 19:30–21:00
+  [11*COURT_GRID_HOUR_HEIGHT,1.5*COURT_GRID_HOUR_HEIGHT,2]  // 20:00–21:30
  ]);
  assert.equal(court3[0].topPx+court3[0].heightPx,court3[1].topPx);
- assert.equal(court1[0].topPx+court1[0].heightPx,9*56); // 18:00 axis
+ assert.equal(court1[0].topPx+court1[0].heightPx,9*COURT_GRID_HOUR_HEIGHT); // 18:00 axis
 });
 
 test('current-time indicator is an overlay and cannot create an extra grid row',async()=>{
