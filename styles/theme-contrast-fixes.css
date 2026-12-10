@@ -10,16 +10,16 @@ background-color:#1c2e37;color:#d9f0e4;font-weight:800;
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-axis{
 background-color:#1c2e37;
  background-image:repeating-linear-gradient(to bottom,
- transparent 0,transparent 27px,#29434d 27px,#29434d 28px,
- transparent 28px,transparent 53px,#526d75 53px,#526d75 56px);
+ transparent 0,transparent 37px,#29434d 37px,#29434d 38px,
+ transparent 38px,transparent 73px,#526d75 73px,#526d75 76px);
  border-color:#49616c;
 }
 
 html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-court{
 background-color:#172630;
  background-image:repeating-linear-gradient(to bottom,
- transparent 0,transparent 27px,#253d48 27px,#253d48 28px,
- transparent 28px,transparent 53px,#49626c 53px,#49626c 56px);
+ transparent 0,transparent 37px,#253d48 37px,#253d48 38px,
+ transparent 38px,transparent 73px,#49626c 73px,#49626c 76px);
  border-color:#49616c;
 }
 
