@@ -228,7 +228,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    // The DB independently blocks service cancellation if a payment, edit or
    // private training appeared after our read. Do not overwrite the new state.
    warnings.push('Cancellation requires review: '+keyOf(old));
-   logger.warn('MatchPoint cancellation write rejected '+keyOf(old)+': '+e.message);
+   logger.warn('MatchPoint cancellation write rejected '+keyOf(old));
    writeFailures++;conflicts++;
   }
  };
