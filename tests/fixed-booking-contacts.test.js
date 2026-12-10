@@ -42,3 +42,22 @@ test('contact migration limits access, uses snapshot schedule, and protects conc
  assert.match(sql,/p_expected_revision/);
  assert.doesNotMatch(sql,/update public\.padel_court_reservations/i);
 });
+
+test('name-scoped contact card explains cross-season reuse and unresolved conflicts',()=>{
+ const shared={eligible:true,can_edit:true,scope:'name',phone:'+961 70 000 000'};
+ assert.match(fixedBookingPhoneCard(fixed,shared),/all fixed bookings with this exact customer name, including future seasons/);
+ assert.match(fixedBookingPhoneCard(fixed,shared),/Saved by staff for this fixed-booking name/);
+ const disputed=fixedBookingPhoneCard({...fixed,external_phone:'+961 71 000 000'},{...shared,phone:null,review_required:true});
+ assert.match(disputed,/Confirm phone number/);
+ assert.doesNotMatch(disputed,/71 000 000/);
+ assert.match(fixedBookingPhoneCard(fixed,{...shared,scope:'series'}),/this recurring booking only/);
+});
+test('name migration retains old records and requires confirmation on conflicts',()=>{
+ const sql=readFileSync(new URL('../supabase/migrations/20261210200000_fixed_booking_name_contacts.sql',import.meta.url),'utf8');
+ assert.match(sql,/'name:'\|\|n/);
+ assert.match(sql,/g\.numbers>1 or \(g\.numbers>0 and g\.removed>0\)/);
+ assert.match(sql,/review_required=false/);
+ assert.match(sql,/staff_has_permission\('court-timetable_manage'\)/);
+ assert.match(sql,/p_expected_revision/);
+ assert.doesNotMatch(sql,/delete from club_internal\.fixed_booking_contacts/i);
+});
