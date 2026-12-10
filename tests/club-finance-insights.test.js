@@ -93,8 +93,8 @@ test('Overview uses a separate cash desk metric and labels historical status acc
  assert.match(html,/\$35\.00/);
  assert.match(html,/\$4\.60/);
  assert.match(html,/Unmarked court payments/);
- assert.match(html,/Whish wallet/);
- assert.ok(calls.some(([t,f])=>t==='whish_ledger_entries'&&f==='order=entry_date.asc'));
+ assert.match(html,/Finance Whish/);
+ assert.ok(calls.some(([t,f])=>t==='whish_ledger_entries'&&f==='source_cafeteria_debt_entry_id=is.null&order=entry_date.asc'));
 });
 test('Report shows accurate grouped category and daily financial breakdown',async()=>{
  const data=sample();
@@ -118,7 +118,7 @@ test('Report shows accurate grouped category and daily financial breakdown',asyn
  assert.match(html,/Padel Courts/);
  assert.match(html,/Expense/);
  assert.match(html,/2026-10-22/);
- assert.match(html,/Whish wallet/);
+ assert.match(html,/Finance Whish/);
  assert.match(html,/1 active day\(s\)/);
 });
 
