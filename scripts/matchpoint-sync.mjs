@@ -19,8 +19,8 @@ export function matchpointLebanonSlot(now=new Date()){
  return {day:beirutToday(now),hour,minute:minute<30?0:30};
 }
 const keyOf=item=>[item.external_kind,item.external_id].join(':');
-// Only venue/schedule fields belong in the remote snapshot. Never import
-// provider prices, payments, phones, access codes or contact details.
+// Only venue/schedule fields belong in the remote snapshot. Contact and note
+// metadata are stored separately; never include them in conflict snapshots.
 export function matchpointBookingSnapshot(item){
  return {
   business_date:item.business_date,sport:item.sport,court_number:item.court_number,
@@ -58,6 +58,9 @@ export function matchpointCanCheckMissing(row,from,to,now){
  const hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  return providerDate>from||(providerDate===from&&minutes>minutesForClock(hm));
 }
+export function matchpointContactPatch(item){
+ return Object.fromEntries(['external_phone','external_notes'].filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
+}
 export function matchpointProtectedPatch(existing,item,now){
  const snapshot=matchpointBookingSnapshot(item);
  const previouslySeen=existing.external_remote_snapshot||matchpointBookingSnapshot(existing);
@@ -70,7 +73,7 @@ export function matchpointProtectedPatch(existing,item,now){
  if(providerCancelled)alert=existing.status==='cancelled'?'':'MatchPoint cancelled this booking. Local Padel On changes were retained; review it before collecting payments.';
  if(localCancelled)alert='Cancelled locally in Padel On, but still active in MatchPoint. Cancel it there too if needed.';
  return {
-  external_status:item.external_status,external_seen_at:now.toISOString(),
+  ...matchpointContactPatch(item),external_status:item.external_status,external_seen_at:now.toISOString(),
   external_remote_snapshot:snapshot,external_missing_count:0,
   external_review_ack:matchpointReviewAcknowledged(existing,{external_status:item.external_status,external_remote_snapshot:snapshot})?existing.external_review_ack:null,
   external_alert:matchpointReviewAcknowledged(existing,{external_status:item.external_status,external_remote_snapshot:snapshot})?null:alert||null,
@@ -250,7 +253,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
   const old=byId.get(keyOf(item));
   if(!old&&item.status==='cancelled')continue;
   const delta={...item,external_remote_snapshot:matchpointBookingSnapshot(item),external_seen_at:now.toISOString(),external_missing_count:0,external_review_ack:null};
-  const metadata={external_status:item.external_status,external_remote_snapshot:delta.external_remote_snapshot,
+  const metadata={...matchpointContactPatch(item),external_status:item.external_status,external_remote_snapshot:delta.external_remote_snapshot,
    external_seen_at:delta.external_seen_at,external_missing_count:0};
   try{
    if(old&&item.status==='cancelled'){
@@ -288,7 +291,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
     if(!added?.[0]?.id)throw Error('Missing inserted reservation ID');
     occupancy.push(added[0]);inserted++;
    }
-  }catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(item)+': '+e.message);writeFailures++;conflicts++;}
+  }catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(item));writeFailures++;conflicts++;}
  }
  if(writeFailures)warnings.unshift(writeFailures+' reservation write(s) failed; synchronization incomplete.');
  const stamps={last_run_at:now.toISOString(),last_error:warnings.length?warnings.slice(0,12).join('; ').slice(0,1000):null,last_conflict_count:conflicts,last_booking_conflicts:blockingConflicts};
