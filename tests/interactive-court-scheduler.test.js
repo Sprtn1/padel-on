@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {courtSchedulerMove,createCourtScheduler} from '../lib/court-scheduler-ui.js';
-import {padelCourtTimeGrid} from '../lib/court-timetable.js';
+import {padelCourtTimeGrid,COURT_GRID_HOUR_HEIGHT} from '../lib/court-timetable.js';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
 
 test('Thick hour lines and lighter half-hour lines are defined in the scheduler stylesheet',()=>{
  const css=read('../styles/court-scheduler.css');
- assert.match(css,/transparent 27px,#dce1e5 27px,#dce1e5 28px/);
- assert.match(css,/#929fa6 53px,#929fa6 56px/);
+ const half=COURT_GRID_HOUR_HEIGHT/2;
+ assert.match(css,new RegExp(`transparent ${half-1}px,#dce1e5 ${half-1}px,#dce1e5 ${half}px`));
+ assert.match(css,new RegExp(`#929fa6 ${COURT_GRID_HOUR_HEIGHT-3}px,#929fa6 ${COURT_GRID_HOUR_HEIGHT}px`));
  assert.match(css,/touch-action:none/);
  assert.match(css,/cafe-scheduler-dragging/);
  assert.match(css,/cafe-scheduler-move-preview/);
@@ -19,12 +20,12 @@ test('Thick hour lines and lighter half-hour lines are defined in the scheduler 
 });
 
 test('Drag start times snap to half-hour and stay inside 9 AM–1 AM business window',()=>{
- assert.equal(courtSchedulerMove('09:00',60,28),'09:30');
- assert.equal(courtSchedulerMove('22:30',90,56),'23:30');
- assert.equal(courtSchedulerMove('00:00',60,56),'00:00');
- assert.equal(courtSchedulerMove('18:30',90,-28),'18:00');
+ assert.equal(courtSchedulerMove('09:00',60,COURT_GRID_HOUR_HEIGHT/2),'09:30');
+ assert.equal(courtSchedulerMove('22:30',90,COURT_GRID_HOUR_HEIGHT),'23:30');
+ assert.equal(courtSchedulerMove('00:00',60,COURT_GRID_HOUR_HEIGHT),'00:00');
+ assert.equal(courtSchedulerMove('18:30',90,-COURT_GRID_HOUR_HEIGHT/2),'18:00');
  assert.equal(courtSchedulerMove('09:00',60,-200),'09:00');
- assert.equal(courtSchedulerMove('not-time',60,28),null);
+ assert.equal(courtSchedulerMove('not-time',60,COURT_GRID_HOUR_HEIGHT/2),null);
 });
 
 test('Planning entries share the grid with recorded financial bookings without affecting markers',()=>{
