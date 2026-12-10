@@ -3,16 +3,16 @@
 .cafe-scheduler .cafe-timeboard-court{
  background-color:#fff;
  background-image:repeating-linear-gradient(to bottom,
-  transparent 0,transparent 27px,#dce1e5 27px,#dce1e5 28px,
-  transparent 28px,transparent 53px,#929fa6 53px,#929fa6 56px);
+  transparent 0,transparent 31px,#dce1e5 31px,#dce1e5 32px,
+  transparent 32px,transparent 61px,#929fa6 61px,#929fa6 64px);
  border-top:2px solid #929fa6;
  cursor:crosshair;
 }
 .cafe-scheduler .cafe-timeboard-axis{
  background-color:#f5f7f8;
  background-image:repeating-linear-gradient(to bottom,
-  transparent 0,transparent 27px,#dce1e5 27px,#dce1e5 28px,
-  transparent 28px,transparent 53px,#929fa6 53px,#929fa6 56px);
+  transparent 0,transparent 31px,#dce1e5 31px,#dce1e5 32px,
+  transparent 32px,transparent 61px,#929fa6 61px,#929fa6 64px);
  border-top:2px solid #929fa6;
 }
 .cafe-scheduler .cafe-timeboard-hour{background:#f5f7f8;padding-right:2px;width:fit-content;max-width:100%;z-index:2}

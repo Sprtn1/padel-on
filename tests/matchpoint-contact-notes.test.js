@@ -30,3 +30,18 @@ test('local override receives updated provider metadata without touching staff n
  assert.equal('notes' in patch,false);assert.equal('amount_cents' in patch,false);
  assert.equal(patch.providerChangeDetected,false);
 });
+
+test('fixed booking uses explicit booking or owner contact without borrowing another player',()=>{
+ const fixed={description:'Test Customer, season booking from 01/01/2026 to 31/12/2026, 19:00-20:30'};
+ const r=normalize({...fixed,owner:{mobile:'+961 70 000 000'}});
+ assert.equal(r.external_phone,'+961 70 000 000');assert.equal(r.external_notes,null);
+ assert.equal(normalize({...fixed,phone:'03 000 000',participants:[{name:'Test Customer',phone:''}]}).external_phone,'03 000 000');
+ assert.equal(normalize({...fixed,participants:[{name:'Test Customer'}]}).external_notes,null);
+});
+test('duplicate titles and punctuation disappear; actual discounts and guests remain',()=>{
+ assert.equal(normalize({participants:[{name:'Test Customer'}],description:'-Test Customer.'}).external_notes,null);
+ assert.equal(normalize({description:'Test Customer, fix booking from 16/10/2026 to 31/12/2026 of 19:30-21:00'}).external_notes,null);
+ assert.equal(normalize({participants:[{name:'Test Customer'}],description:'Test Customer, 25% off'}).external_notes,'Test Customer, 25% off');
+ assert.equal(normalize({participants:[{name:'Padel On'}],description:'Guest: Test Customer'}).external_notes,'Guest: Test Customer');
+ assert.equal(normalize({participants:[{name:'Test Customer'}],notes:'—'}).external_notes,null);
+});

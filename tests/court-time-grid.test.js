@@ -99,7 +99,7 @@ test('Timetable uses a preserved horizontal scroller and leaves financial cards 
  assert.match(html,/courtView==='timetable'\?timetable\(\)/);
  assert.match(html,/const courtCards=/);
  assert.match(html,/cafeteria_finance_set_player_paid/);
- assert.match(css,/grid-template-rows:48px 896px/);
+ assert.match(css,new RegExp(`grid-template-rows:48px ${COURT_GRID_HEIGHT}px`));
  assert.match(css,/grid-template-columns:72px repeat\(3,minmax\(215px,1fr\)\)/);
  assert.match(css,/overflow-x:auto/);
  assert.match(css,/@media\(max-width:830px\)/);

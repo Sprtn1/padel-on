@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {COURT_SPORTS,sportInfo,normalizedCourt,calendarOccupancy} from '../lib/club-court-sports.js';
-import {padelCourtTimeGrid} from '../lib/court-timetable.js';
+import {padelCourtTimeGrid,COURT_GRID_HOUR_HEIGHT} from '../lib/court-timetable.js';
 const file=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const booking=(id,category,start,end,court=null,source='ledger')=>({
  id,category,booking_start_time:start,booking_end_time:end,
@@ -37,9 +37,9 @@ test('Midnight-crossing single-court reservations occupy correct time positions'
  ],'basketball');
  assert.equal(grid.columns[0].bookings.length,1);
  const row=grid.columns[0].bookings[0];
- assert.equal(row.topPx,14.5*56);
- assert.equal(row.heightPx,56);
- assert.equal(grid.heightPx,16*56);
+ assert.equal(row.topPx,14.5*COURT_GRID_HOUR_HEIGHT);
+ assert.equal(row.heightPx,COURT_GRID_HOUR_HEIGHT);
+ assert.equal(grid.heightPx,16*COURT_GRID_HOUR_HEIGHT);
 });
 
 test('Occupancy counts blocked time but does not double count overlaps',()=>{
