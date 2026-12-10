@@ -202,9 +202,9 @@ test('Account payment categories survive unique client names; linked wallet move
  const debt=[{id:'a',entry_type:'payment',entry_date:start,amount_cents:3200,payment_channel:'whish'},{id:'b',entry_type:'payment',entry_date:end,amount_cents:4000,payment_channel:'cash'},{id:'l',entry_type:'payment',entry_date:end,amount_cents:2100},{id:'v',entry_type:'payment',entry_date:end,amount_cents:99999,payment_channel:'whish',voided_at:'yes'}];
  const wallet=[{source_private_entry_id:'s',entry_type:'deposit',entry_date:start,name:'Unique A',amount_cents:16000},{source_private_entry_id:'d',entry_type:'deposit',entry_date:end,name:'Unique B',amount_cents:90800},{source_private_entry_id:'r',entry_type:'withdrawal',entry_date:end,name:'Unique C',amount_cents:500},{source_cafeteria_debt_entry_id:'a',entry_type:'deposit',entry_date:start,name:'Unique D',amount_cents:3200}];
  const t=summarizeCashPeriod(start,end,[],[],priv,wallet,[]);
- assert.equal(t.whishDeposits,110000);assert.equal(t.whishWithdrawals,500);assert.equal(t.recordedIncome,2500);
+ assert.equal(t.whishDeposits,106800);assert.equal(t.whishWithdrawals,500);assert.equal(t.recordedIncome,2500);
  const groups=new Map(t.whishGroups.map(g=>[g.name,g.amountCents]));
- assert.equal(groups.get('Private session payments'),16000);assert.equal(groups.get('Private account balance top-ups'),90800);assert.equal(groups.get('Cafeteria account payments'),3200);assert.equal(groups.get('Private account balance refunds'),500);
+ assert.equal(groups.get('Private session payments'),16000);assert.equal(groups.get('Private account balance top-ups'),90800);assert.equal(groups.has('Cafeteria account payments'),false);assert.equal(groups.get('Private account balance refunds'),500);
  const channels=accountPaymentChannels(start,end,priv,debt);
  assert.deepEqual(channels.map(r=>[r.cash,r.whish,r.unknown,r.total]),[[0,16000,0,16000],[2500,90800,0,93300],[4000,3200,2100,9300],[0,500,0,500]]);
  assert.equal(accountPaymentChannels(start,end,null,null)[0].cash,null);
