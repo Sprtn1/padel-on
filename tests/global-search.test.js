@@ -71,3 +71,7 @@ test('category plurals, wireless synonyms and balance filters do not cause false
  assert.equal(court.get('business_date'),'eq.2026-12-04');
  assert.doesNotMatch(court.get('and'),/ilike\.\*court\*/);
 });
+
+test('Finance historical Whish search excludes debt-linked payments',()=>{
+ const r=historicalSearchRequests('whish today','transaction','2026-12-10',()=> '2026-12-09').find(r=>r.table==='whish_ledger_entries');assert.ok(r);assert.equal(new URLSearchParams(r.path.split('?')[1]).get('source_cafeteria_debt_entry_id'),'is.null');
+});
