@@ -388,7 +388,8 @@ test('Whish cards show independent daily history and current balance across date
   {id:'x2',entry_date:'2026-10-21',entry_type:'deposit',name:'Alice',amount_cents:1200},
   {id:'x3',entry_date:'2026-10-21',entry_type:'deposit',name:'Clothes <sale>',amount_cents:2500},
   {id:'x4',entry_date:'2026-10-21',entry_type:'withdrawal',name:'Bank & Fees',amount_cents:800},
-  {id:'x5',entry_date:'2026-10-21',entry_type:'withdrawal',name:'Correction',amount_cents:10000,voided_at:'x'}
+  {id:'x5',entry_date:'2026-10-21',entry_type:'withdrawal',name:'Correction',amount_cents:10000,voided_at:'x'},
+  {id:'debt',entry_date:'2026-10-21',entry_type:'deposit',name:'Cafeteria account: Test',amount_cents:700,source_cafeteria_debt_entry_id:'debt-1'}
  ];
  const widget=createCafeteriaFinances({
   api:{getSession:()=>({access_token:'token'}),listAll:async(table,filter)=>{
@@ -408,7 +409,7 @@ test('Whish cards show independent daily history and current balance across date
  assert.match(html,/Whish Withdrawals/);
  assert.match(html,/data-whish-type="deposit"/);
  assert.match(html,/data-whish-type="withdrawal"/);
- assert.match(html,/Current Whish balance/);
+ assert.match(html,/Finance Whish balance/);
  assert.match(html,/\$49\.60/);
  assert.match(html,/\$37\.00/);
  assert.match(html,/\$8\.00/);
@@ -417,7 +418,8 @@ test('Whish cards show independent daily history and current balance across date
  assert.doesNotMatch(html,/<td>Prior day<\/td>/);
  assert.doesNotMatch(html,/<td>Correction<\/td>/);
  assert.doesNotMatch(html,/data-action="cafe-whish-void"/);
- assert.ok(requests.some(([table])=>table==='whish_ledger_entries'));
+ assert.ok(requests.some(([table,filter])=>table==='whish_ledger_entries'&&filter.includes('source_cafeteria_debt_entry_id=is.null')));
+ assert.doesNotMatch(html,/Cafeteria account: Test/);
  assert.match(html,/Goods Sold \(automatic\)/);
  // No physical sales or payments: Goods Sold must remain $100.00, not changed by Whish.
  assert.match(html,/\$100\.00/);
@@ -1007,7 +1009,7 @@ test('Whish card shows only the useful balance and transaction controls',async()
  await widget.load();
  const html=widget.page();
  assert.match(html,/Whish wallet/);
- assert.match(html,/Current Whish balance/);
+ assert.match(html,/Finance Whish balance/);
  assert.match(html,/Selected-day activity/);
  assert.match(html,/Balance through/);
  assert.doesNotMatch(html,/Whish wallet · separate from cash/);
@@ -1364,3 +1366,8 @@ test('Unconfirmed private training blocks PDF and closing, including a fresh ser
   const rows=[{id:'reservation-1'}];
   assert.deepEqual(schedulerSearchRows({searchSnapshot:()=>rows}),rows);
  });
+
+ test('Debt-linked wallet rows never enter finance totals or grouped deposits',()=>{
+ const day='2026-12-10';const rows=[{entry_date:day,entry_type:'deposit',name:'Goods Sold',amount_cents:830},{entry_date:day,entry_type:'deposit',name:'Cafeteria account: Test',amount_cents:700,source_cafeteria_debt_entry_id:'d1'}];
+ assert.equal(whishSummary(rows,0).balance,830);assert.equal(whishSummary(rows,0).deposits,830);assert.deepEqual(groupWhishTransactions(rows,day,'deposit').map(g=>[g.name,g.amount_cents]),[['Goods Sold',830]]);assert.equal(rows.length,2);
+});
