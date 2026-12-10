@@ -209,6 +209,12 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
+ isFinancePage:()=>state.tab==='cafeteria-finances',
+ openBookingInCourts:async(id,sport,day)=>{
+  if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
+  await navigateToTab('court-timetable');
+  if(state.tab==='court-timetable')await cafeteriaFinances.openSearchReservation(id,sport,day);
+ },
  sendArabicPdf:async data=>{
   // The same PDF bytes are downloaded and uploaded once; no Supabase Storage.
   const {pdf,pages}=arabicDailyPdf.makeArabicDailySheetPdf(data);

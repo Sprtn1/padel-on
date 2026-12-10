@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCafeteriaFinances} from '../lib/cafeteria-finances.js';
+
+test('finance timetable follows ledger date and Courts retains date navigation',async()=>{
+ const queries=[];
+ let financePage=true;
+ const today=()=> '2026-12-10';
+ const addDays=(day,offset)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);};
+ const api={getSession:()=>({access_token:'test'}),listAll:async(table,filter)=>{queries.push([table,filter]);return [];},rpc:async()=>[]};
+ const finance=createCafeteriaFinances({api,today,addDays,heading:()=>'',icon:()=>'',amount:v=>String(v),rerender:()=>{},toast:()=>{},isAdmin:()=>false,isFinancePage:()=>financePage});
+ await finance.load();
+ await finance.action({dataset:{action:'cafe-court-view',view:'timetable'}});
+ let html=finance.page();
+ assert.doesNotMatch(html,/data-action="cafe-court-view" data-view="list"/);
+ assert.match(html,/data-view="sync-issues"/);
+ assert.match(html,/data-schedule-date="2026-12-10"/);
+ assert.doesNotMatch(html,/id="cafe-schedule-date"|data-action="cafe-schedule-(prev|next|today)"/);
+ assert.match(html,/Full booking details and editable payment checkmarks remain below/);
+ await assert.rejects(finance.action({dataset:{action:'cafe-schedule-prev'}}),/Use the Courts page/);
+ await assert.rejects(finance.change({id:'cafe-schedule-date',value:'2026-12-09'}),/Use the Courts page/);
+ await finance.change({id:'cafe-finance-date',value:'2026-12-09'});
+ await finance.schedulerLoad(false);
+ assert.match(finance.page(),/data-schedule-date="2026-12-09"/);
+ financePage=false;
+ assert.match(finance.schedulerPage(),/id="cafe-schedule-date"/);
+ await finance.change({id:'cafe-schedule-date',value:'2026-12-11'});
+ await finance.schedulerLoad(true);
+ assert.match(finance.schedulerPage(),/data-schedule-date="2026-12-11"/);
+ assert.equal(finance.getDate(),'2026-12-09');
+ financePage=true;
+ assert.doesNotMatch(finance.page(),/data-schedule-date="2026-12-11"/);
+ await finance.schedulerLoad(false);
+ assert.match(finance.page(),/data-schedule-date="2026-12-09"/);
+ assert.ok(queries.some(([table,filter])=>table==='padel_court_reservations'&&filter?.includes('business_date=eq.2026-12-09')));
+});
