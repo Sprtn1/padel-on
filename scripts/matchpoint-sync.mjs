@@ -1,4 +1,4 @@
-import {loadCourtMap,normalizeMatchPointRecord,pickNonDuplicate,uniqueCourtSlot,overlapsCourtSlot,minutesForClock,previousDate} from '../lib/matchpoint-normalize.js';
+import {loadCourtMap,normalizeMatchPointRecord,matchpointNoteFieldDiagnostic,pickNonDuplicate,uniqueCourtSlot,overlapsCourtSlot,minutesForClock,previousDate} from '../lib/matchpoint-normalize.js';
 import {parseMatchPointPage} from '../lib/matchpoint-response.js';
 
 function beirutToday(now=new Date()){
@@ -167,12 +167,19 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
   :allowed;
  if(!kinds.length||kinds.some(k=>!allowed.includes(k)))throw Error('Invalid MATCHPOINT_FEEDS configuration');
  const fetched={},items=[],warnings=[];
+ let guestNoteDiagnostics=0;
  for(const kind of kinds){
   fetched[kind]=await query(kind);
   for(const record of fetched[kind]){
    try{
     const row=normalizeMatchPointRecord(kind,record,map);
     if(!row){warnings.push('Unmapped '+kind+':'+record?.id+' court '+String(record?.resourceName||''));continue;}
+    // Bounded diagnostics for guest-account bookings with missing notes.
+    // No note or locator values are logged or persisted.
+    if(kind==='bookings'&&!row.external_notes&&/^padel on$/i.test(row.customer_name)&&guestNoteDiagnostics<12){
+     guestNoteDiagnostics++;
+     logger.log('MatchPoint guest note diagnostic',JSON.stringify({bookingId:row.external_id,fields:matchpointNoteFieldDiagnostic(record,row)}));
+    }
     items.push(row);
    }catch(e){warnings.push(String(e.message||e))}
   }
