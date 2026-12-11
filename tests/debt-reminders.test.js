@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {buildDebtReminderIndex,findDebtReminder,bookingDebtName,debtReminderHTML,createDebtReminderStore,findDebtSettlementAccount,quickDebtPaymentPayload} from '../lib/debt-reminders.js';
 const p=(id,name,extra={})=>({id,name,active:true,...extra});
 const e=(person_id,entry_type,amount_cents,extra={})=>({person_id,entry_type,amount_cents,...extra});
@@ -50,4 +51,29 @@ test('quick settlement payload is a separate existing cafeteria payment, with ex
  assert.deepEqual(payload,{p_entry_id:'request',p_person_id:'person',p_entry_type:'payment',p_amount_cents:525,p_entry_date:'2026-12-12',p_notes:'Quick settlement from booking or client account',p_payment_channel:'whish'});
  for(const bad of [{amount:'0'},{amount:'15.51'},{amount:'1.001'},{channel:''},{verified:false}])assert.throws(()=>quickDebtPaymentPayload(account,{...options,...bad}));
  assert.throws(()=>quickDebtPaymentPayload({...account,active:false},options));
+});
+
+test('quick settlement action uses existing permission-protected debt RPC and never writes court payments',async()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const start=app.indexOf('async function runQuickDebtSettlement(form){');
+ const end=app.indexOf('function mutationSuccessMessage',start);
+ const account={id:'person',name:'Example Player',active:true,cents:1500};
+ const state={modal:{type:'quick-debt-payment',account,requestId:'request'},tab:'court-timetable',debtLoaded:false};
+ let balance=1500;const calls=[],messages=[];
+ const debtReminder={reset(){},load:async()=>true,account:()=>({...account,cents:balance})};
+ const api={getSession:()=>({user:{id:'staff'}}),invalidateReadCache(){},rpc:async(name,payload)=>{calls.push([name,payload]);balance-=payload.p_amount_cents;}};
+ const controls={amount:'5.00',payment_channel:'cash',verified:'on'};
+ const FakeFormData=class{entries(){return Object.entries(controls);}};
+ const make=new Function('state','api','staffPermission','debtReminderPage','toast','debtReminderModule','debtReminder','FormData','today','closeModal','render',
+ 'let working=false;'+app.slice(start,end)+';return runQuickDebtSettlement;');
+ const run=make(state,api,()=>true,()=>true,(message)=>messages.push(message),{quickDebtPaymentPayload},debtReminder,FakeFormData,()=> '2026-12-12',()=>{state.modal=null;},()=>{});
+ const form={querySelector:()=>null};
+ await run(form);
+ assert.equal(calls.length,1);assert.equal(calls[0][0],'cafeteria_record_entry_with_channel');
+ assert.equal(calls[0][1].p_amount_cents,500);assert.equal(balance,1000);
+ assert.equal(state.modal,null);assert.ok(messages.includes('Cafeteria payment recorded.'));
+ state.modal={type:'quick-debt-payment',account,requestId:'second'};
+ controls.amount='12.00';await run(form);assert.equal(calls.length,1);assert.ok(messages.some(m=>m.includes('balance changed')));
+ const denied=make(state,api,()=>false,()=>true,(message)=>messages.push(message),{quickDebtPaymentPayload},debtReminder,FakeFormData,()=> '2026-12-12',()=>{},()=>{});
+ await denied(form);assert.equal(calls.length,1);assert.ok(messages.includes('Cafeteria payment permission required.'));
 });

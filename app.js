@@ -2243,6 +2243,8 @@ async function runQuickDebtSettlement(form){
    }
   }
   if(!alreadyRecorded){
+   // Discard any earlier in-flight reminder read before validating the payment.
+   debtReminder.reset();api.invalidateReadCache();
    if(!await debtReminder.load())throw Error('Cannot verify the latest cafeteria balance. Try again.');
    const fresh=debtReminder.account(m.account.name);
    if(!fresh||fresh.id!==m.account.id||fresh.cents<payload.p_amount_cents)throw Error('The account or balance changed. Close and reopen Quick Settle.');
@@ -2251,14 +2253,19 @@ async function runQuickDebtSettlement(form){
    await api.rpc('cafeteria_record_entry_with_channel',payload);
   }
   if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
+  // Keep the settlement dialog open until the refresh finishes, so no unsaved booking
+  // changes can be entered while the underlying reservation is being updated.
+  let refreshed=false;
+  try{
+   debtReminder.reset();api.invalidateReadCache();
+   refreshed=await debtReminder.load();
+   if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
+   if(state.debtLoaded)await loadDebtData({background:true});
+   if(state.tab==='cafeteria-finances'&&payload.p_payment_channel==='whish')await cafeteriaFinances.load(true,true);
+  }catch{refreshed=false;}
+  if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
   closeModal({force:true,restoreFocus:false});
   toast('Cafeteria payment recorded.');
-  api.invalidateReadCache();
-  // Refresh only the debt reminder and any already-open cashbook, not all shared data.
-  const refreshed=await debtReminder.load();
-  if(api.getSession()?.user?.id!==owner)return;
-  if(state.debtLoaded)await loadDebtData({background:true});
-  if(state.tab==='cafeteria-finances'&&payload.p_payment_channel==='whish')await cafeteriaFinances.load(true,true);
   if(debtReminderPage(state.tab))render();
   if(!refreshed)toast('Payment saved; refresh to update the debt indicator.',true);
  }catch(err){toast((err?.message||'Unable to record payment.')+(m.attempted?' Check Cafeteria Debts before recording another payment.':''),true);}
