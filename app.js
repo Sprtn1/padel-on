@@ -193,11 +193,13 @@ const LEGACY_MATCHMAKER_ID='75b8dc1b-0529-489f-8aa1-9a464d9d61a1';
 const state={tab:'dashboard',members:[],balances:[],matches:[],games:[],resets:[],special:[],specialGames:[],finance:[],settlements:[],matchmakers:[],matchmakerId:LEGACY_MATCHMAKER_ID,audit:[],staff:null,month:monthKey(todayBeirut()),teamSearch:'',teamSort:'name',teamFilter:'all',teamCategoryFilter:'all',activitySearch:'',loading:false,modal:null,historyWeek:weekStart(todayBeirut()),historyData:null,historyLoading:false,reportMode:'week',reportWeek:weekStart(todayBeirut()),reportMonth:monthKey(todayBeirut()),reportDay:todayBeirut(),reportData:null,reportKey:'',reportLoading:false,reportCompare:false,reportCompareDay:addDays(todayBeirut(),-1),reportCompareWeek:addDays(weekStart(todayBeirut()),-7),reportCompareMonth:shiftMonth(monthKey(todayBeirut()),-1),reportCompareData:null,reportCompareKey:'',privateClients:[],privateCoaches:[],privateEntries:[],privateBookings:[],privateLoaded:false,privateLoading:false,privateError:null,privateSearch:'',privateSelected:null,privateNotesOpen:false,privateShowArchived:false,privateListFilter:'all',privateSort:'name',privateDay:todayBeirut(),privateHistoryMode:'day',privateHistoryClient:'',debtPeople:[],debtEntries:[],debtLoaded:false,debtLoading:false,debtError:null,debtSearch:'',debtSelected:null,debtFilter:'all',debtDay:todayBeirut(),settingsPrivateAccountId:'',settingsCafeteriaAccountId:'',globalSearchOpen:false,globalSearchQuery:'',alertExpanded:false,otherSearch:'',otherFilter:'active',otherSort:'name',otherHistoryRows:[],otherHistoryId:null,otherHistoryLoading:false,otherHistoryError:''};
 const debtReminder=debtReminderModule.createDebtReminderStore({api,allowed:()=>staffPermission('debts_view')});
 const debtReminderFor=name=>debtReminder.match(name);
-const debtReminderMarkup=(name,compact=false)=>debtReminderModule.debtReminderHTML(debtReminderFor(name),compact);
+const canSettleDebt=name=>staffPermission('debts_add')&&Boolean(debtReminder.account(name));
+const debtReminderMarkup=(name,compact=false,quick=false)=>debtReminderModule.debtReminderHTML(debtReminderFor(name),compact,{name,canSettle:quick&&canSettleDebt(name)});
 const debtReminderPage=tab=>['court-timetable','cafeteria-finances','private-clients'].includes(tab);
 async function loadDebtReminders({background=false}={}){
  if(!debtReminderPage(state.tab))return;
  await debtReminder.load();
+ if(background&&['court-timetable','cafeteria-finances'].includes(state.tab)&&!state.modal)cafeteriaFinances.refreshDebtMarkers();
  if(!background&&debtReminderPage(state.tab)&&api.getSession()?.access_token&&canAutoRender())render();
 }
 // The daily cashbook owns its own dated Supabase query and does not mix with other ledgers.
@@ -220,7 +222,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',
- debtReminderFor,debtReminderUnavailable:()=>debtReminder.unavailable(),
+ debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  openBookingInCourts:async(id,sport,day)=>{
   if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
   await navigateToTab('court-timetable');
@@ -1447,7 +1449,7 @@ function privateClientsPage(){
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
  <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
  <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded.</div>
- ${debtReminderMarkup(selected.name)}
+ ${debtReminderMarkup(selected.name,false,true)}
  ${privateScheduledTrainingPanel(selected)}
  <div class="panel-head private-ledger-head"><div><h2>Session & payment history · All Time</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
  ${Number(selected.opening_balance_cents||0)!==0?`<div class="notice"><strong>Opening balance: ${privateBalanceLabel(Number(selected.opening_balance_cents))}</strong><p>Carried-over balance; individual historical sessions are only listed if they were recorded in this system.</p></div>`:''}
@@ -1918,6 +1920,16 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
   break;
  }
 
+ case 'quick-debt-payment':{
+  const account=m.account;
+  title='Quick Settle Cafeteria Debt';subtitle=account.name;
+  content=`<form id="modal-form" data-save="quick-debt-payment">
+   <div class="po-debt-alert"><strong>Outstanding cafeteria debt</strong><span class="po-debt-alert-amount">${amount(account.cents)}</span><p>Record only the amount actually received. This is independent from the reservation or coaching payment.</p></div>
+   ${field('amount','Amount received ($)','','number',`required min="0.01" max="${(account.cents/100).toFixed(2)}" step="0.01" inputmode="decimal" placeholder="${(account.cents/100).toFixed(2)}"`)}
+   ${selectField('payment_channel','Payment method',[['','Choose payment method'],['cash','Cash'],['whish','Whish']],'')}
+   <label class="po-debt-verify"><input type="checkbox" name="verified" required> I verified this is the correct customer and received this payment.</label>
+   ${formActions('Record Cafeteria Payment')}</form>`;break;
+ }
  case 'debt-person':case 'debt-charge':case 'debt-payment':case 'debt-void':{
   const dialog=debtModal(m.type,m);
   title=dialog.title;subtitle=dialog.subtitle;content=dialog.content;danger=Boolean(dialog.danger);break;
@@ -1986,12 +1998,12 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
  case 'confirm-delete':{title=m.entity==='finance'?'Remove Financial Record':'Void Team Match';subtitle='This change will be recorded in the history.';danger=true;content=`<p class="hint">${m.entity==='finance'?'The record will stop contributing to monthly revenue.':'The game will stop counting against team members’ weekly allowances.'} Are you sure?</p><form id="modal-form" data-save="confirm-delete">${formActions('Confirm',true)}</form>`;break;}
  case 'member-history':{const p=state.members.find(x=>x.id===m.id);const d=state.historyWeek;title=p?.name||'History';subtitle=`Week: ${weekLabel(d)}`;const gamesForWeek=state.historyWeek!==weekStart(today())?state.historyData?.games||[]:state.games;const logs=gamesForWeek.filter(x=>x.member_id===m.id&&!x.voided_at&&x.played_on>=d&&x.played_on<=addDays(d,6)).sort((a,b)=>b.played_on.localeCompare(a.played_on));const init=state.balances.find(x=>x.member_id===m.id&&x.week_start===d);content=`<div class="notice">${icon('info')} ${status(p,d).used} game(s) counted this week${init?.used?` · includes ${init.used} starting game(s)`:''}.</div>${logs.length?logs.map(g=>`<div class="activity-line"><div class="activity-avatar">${icon('calendar')}</div><div class="activity-copy"><strong>${niceDay(g.played_on)}</strong><small>${g.benefit_type==='free'?'Free game':'Half-price game'}</small></div></div>`).join(''):'<div class="panel-empty">No game entries during this week.</div>'}<div class="modal-actions">${btn('Close','close-modal','btn-light')}</div>`;break;}
  }
- return `<div class="modal-backdrop ${m.type==='other-history'?'ob-history-backdrop':''}" id="modal-backdrop"><div class="modal ${m.type==='other-history'?'ob-history-drawer':m.type==='edit-other'?'ob-edit-modal':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close')}</button></div><div class="modal-body">${content}</div></div></div>`
+ return `<div class="modal-backdrop ${m.type==='other-history'?'ob-history-backdrop':m.type==='quick-debt-payment'?'po-debt-modal-backdrop':''}" id="modal-backdrop"><div class="modal ${m.type==='other-history'?'ob-history-drawer':m.type==='edit-other'?'ob-edit-modal':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close')}</button></div><div class="modal-body">${content}</div></div></div>`
 }
 function formActions(text,danger=false){return `<div class="modal-actions">${btn('Cancel','close-modal','btn-light')}<button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}" id="save-button">${esc(text)}</button></div>`}
 function openModal(type,id=null,more={}){
  if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
- state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
+ state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal({force=false,restoreFocus=true}={}){
  if(!force&&!formMotionModule.shouldDismiss({working,dirty:formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
  state.modal=null;formMotion.reset();
@@ -2211,6 +2223,54 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
 }
 let working=false;
 async function runMutation(task,success='Saved successfully'){if(working)return;working=true;const b=document.getElementById('save-button');if(b){b.disabled=true;b.textContent='Saving…'}try{await task();closeModal({force:true,restoreFocus:false});toast(success);await loadData()}catch(e){toast(e?.message||'Could not save. Try again.',true)}finally{working=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Try again'}}}
+async function runQuickDebtSettlement(form){
+ if(working)return;
+ const m=state.modal,owner=api.getSession()?.user?.id;
+ if(m?.type!=='quick-debt-payment'||!owner||!staffPermission('debts_add')||!debtReminderPage(state.tab)){toast('Cafeteria payment permission required.',true);return;}
+ working=true;const button=form.querySelector('[type="submit"]');if(button){button.disabled=true;button.textContent='Recording…';}
+ try{
+  const data=Object.fromEntries(new FormData(form).entries());
+  const payload=debtReminderModule.quickDebtPaymentPayload(m.account,{amount:data.amount,channel:data.payment_channel,verified:data.verified==='on',requestId:m.requestId,date:m.attempted?.p_entry_date||today()});
+  if(m.attempted&&JSON.stringify(m.attempted)!==JSON.stringify(payload))throw Error('Retry the same amount and method, or check Cafeteria Debts before entering another payment.');
+  api.invalidateReadCache();
+  let alreadyRecorded=false;
+  if(m.attempted){
+   const existing=await api.listAll('cafeteria_debt_entries','id=eq.'+encodeURIComponent(payload.p_entry_id),{select:'id,person_id,entry_type,amount_cents,entry_date,payment_channel,voided_at'});
+   if(existing.length){
+    const e=existing[0];
+    if(e.voided_at||e.person_id!==payload.p_person_id||e.entry_type!=='payment'||Number(e.amount_cents)!==payload.p_amount_cents||e.entry_date!==payload.p_entry_date||e.payment_channel!==payload.p_payment_channel)throw Error('Payment reference changed. Check Cafeteria Debts before proceeding.');
+    alreadyRecorded=true;
+   }
+  }
+  if(!alreadyRecorded){
+   // Discard any earlier in-flight reminder read before validating the payment.
+   debtReminder.reset();api.invalidateReadCache();
+   if(!await debtReminder.load())throw Error('Cannot verify the latest cafeteria balance. Try again.');
+   const fresh=debtReminder.account(m.account.name);
+   if(!fresh||fresh.id!==m.account.id||fresh.cents<payload.p_amount_cents)throw Error('The account or balance changed. Close and reopen Quick Settle.');
+   if(state.modal!==m||api.getSession()?.user?.id!==owner||!staffPermission('debts_add'))throw Error('Session or permission changed.');
+   m.attempted=payload;
+   await api.rpc('cafeteria_record_entry_with_channel',payload);
+  }
+  if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
+  // Keep the settlement dialog open until the refresh finishes, so no unsaved booking
+  // changes can be entered while the underlying reservation is being updated.
+  let refreshed=false;
+  try{
+   debtReminder.reset();api.invalidateReadCache();
+   refreshed=await debtReminder.load();
+   if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
+   if(state.debtLoaded)await loadDebtData({background:true});
+   if(state.tab==='cafeteria-finances'&&payload.p_payment_channel==='whish')await cafeteriaFinances.load(true,true);
+  }catch{refreshed=false;}
+  if(api.getSession()?.user?.id!==owner||state.modal!==m)return;
+  closeModal({force:true,restoreFocus:false});
+  toast('Cafeteria payment recorded.');
+  if(debtReminderPage(state.tab))render();
+  if(!refreshed)toast('Payment saved; refresh to update the debt indicator.',true);
+ }catch(err){toast((err?.message||'Unable to record payment.')+(m.attempted?' Check Cafeteria Debts before recording another payment.':''),true);}
+ finally{working=false;if(button?.isConnected){button.disabled=false;button.textContent='Record Cafeteria Payment';}}
+}
 function mutationSuccessMessage(form){
  const messages={
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
@@ -2451,6 +2511,13 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    }
  }
  switch(act){
+ case 'quick-debt-settle':{
+  if(!debtReminderPage(state.tab)||!staffPermission('debts_add')||state.modal||working)throw Error('Cafeteria payment permission required.');
+  if(document.querySelector('form[data-debt-draft="true"]'))throw Error('Save or discard your reservation/payment edits before settling a separate cafeteria debt.');
+  const account=debtReminder.account(target.dataset.debtName);
+  if(!account)throw Error('No unique active account with an outstanding debt. Check Cafeteria Debts.');
+  openModal('quick-debt-payment',null,{account});break;
+ }
  case 'theme-toggle':toggleManualTheme();break;
  case 'sidebar-toggle':toggleDesktopSidebar();break;
  case 'mobile-menu-toggle':setMobileMenuOpen(!mobileMenuOpen);break;
@@ -2795,6 +2862,11 @@ document.addEventListener('click',async e=>{
  }
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
+// Keep separate debt settlement from replacing an unsaved court/payment form.
+for(const type of ['input','change'])document.addEventListener(type,event=>{
+ const form=event.target.closest?.('form[data-cafe-save="schedule-reservation"],form[data-cafe-save="court-payment"]');
+ if(form&&event.isTrusted)form.dataset.debtDraft='true';
+},true);
 // Booking pointer gestures. Native scrolling is retained outside booking blocks.
 // On phones, tapping a block opens the full accessible court/time editor.
 document.addEventListener('pointerdown',e=>{
@@ -2809,7 +2881,7 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('pointercancel',()=>cafeteriaFinances.schedulerCancelDrag());
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&['cafeteria-finances','court-timetable'].includes(state.tab)&&state.staff)
+ if(e.key==='Escape'&&!state.modal&&['cafeteria-finances','court-timetable'].includes(state.tab)&&state.staff)
   cafeteriaFinances.schedulerCloseEditor();
 });
 document.addEventListener('submit',async e=>{
@@ -2875,6 +2947,7 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='modal-form'){
  e.preventDefault();
  const form=e.target;
+ if(form.dataset.save==='quick-debt-payment'){await runQuickDebtSettlement(form);return;}
  if(form.dataset.save==='choose-member'){const sel=new FormData(form).get('member_id');openModal('edit-member',sel);return;}
  if(form.dataset.save==='submit-reset'&&state.modal?.id){const chosen=document.getElementById('reset-member')?.value;if(chosen)state.modal.id=chosen;}
  await runMutation(()=>saveForm(form),mutationSuccessMessage(form));
