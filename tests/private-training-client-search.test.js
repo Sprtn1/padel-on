@@ -62,3 +62,26 @@ test('Private training search narrows select options without changing the UUID f
  assert.match(select.innerHTML,/value="client-a"/);
  assert.match(select.innerHTML,/value="client-c"/);
 });
+
+test('Private training editor updates the selected account and projected balance without saving the booking',async()=>{
+ const balances=new Map([['client-a',-1500],['client-b',4000],['client-c',0]]);
+ const api={getSession:()=>({access_token:'staff'}),listAll:async table=>table==='private_clients'?clients:[]};
+ const ui=createCourtScheduler({api,today:()=>day,addDays:shift,rerender:()=>{},toast:()=>{},onLedgerChanged:async()=>{},
+  privateBalanceAllowed:()=>true,privateBalanceFor:(name,id)=>{
+   const client=clients.find(c=>c.id===id);
+   return client?{...client,clientCode:client.client_code,balance:balances.get(id),verified:true}:null;
+  }});
+ await ui.load();await ui.openFromFinance('private_training','padel',day);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(ui.dialog(),/data-private-balance-preview/);
+ assert.match(ui.dialog(),/Credit \$40\.00/);
+ const preview={innerHTML:''},select={name:'private_client_id',value:'client-b',closest:()=>form};
+ const fee={name:'private_session_fee',value:'50',closest:()=>form};
+ const form={querySelector:s=>s==='[data-private-balance-preview]'?preview:s==='[name="private_client_id"]'?select:s==='[name="private_session_fee"]'?fee:null};
+ assert.equal(ui.previewEnd(select),true);
+ assert.match(preview.innerHTML,/Credit \$40\.00/);
+ assert.match(preview.innerHTML,/Owes \$10\.00/);
+ fee.value='20';assert.equal(ui.previewEnd(fee),true);assert.match(preview.innerHTML,/Credit \$20\.00/);
+ select.value='client-a';ui.previewEnd(select);assert.match(preview.innerHTML,/Owes \$15\.00/);assert.match(preview.innerHTML,/Owes \$35\.00/);
+ select.value='';ui.previewEnd(select);assert.match(preview.innerHTML,/Select a private client/);
+});
