@@ -1,0 +1,23 @@
+/* Distinct, high contrast violet debt marker. The original booking status badge stays intact. */
+:root{--po-debt-bg:#f1e5ff;--po-debt-text:#4c1d95;--po-debt-border:#7c3aed;--po-debt-solid:#6d28d9;--po-debt-on:#fff;}
+:root[data-theme="dark"]{--po-debt-bg:#3b176a;--po-debt-text:#f3e8ff;--po-debt-border:#c4a3ff;--po-debt-solid:#b99aff;--po-debt-on:#27104d;}
+.cafe-scheduler .cafe-timeboard-booking.po-debt-booking,.cafe-scheduler .po-schedule-agenda-row.po-debt-booking{
+ background:var(--po-debt-bg)!important;color:var(--po-debt-text)!important;border:2px solid var(--po-debt-border)!important;
+ box-shadow:inset 4px 0 0 var(--po-debt-border)!important;
+}
+.cafe-scheduler .po-debt-booking :is(strong,small,.ck-booking-price,.ck-booking-payment,.cafe-timeboard-booking-time,.ck-booking-matchmaker){color:var(--po-debt-text)!important;}
+.po-debt-chip{display:inline-block!important;vertical-align:middle;margin-inline-start:4px;padding:1px 5px;border-radius:4px;background:var(--po-debt-solid)!important;color:var(--po-debt-on)!important;font-size:10px!important;font-weight:800!important;line-height:1.35;letter-spacing:.025em;white-space:nowrap;}
+.cafe-scheduler .po-debt-booking strong{overflow-wrap:anywhere;}
+.cafe-scheduler .cafe-scheduler-legend .po-debt-legend{color:var(--po-debt-text);font-weight:750;}
+.cafe-scheduler .cafe-scheduler-legend .po-debt-legend::before{background:var(--po-debt-solid)!important;}
+.po-debt-alert{box-sizing:border-box;display:grid;gap:7px;padding:13px 15px;margin:8px 0;border:2px solid var(--po-debt-border);border-radius:12px;background:var(--po-debt-bg)!important;color:var(--po-debt-text)!important;min-width:0;}
+.po-debt-alert strong,.po-debt-alert p,.po-debt-alert .po-debt-alert-amount{color:var(--po-debt-text)!important;margin:0;}
+.po-debt-alert strong{font-size:15px;font-weight:800;}
+.po-debt-alert .po-debt-alert-amount{font-size:25px;line-height:1.1;font-weight:850;font-variant-numeric:tabular-nums;}
+.po-debt-alert p{font-size:13px;line-height:1.45;}
+.po-debt-settle-button{display:block;width:100%;min-height:44px;background:var(--po-debt-solid)!important;border:1px solid var(--po-debt-border);color:var(--po-debt-on)!important;border-radius:8px;font:inherit;font-weight:800;cursor:pointer;}
+.po-debt-settle-button:hover{filter:brightness(1.12);}
+.po-debt-settle-button:focus-visible{outline:3px solid var(--po-debt-border);outline-offset:3px;}
+#modal-root .po-debt-modal-backdrop{z-index:250!important;}
+.po-debt-verify{display:flex;align-items:flex-start;gap:8px;line-height:1.45;margin:12px 0;}
+.po-debt-verify input{flex:none;margin-top:3px;}
