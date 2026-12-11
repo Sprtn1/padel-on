@@ -37,6 +37,7 @@ function mockAllPageClock(){
   tournamentManagement:{load:record('tournament')},
   loadPrivateClients:record('private'),
   loadDebtData:record('debts'),
+  loadDebtReminders:record('debt-reminders'),
   clubInsights:{loadOverview:record('financial-overview')},
   loadReport:record('reports'),
   fetchPeriod:async(...a)=>{seen.push(['historical-week',...a]);return {matches:[]}},
