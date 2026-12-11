@@ -1,6 +1,6 @@
-/* Distinct, high contrast violet debt marker. The original booking status badge stays intact. */
-:root{--po-debt-bg:#f1e5ff;--po-debt-text:#4c1d95;--po-debt-border:#7c3aed;--po-debt-solid:#6d28d9;--po-debt-on:#fff;}
-:root[data-theme="dark"]{--po-debt-bg:#3b176a;--po-debt-text:#f3e8ff;--po-debt-border:#c4a3ff;--po-debt-solid:#b99aff;--po-debt-on:#27104d;}
+/* Distinct, high contrast warm coral debt marker. The original booking status badge stays intact. */
+:root{--po-debt-bg:#ffe4da;--po-debt-text:#8a2517;--po-debt-border:#dc482f;--po-debt-solid:#b93220;--po-debt-on:#fff;}
+:root[data-theme="dark"]{--po-debt-bg:#542419;--po-debt-text:#ffdfd3;--po-debt-border:#ff8a68;--po-debt-solid:#ff9879;--po-debt-on:#43150e;}
 .cafe-scheduler .cafe-timeboard-booking.po-debt-booking,.cafe-scheduler .po-schedule-agenda-row.po-debt-booking{
  background:var(--po-debt-bg)!important;color:var(--po-debt-text)!important;border:2px solid var(--po-debt-border)!important;
  box-shadow:inset 4px 0 0 var(--po-debt-border)!important;
@@ -21,3 +21,16 @@
 #modal-root .po-debt-modal-backdrop{z-index:250!important;}
 .po-debt-verify{display:flex;align-items:flex-start;gap:8px;line-height:1.45;margin:12px 0;}
 .po-debt-verify input{flex:none;margin-top:3px;}
+
+.po-private-debt-chip{background:var(--po-debt-solid)!important;outline:1px solid var(--po-debt-on);}
+.po-private-balance{display:grid;gap:6px;border:2px solid var(--balance-border);border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--balance-bg);color:var(--balance-text);min-width:0;}
+.po-private-balance-owing{--balance-bg:var(--po-debt-bg);--balance-text:var(--po-debt-text);--balance-border:var(--po-debt-border);}
+.po-private-balance-credit{--balance-bg:#e0f5e8;--balance-text:#155a34;--balance-border:#449f6a;}
+.po-private-balance-clear{--balance-bg:#edf1f4;--balance-text:#35434d;--balance-border:#8998a4;}
+:root[data-theme="dark"] .po-private-balance-credit{--balance-bg:#173b2b;--balance-text:#b5f0c9;--balance-border:#65c78c;}
+:root[data-theme="dark"] .po-private-balance-clear{--balance-bg:#26323c;--balance-text:#e1e8ee;--balance-border:#879ba9;}
+.po-private-balance :is(strong,small,p,b,.po-private-balance-amount){color:var(--balance-text)!important;margin:0;}
+.po-private-balance-amount{font-size:24px;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums;}
+.po-private-balance p,.po-private-balance-placeholder{font-size:13px;line-height:1.45;}
+.po-private-account-button{min-height:42px;border:1px solid var(--balance-border);color:var(--balance-text);background:transparent;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;}
+[data-booking-debt-reminders][hidden]{display:none!important;}
