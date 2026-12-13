@@ -198,7 +198,7 @@ const privateBalanceFor=(name,id='')=>privateBalanceStore.find(name,id);
 const privateBalanceAllowed=()=>staffPermission('private-clients_view');
 const privateSettlementAllowed=()=>staffPermission('private-clients_add');
 const canSettleDebt=name=>staffPermission('debts_add')&&Boolean(debtReminder.account(name));
-const debtReminderMarkup=(name,compact=false,quick=false)=>debtReminderModule.debtReminderHTML(debtReminderFor(name),compact,{name,canSettle:quick&&canSettleDebt(name)});
+const debtReminderMarkup=(name,compact=false,quick=false)=>debtReminderModule.debtReminderHTML(debtReminderFor(name),compact,{name,canSettle:quick&&canSettleDebt(name),canOpen:quick&&staffPermission('debts_view')});
 const debtReminderPage=tab=>['court-timetable','cafeteria-finances','private-clients'].includes(tab);
 async function loadDebtReminders({background=false}={}){
  if(!debtReminderPage(state.tab))return;
@@ -2519,6 +2519,16 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    }
  }
  switch(act){
+ case 'open-similar-debt-account':{
+  if(!debtReminderPage(state.tab)||!staffPermission('debts_view')||state.modal||working)throw Error('Cafeteria Debts access required.');
+  if(document.querySelector('form[data-debt-draft="true"]'))throw Error('Save or discard your reservation/payment edits before opening a separate account.');
+  const match=debtReminder.match(target.dataset.debtName);
+  if(!match?.fuzzy||match.ambiguous||match.accountId!==id)throw Error('The possible match changed. Refresh and review the customer.');
+  await navigateToTab('debts');
+  if(state.tab!=='debts'||!state.debtLoaded||state.debtError||!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Cafeteria account unavailable.');
+  state.debtSelected=id;state.debtSearch='';state.debtFilter='all';pageViews.debts='accounts';accountViews.debts='detail';render();
+  break;
+ }
  case 'open-private-balance-account':{
   if(!debtReminderPage(state.tab)||!privateBalanceAllowed()||state.modal||working)throw Error('Private Sessions access required.');
   if(document.querySelector('form[data-debt-draft="true"]'))throw Error('Save or discard your reservation/payment edits before opening a separate account.');

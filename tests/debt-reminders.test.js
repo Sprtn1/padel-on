@@ -77,3 +77,32 @@ test('quick settlement action uses existing permission-protected debt RPC and ne
  const denied=make(state,api,()=>false,()=>true,(message)=>messages.push(message),{quickDebtPaymentPayload},debtReminder,FakeFormData,()=> '2026-12-12',()=>{},()=>{});
  await denied(form);assert.equal(calls.length,1);assert.ok(messages.includes('Cafeteria payment permission required.'));
 });
+
+test('minor spelling variations catch doubled letters in either direction without automatic settlement',()=>{
+ const index=buildDebtReminderIndex([p('a','Ghida Sayes')],[e('a','charge',1250)]);
+ const match=findDebtReminder(index,'Ghida Sayess');
+ assert.deepEqual(match,{cents:1250,ambiguous:false,fuzzy:true,matchedName:'Ghida Sayes',accountId:'a'});
+ assert.match(debtReminderHTML(match,false,{name:'Ghida Sayess',canOpen:true,canSettle:true}),/Possible spelling match: <b>Ghida Sayes<\/b>/);
+ assert.match(debtReminderHTML(match,false,{name:'Ghida Sayess',canOpen:true}),/open-similar-debt-account/);
+ assert.doesNotMatch(debtReminderHTML(match,false,{name:'Ghida Sayess',canSettle:true}),/quick-debt-settle/);
+ assert.equal(findDebtSettlementAccount(index,'Ghida Sayess'),null);
+ const reverse=buildDebtReminderIndex([p('a','Ghida Sayess')],[e('a','charge',1250)]);
+ assert.equal(findDebtReminder(reverse,'Ghida Sayes').cents,1250);
+});
+test('similar names allow a single typo, transposition, shortened surname or omitted middle name but not a lone name',()=>{
+ const index=buildDebtReminderIndex([p('a','Ghida Sayes'),p('b','Karim Ahmad Hassan')],[e('a','charge',100),e('b','charge',200)]);
+ for(const name of ['Ghida Sayse','Gh ida Sayes','Ghida Saye','Sayes Ghida','Ghida Sayez','Ghida Sayess']) {
+  if(name==='Gh ida Sayes'){assert.equal(findDebtReminder(index,name),null);continue;}
+  assert.equal(findDebtReminder(index,name).cents,100,name);
+ }
+ assert.equal(findDebtReminder(index,'Karim Hassan').cents,200);
+ for(const name of ['Ghida','Sayes','Ghida Khalil','Mira Sayes','Padel On','Guest','Ghida Say','Ghida Sayes 2'])assert.equal(findDebtReminder(index,name),null,name);
+});
+test('exact names take priority and similar names including paid accounts make matches ambiguous',()=>{
+ const people=[p('a','Ghida Sayes'),p('b','Ghida Sayess')];
+ const index=buildDebtReminderIndex(people,[e('a','charge',100)]);
+ assert.equal(findDebtReminder(index,'Ghida Sayess'),null);
+ const ambiguous=findDebtReminder(index,'Ghida Saye');
+ assert.deepEqual(ambiguous,{cents:null,ambiguous:true,fuzzy:true});
+ assert.doesNotMatch(debtReminderHTML(ambiguous,false,{canOpen:true,canSettle:true}),/Quick Settle|open-similar-debt-account|\$1\.00/);
+});
