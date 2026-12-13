@@ -68,7 +68,7 @@ function completeDashboardAccess(){return ['dashboard','court-timetable','cafete
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
 const {visiblePrivateClientSelection} = privateSelectionModule;
-const {privateHistoryEntries,privateHistoryMonths}=privateHistoryModule;
+const {privateHistoryEntries,privateHistoryMonths,privateBundleGroups,privateBundleOptions,privateBundlePayload}=privateHistoryModule;
 const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFinance,getMatchmakingStreakLedger,getMatchmakingCurrentStreak} = logicModule;
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
 const {OTHER_RULES,otherBenefitsView,normalizeOtherPlayerInput} = otherBenefitsModule;
@@ -1355,6 +1355,33 @@ function privateDailySessionsPanel(){
  ${dailyDeposits.length?`<div class="panel-head private-daily-table-title"><div><h2>Balance top-ups</h2><p>Deposits recorded in this period, separate from session payments</p></div></div><div class="data-table-wrap"><table class="data-table private-daily-table"><thead><tr>${wide?'<th>Date</th>':''}<th>Client / ID</th><th>Amount added</th><th>Notes</th><th>Account</th></tr></thead><tbody>${depositRows}</tbody></table></div>`:''}
  </article>`;
 }
+
+function privateBundleChoices(client,kind){
+ return privateBundleOptions(privateBundleGroups(privateClientEntries(client.id),client.opening_balance_cents),
+  {kind,balance:privateClientBalance(client)});
+}
+function privateBundleSelect(client,kind,attributes=''){
+ if(!client)return '';
+ const options=privateBundleChoices(client,kind),only=options.length===1;
+ return '<label class="form-field"><span>Session bundle</span><select name="bundle_choice" class="form-input" required '+attributes+'>'+
+  (only?'':'<option value="">Choose 6 or 12 sessions</option>')+
+  options.map(o=>'<option value="'+esc(o.value)+'"'+(only?' selected':'')+'>'+esc(o.label)+'</option>').join('')+
+  '</select></label>';
+}
+function privateBundleRequest(client,kind,choice,newId){
+ if(!client)throw Error('Client unavailable; refresh the account.');
+ return privateBundlePayload(privateBundleChoices(client,kind),choice,newId);
+}
+function privateBundleHeading(group){
+ const dates=group.rows.map(r=>r.entry.entry_date),first=dates.at(-1),last=dates[0];
+ const title=group.size?group.size+'-session bundle · '+group.sessions+'/'+group.size+' completed':
+  'Unclassified payment period · '+group.sessions+' session'+(group.sessions===1?'':'s');
+ const progress=group.size?(group.sessions===group.size?'Complete':Math.max(0,group.size-group.sessions)+' remaining'):'Historical / unclassified';
+ return '<tr class="private-bundle-heading"><td colspan="6"><strong>'+esc(title)+'</strong><br/><small>'+
+  esc(niceDay(first,{month:'short',day:'numeric',year:'numeric'})+(first!==last?' – '+niceDay(last,{month:'short',day:'numeric',year:'numeric'}):'')+
+  ' · '+progress)+' · Charges '+amount(group.charges)+' · Payments '+amount(group.payments)+'</small></td></tr>';
+}
+
 function privateScheduledTrainingPanel(client){
  const bookings=state.privateBookings.filter(b=>
   b.private_client_id===client.id&&b.status!=='cancelled')
@@ -1380,6 +1407,7 @@ function privateScheduledTrainingPanel(client){
    '<div class="private-training-actions">'+(due?
     '<select aria-label="Coach for '+esc(client.name)+' training" data-private-training-coach="'+esc(b.id)+'">'+
       options(b.private_coach_id)+'</select>'+
+    privateBundleSelect(client,'session','data-private-training-bundle="'+esc(b.id)+'"')+
     btn('Record completed session','private-complete-training','btn-primary btn-xs', 'data-id="'+esc(b.id)+'"'):
     (b.private_session_entry_id&&state.staff?.role==='admin'?
       (entry?btn('Edit session','private-correct-training','btn-light btn-xs','data-id="'+esc(b.id)+'" data-mode="edit"'):'')+
@@ -1449,18 +1477,19 @@ function privateClientsPage(){
   return `${prefix}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Try All clients or clear the search to see the full list.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
- let running=Number(selected.opening_balance_cents||0);
- const history=entries.map(e=>{running+=privateEntryDelta(e);return {entry:e,remaining:running}}).reverse();
+ const bundles=privateBundleGroups(entries,selected.opening_balance_cents);
+ const latestBundle=bundles.find(g=>g.size);
  const details=`<div class="private-detail">
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
  <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
- <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded.</div>
+ <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded. Bundles count completed sessions independently of the dollar balance.</div>
+ ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p></div>`:'' }
  ${debtReminderMarkup(selected.name,false,true)}
  ${privateScheduledTrainingPanel(selected)}
- <div class="panel-head private-ledger-head"><div><h2>Session & payment history · All Time</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
+ <div class="panel-head private-ledger-head"><div><h2>Session & payment history · Bundles</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
  ${Number(selected.opening_balance_cents||0)!==0?`<div class="notice"><strong>Opening balance: ${privateBalanceLabel(Number(selected.opening_balance_cents))}</strong><p>Carried-over balance; individual historical sessions are only listed if they were recorded in this system.</p></div>`:''}
  <div class="data-table-wrap"><table class="data-table private-ledger-table"><thead><tr><th>Date</th><th>Type / coach</th><th>Charge</th><th>Paid / top-up</th><th>Balance</th><th>Action</th></tr></thead><tbody>
- ${history.length?history.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
+ ${bundles.length?bundles.map(group=>privateBundleHeading(group)+group.rows.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
  return `${prefix}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
@@ -1469,11 +1498,11 @@ function privateClientsPage(){
 function exportPrivateClientCSV(){
  const c=state.privateClients.find(x=>x.id===state.privateSelected);
  if(!c||!state.privateLoaded||state.privateLoading)throw Error('Choose a client to export.');
- const rows=[['PADEL ON','Private Coaching Client Statement'],['Client ID',c.client_code||'Unassigned'],['Client',c.name],['Opening balance USD',(Number(c.opening_balance_cents)/100).toFixed(2)],[],['Date','Type','Coach','Session fee USD','Paid USD','Deposit USD','Running balance USD','Notes']];
+ const rows=[['PADEL ON','Private Coaching Client Statement'],['Client ID',c.client_code||'Unassigned'],['Client',c.name],['Opening balance USD',(Number(c.opening_balance_cents)/100).toFixed(2)],[],['Date','Type','Coach','Session fee USD','Paid USD','Deposit USD','Running balance USD','Bundle size','Bundle ID','Notes']];
  let running=Number(c.opening_balance_cents||0);
  for(const e of privateClientEntries(c.id)){
   running+=privateEntryDelta(e);
-  rows.push([e.entry_date,e.entry_type,e.entry_type==='session'?privateCoachName(e.coach_id):'',(Number(e.session_fee_cents)/100).toFixed(2),(Number(e.paid_cents)/100).toFixed(2),(Number(e.deposit_cents)/100).toFixed(2),(running/100).toFixed(2),e.notes]);
+  rows.push([e.entry_date,e.entry_type,e.entry_type==='session'?privateCoachName(e.coach_id):'',(Number(e.session_fee_cents)/100).toFixed(2),(Number(e.paid_cents)/100).toFixed(2),(Number(e.deposit_cents)/100).toFixed(2),(running/100).toFixed(2),e.bundle_size||'',e.bundle_id||'',e.notes]);
  }
  rows.push([],['ENDING BALANCE USD',(running/100).toFixed(2)]);
  downloadCSV(rows,'padel-on-client-'+String(c.client_code||c.id).replace(/[^A-Za-z0-9_-]/g,'-')+'.csv');
@@ -1860,6 +1889,7 @@ function privateClientModal(type,m){
   ${field('entry_date','Session date',today(),'date',`required max="${today()}"`)}
   <label class="form-field"><span>Coach</span><select class="form-input" name="coach_id" required><option value="">Select coach</option>${grouped}</select></label>
   <div class="form-cols">${field('session_fee','Session price ($)','','number','required min="0" step="0.01" placeholder="50.00"')}${field('paid','Amount paid now ($)','0.00','number','required min="0" step="0.01"')}</div>
+  ${privateBundleSelect(client,'session')}
   ${textareaField('notes','Session notes (optional)')}
   <div class="notice">The session price is deducted from the client balance; money paid now is credited. Any difference changes the credit or amount owed.</div>
   ${formActions('Record Session')}</form>`;
@@ -1886,6 +1916,7 @@ function privateClientModal(type,m){
   ${debtReminderMarkup(client?.name)}
   ${field('entry_date','Payment date',today(),'date',`required max="${today()}"`)}
   ${field('deposit','Amount added to balance ($)','','number','required min="0.01" step="0.01" placeholder="100.00"')}
+  ${privateBundleSelect(client,'payment')}
   ${textareaField('notes','Payment reference / notes (optional)')}
   <div class="notice">Adds credit to this client’s account. It is not recorded as a coaching session.</div>
   ${formActions('Add Balance')}</form>`;
@@ -2394,7 +2425,9 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    const paid=session?parseUSD(data.paid):0;
    const deposit=session?0:parseUSD(data.deposit);
    if(!session&&deposit===0)throw Error('Enter a positive top-up amount.');
-   await api.rpc('private_log_entry',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||''});
+   const client=state.privateClients.find(c=>c.id===m.clientId&&c.active);
+   const bundle=privateBundleRequest(client,session?'session':'payment',data.bundle_choice,m.requestId);
+   await api.rpc('private_log_bundle_entry',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle});
    break;
  }
  case 'close-private-balance':{
@@ -2772,7 +2805,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    booking.private_coach_id||'';
   if(!state.privateCoaches.some(c=>c.id===coachId&&c.active))
    throw Error('Choose an active coach before recording this session.');
-  await api.rpc('club_private_training_complete',{p_booking_id:id,p_coach_id:coachId});
+  const client=state.privateClients.find(c=>c.id===booking.private_client_id&&c.active);
+  const choice=document.querySelector('[data-private-training-bundle="'+id+'"]')?.value;
+  const bundle=privateBundleRequest(client,'session',choice,crypto.randomUUID());
+  await api.rpc('club_private_training_complete_bundle',{p_booking_id:id,p_coach_id:coachId,...bundle});
   await loadPrivateClients();toast('Private training recorded in the client account.');
   break;
  }
