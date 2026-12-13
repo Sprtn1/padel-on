@@ -34,3 +34,17 @@ test('private balance reads are permission and session scoped and use projected 
  allowed=false;assert.equal(store.find('','a'),null);await store.load();assert.equal(calls.length,2);
  allowed=true;id='other';assert.equal(store.find('','a'),null);
 });
+
+test('private account name suggestions tolerate minor spelling differences, but linked client IDs always win',()=>{
+ const i=buildPrivateBalanceIndex([{id:'a',name:'Ghida Sayes',active:true},{id:'b',name:'Other Client',active:true}], [{client_id:'a',session_fee_cents:2500}]);
+ const match=findPrivateBalance(i,'Ghida Sayess');
+ assert.equal(match.fuzzy,true);assert.equal(match.balance,-2500);assert.equal(match.verified,false);
+ assert.match(privateBalanceHTML(match,{canOpen:true,canSettle:true}),/Possible private client spelling match/);
+ assert.match(privateBalanceHTML(match,{canOpen:true,canSettle:true}),/Open private account/);
+ assert.doesNotMatch(privateBalanceHTML(match,{canOpen:true,canSettle:true}),/Settle in Private Sessions/);
+ assert.equal(findPrivateBalance(i,'Ghida Sayess','b').balance,0);
+ assert.equal(findPrivateBalance(i,'Ghida'),null);
+ const ambiguous=buildPrivateBalanceIndex([{id:'a',name:'Ghida Sayes',active:true},{id:'b',name:'Ghida Sayess',active:true}],[{client_id:'a',session_fee_cents:1000}]);
+ assert.equal(findPrivateBalance(ambiguous,'Ghida Saye').ambiguous,true);
+ assert.equal(findPrivateBalance(ambiguous,'Ghida Sayess').balance,0);
+});
