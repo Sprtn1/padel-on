@@ -48,7 +48,9 @@ test('ClubA layout keeps consistent section gaps and aligned responsive forms',(
 test('other items keep their recorded unit prices and contribute to the month cost',()=>{
  const rows=[{large_cases:1,small_cases:1},{item_name:'Juice',item_quantity:2,item_unit_cents:125},{item_name:'juice',item_quantity:1,item_unit_cents:125},{item_name:'Juice',item_quantity:3,item_unit_cents:200}];
  const m=summarizeClubAItems(rows,{large_cents:200,small_cents:200});
- assert.equal(m.total,1375);assert.equal(m.otherQuantity,6);assert.equal(m.otherCost,975);assert.equal(m.otherGroups.length,2);
+ assert.equal(m.total,1375);assert.equal(m.otherQuantity,6);assert.equal(m.otherCost,975);assert.deepEqual(m.otherGroups,[{name:'Juice',quantity:6,unitCents:null,cost:975}]);
+ assert.deepEqual(summarizeClubAItems(rows.slice(1,3),null).otherGroups,[{name:'Juice',quantity:3,unitCents:125,cost:375}]);
+ assert.equal(summarizeClubAItems([...rows,{item_name:'Orange juice',item_quantity:1,item_unit_cents:125}],null).otherGroups.length,2);
  assert.equal(summarizeClubAItems(rows,null).total,null);
  assert.equal(summarizeClubAItems(rows.slice(1),null).total,975);
 });
