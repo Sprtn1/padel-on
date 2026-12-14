@@ -88,3 +88,9 @@ test('ClubA writes do not reload the month or invalidate unrelated caches',()=>{
  const renderer=readFileSync(new URL('../lib/workspace-renderer.js',import.meta.url),'utf8');
  assert.match(renderer,/workspaceChanged&&!patchClubARegions/);
 });
+
+test('paired desktop water form fills its existing card with two aligned field rows',()=>{
+ const css=readFileSync(new URL('../styles/v3-desktop-workspaces.css',import.meta.url),'utf8');
+ assert.match(css,/\.cluba-form-grid-paired \.cluba-entry-fields\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+ assert.match(css,/\.cluba-form-grid-paired \.cluba-entry-fields>\.form-field:first-child\{grid-column:1\/-1\}/);
+});
