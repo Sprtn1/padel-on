@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeClubA,validateClubAEntry,summarizeClubAItems,validateClubAOther} from '../lib/cluba-usage.js';
+import {summarizeClubA,validateClubAEntry,summarizeClubAItems,validateClubAOther,mergeClubASavedRow} from '../lib/cluba-usage.js';
 import {renderMobileExtraLinks} from '../lib/mobile-dock.js';
 import {hashForTab,resolveTabFromHash} from '../lib/hash-routing.js';
 test('case totals and costs use integer cents',()=>{
@@ -65,4 +65,24 @@ test('custom item validation and schema preserve staff permission and water pric
  assert.match(page,/const other=canAdd\?/);
  assert.match(page,/const price=admin\?/);
  assert.match(page,/Usage history[\s\S]*\+price\+'<\/div>'/);
+});
+
+test('saved entries update the local month in date order without duplicates',()=>{
+ const old={id:'a',taken_on:'2026-12-14',created_at:'2026-12-14T12:00:00Z'};
+ const saved={id:'b',taken_on:'2026-12-13',created_at:'2026-12-14T13:00:00Z'};
+ assert.deepEqual(mergeClubASavedRow([old],saved),[old,saved]);
+ assert.deepEqual(mergeClubASavedRow([old,saved],{...saved,item_quantity:3}),[old,{...saved,item_quantity:3}]);
+});
+test('ClubA writes do not reload the month or invalidate unrelated caches',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const save=app.slice(app.indexOf('async function saveClubAUsage'),app.indexOf('function financePage(){',app.indexOf('async function saveClubAUsage')));
+ assert.doesNotMatch(save,/loadClubAUsage\(/);
+ assert.match(save,/mergeClubASavedRow/);
+ assert.match(save,/clubAState.rate=saved/);
+ assert.match(save,/form.reset\(\)/);
+ const api=readFileSync(new URL('../lib/api.js',import.meta.url),'utf8');
+ assert.match(api,/isolatedClubA=mutation/);
+ assert.equal((api.match(/mutation&&!isolatedClubA/g)||[]).length,2);
+ const renderer=readFileSync(new URL('../lib/workspace-renderer.js',import.meta.url),'utf8');
+ assert.match(renderer,/workspaceChanged&&!patchClubARegions/);
 });
