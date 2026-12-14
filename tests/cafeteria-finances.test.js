@@ -1373,11 +1373,11 @@ test('Unconfirmed private training blocks PDF and closing, including a fresh ser
 });
 
 
-test('Arabic PDF split control keeps viewing and WhatsApp sending independent and administrator-only',async()=>{
- const day='2026-12-14',previews=[],sends=[],toasts=[];let pending=[],admin=true,release;
+test('Arabic PDF split control supports authorized staff and preserves preview independently',async()=>{
+ const day='2026-12-14',previews=[],sends=[],toasts=[];let pending=[],allowed=true,release;
  const w=createCafeteriaFinances({
   api:{getSession:()=>({access_token:'token'}),listAll:async table=>table==='whish_wallet_settings'?[{opening_balance_cents:60}]:[],rpc:async name=>{if(name==='cafeteria_pending_private_sessions')return pending;throw Error('Unexpected RPC '+name)}},
-  heading:()=>'',icon:()=>'',amount:String,today:()=>day,addDays:()=>day,rerender:()=>{},toast:x=>toasts.push(x),isAdmin:()=>admin,
+  heading:()=>'',icon:()=>'',amount:String,today:()=>day,addDays:()=>day,rerender:()=>{},toast:x=>toasts.push(x),isAdmin:()=>false,canSendArabicPdf:()=>allowed,
   exportArabicPdf:input=>{previews.push(input);return 1;},sendArabicPdf:async input=>{sends.push(input);await new Promise(resolve=>{release=resolve;});}
  });
  await w.load();assert.match(w.page(),/cafe-pdf-split/);assert.match(w.page(),/Send to WhatsApp/);assert.equal(sends.length,0);
@@ -1386,7 +1386,7 @@ test('Arabic PDF split control keeps viewing and WhatsApp sending independent an
  globalThis.open=()=>{throw Error('Sending must not open a new tab');};
  const action={dataset:{action:'cafe-send-arabic-whatsapp'}};const first=w.action(action);await w.action(action);while(!release)await new Promise(resolve=>setTimeout(resolve,0));release();await first;
  assert.equal(sends.length,1);assert.equal(sends[0].date,day);assert.equal(previews.length,1);assert.match(toasts.at(-1),/accepted by WhatsApp/);
- admin=false;assert.doesNotMatch(w.page(),/Send to WhatsApp/);await assert.rejects(w.action(action),/Administrators only/);
- admin=true;pending=[{client:'Test',date:day,start:'13:00'}];await w.load(true,true);await assert.rejects(w.action(action),/unconfirmed private sessions/i);assert.equal(sends.length,1);
+ allowed=false;assert.doesNotMatch(w.page(),/Send to WhatsApp/);await assert.rejects(w.action(action),/Cafeteria Finances access required/);
+ allowed=true;pending=[{client:'Test',date:day,start:'13:00'}];await w.load(true,true);await assert.rejects(w.action(action),/unconfirmed private sessions/i);assert.equal(sends.length,1);
  }finally{globalThis.open=previousOpen;}
 });

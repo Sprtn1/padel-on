@@ -225,6 +225,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
+ canSendArabicPdf:()=>staffPermission('cafeteria-finances_view')&&!state.staff?.suspended,
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',

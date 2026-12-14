@@ -1,4 +1,4 @@
-// PADEL ON: Admin-only delivery of a locally generated Arabic accounting PDF.
+// PADEL ON: Authorized staff delivery of a locally generated Arabic accounting PDF.
 // Never writes PDF data to PostgreSQL, Supabase Storage or application logs.
 // Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TO_NUMBER,
 // WHATSAPP_TEMPLATE_NAME, WHATSAPP_TEMPLATE_LANGUAGE (en_US or ar), optionally
@@ -59,7 +59,7 @@ function publishableKey(): string {
     return Deno.env.get(keys.default) || keys.default || "";
   } catch { return ""; }
 }
-async function requireAdmin(req: Request): Promise<boolean> {
+async function requireFinanceAccess(req: Request): Promise<boolean> {
   const auth = req.headers.get("Authorization") || "";
   if (!/^Bearer\s+\S+$/.test(auth)) return false;
   const url = env("SUPABASE_URL"), key = publishableKey();
@@ -71,10 +71,12 @@ async function requireAdmin(req: Request): Promise<boolean> {
   const jwt = auth.replace(/^Bearer\s+/i, "");
   const { data: userData, error: authError } = await client.auth.getUser(jwt);
   if (authError || !userData.user?.id) return false;
-  // is_admin() checks the logged-in staff profile in PostgreSQL, not any
-  // self-editable user_metadata or an arbitrary role supplied by the browser.
-  const { data: admin, error: roleError } = await client.rpc("is_admin");
-  return !roleError && admin === true;
+  // Existing database permission predicate checks the active staff profile,
+  // suspension and explicit page access; never trust a role from the browser.
+  const { data: allowed, error: roleError } = await client.rpc("staff_has_permission", {
+    p_permission: "cafeteria-finances_view",
+  });
+  return !roleError && allowed === true;
 }
 async function metaResult(response: Response, action: string) {
   const data = await response.json().catch(() => ({}));
@@ -102,10 +104,10 @@ Deno.serve(async (req: Request) => {
   }
   if (origin && origin !== SOURCE_ORIGIN) return respond({ error: "Origin not allowed." }, 403, origin);
   if (req.method !== "POST") return respond({ error: "POST only." }, 405, origin);
-  let admin = false;
-  try { admin = await requireAdmin(req); }
-  catch { return respond({ error: "Could not verify administrator session." }, 401, origin); }
-  if (!admin) return respond({ error: "Administrator authorization required." }, 403, origin);
+  let allowed = false;
+  try { allowed = await requireFinanceAccess(req); }
+  catch { return respond({ error: "Could not verify staff session." }, 401, origin); }
+  if (!allowed) return respond({ error: "Cafeteria Finances access required." }, 403, origin);
 
   const config = whatsappConfig();
   const type = req.headers.get("Content-Type") || "";
