@@ -19,3 +19,14 @@ test('standalone route and permission-aware ordering link',()=>{
  assert.match(renderMobileExtraLinks('cluba-usage',()=>'',()=>true),/data-tab="cluba-usage" aria-current="page"/);
  assert.doesNotMatch(renderMobileExtraLinks('dashboard',()=>'',key=>key!=='cluba-usage'),/data-tab="cluba-usage"/);
 });
+
+import {readFileSync} from 'node:fs';
+test('database policy allows staff recording and reserves pricing for admins',()=>{
+ const sql=readFileSync(new URL('../supabase/migrations/20261214172500_cluba_usage.sql',import.meta.url),'utf8');
+ assert.match(sql,/cluba_usage_entries enable row level security/);
+ assert.match(sql,/cluba_monthly_prices enable row level security/);
+ assert.match(sql,/cluba_usage_add[^\n]*staff_has_permission\('cluba-usage_add'\)/);
+ assert.match(sql,/cluba_prices_admin_add[^\n]*is_admin\(\)/);
+ assert.match(sql,/cluba_prices_admin_update[^\n]*is_admin\(\)/);
+ assert.doesNotMatch(sql,/insert into public\.cafeteria|update public\.cafeteria/i);
+});

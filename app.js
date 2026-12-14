@@ -400,6 +400,7 @@ async function navigateToTab(tab){
  if(tab!==state.tab&&Object.hasOwn(pageViews,tab))pageViews[tab]=operationalLayoutModule.workspaceMode(tab,'',{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  if(tab==='logs'&&state.tab!==tab)resetLogsWorkspace();
+ if(tab==='cluba-usage'&&state.tab!==tab)resetClubAUsage();
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
