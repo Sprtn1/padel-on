@@ -68,6 +68,10 @@
     ],
     "settings": [
       "view"
+    ],
+    "cluba-usage": [
+      "view",
+      "add"
     ]
   },
   "tables": {
@@ -110,6 +114,10 @@
       "tournament_activity_events",
       "tournament_registration_status",
       "tournaments"
+    ],
+    "cluba-usage": [
+      "cluba_usage_entries",
+      "cluba_monthly_prices"
     ]
   },
   "rpc": {
