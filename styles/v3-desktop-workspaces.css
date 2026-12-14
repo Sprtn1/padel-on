@@ -182,3 +182,9 @@ html[data-theme] .po-v3-editorial[data-page="cluba-usage"] .cluba-form-grid-pair
 @media screen and (max-width:380px){
  html[data-theme] .po-v3-editorial[data-page="cluba-usage"] .cluba-other-fields{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Match the two-row custom-item form without changing either paired card's dimensions. */
+@media screen and (min-width:1000px){
+ html[data-theme] .po-v3-editorial[data-page="cluba-usage"] .cluba-form-grid-paired .cluba-entry-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme] .po-v3-editorial[data-page="cluba-usage"] .cluba-form-grid-paired .cluba-entry-fields>.form-field:first-child{grid-column:1/-1}
+}
