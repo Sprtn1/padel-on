@@ -1516,7 +1516,7 @@ function resetClubAUsage(){Object.assign(clubAState,{owner:null,month:null,rows:
 function clubAAllowed(){return state.tab==='cluba-usage'&&staffPermission('cluba-usage_view')&&Boolean(api.getSession()?.user?.id);}
 function clubAOwner(){return api.getSession()?.user?.id;}
 async function loadClubAUsage(){
- if(!clubAAllowed()||clubAState.loading)return;
+ if(!clubAAllowed()||clubAState.loading||clubAState.saving)return;
  const owner=clubAOwner(),month=clubAState.month||monthKey(today()),seq=++clubAState.seq;
  Object.assign(clubAState,{owner,month,loading:true,error:'',ready:false,rows:[],rate:null});render();
  try{
@@ -1534,21 +1534,28 @@ function clubAUsagePage(){
  if(clubAState.owner!==owner){resetClubAUsage();clubAState.owner=owner;clubAState.month=monthKey(today());}
  if(!clubAState.ready&&!clubAState.loading&&!clubAState.error)queueMicrotask(()=>{if(clubAAllowed())void loadClubAUsage();});
  const c=clubAState,month=c.month,admin=state.staff?.role==='admin',canAdd=staffPermission('cluba-usage_add');
- const head=heading('Ordering tools','ClubA Usage','Monthly water case usage and costs. Separate from club finances.',btn(icon('refresh')+' Refresh','cluba-refresh','btn-light'));
- const controls='<div class="toolbar"><div class="money-note">Quantities are cases, not individual bottles · USD</div><div class="month-control"><button type="button" data-action="cluba-prev" aria-label="Previous month">'+icon('chevronLeft')+'</button><strong>'+monthLabel(month)+'</strong><button type="button" data-action="cluba-next" aria-label="Next month" '+(month>=monthKey(today())?'disabled':'')+'>'+icon('chevronRight')+'</button></div></div>';
+ const head=heading('Ordering tools','ClubA Usage','Monthly water and other item usage. Separate from club finances.',btn(icon('refresh')+' Refresh','cluba-refresh','btn-light'));
+ const controls='<div class="toolbar" data-cluba-region="controls"><div class="money-note">Water quantities are cases; other items use individual quantities · USD</div><div class="month-control"><button type="button" data-action="cluba-prev" aria-label="Previous month">'+icon('chevronLeft')+'</button><strong>'+monthLabel(month)+'</strong><button type="button" data-action="cluba-next" aria-label="Next month" '+(month>=monthKey(today())?'disabled':'')+'>'+icon('chevronRight')+'</button></div></div>';
  if(!c.ready)return head+controls+'<article class="panel settings-box" role="status">'+esc(c.error||'Loading monthly usage…')+'</article>';
- const {large,small,largeCost,smallCost,total}=clubAUsageModule.summarizeClubA(c.rows,c.rate);
+ const {large,small,largeCost,smallCost,otherQuantity,otherCost,otherGroups,total}=clubAUsageModule.summarizeClubAItems(c.rows,c.rate);
  const money=v=>v===null?'Not set':amount(v);
  const unit=(key)=>c.rate?amount(c.rate[key])+'/case':'Price not set';
  const date=month===monthKey(today())?today():month+'-01';
- const form=canAdd?'<article class="panel settings-box"><h3>Record water taken</h3><form data-cluba-save="entry"><div class="toolbar" style="flex-wrap:wrap">'+field('taken_on','Date taken',date,'date','required min="'+month+'-01" max="'+(month===monthKey(today())?today():addDays(shiftMonth(month,1)+'-01',-1))+'"')+field('large_cases','1.5 L water cases','0','number','required min="0" max="10000" step="1"')+field('small_cases','0.5 L water cases','0','number','required min="0" max="10000" step="1"')+'</div><button class="btn btn-primary" type="submit">'+icon('plus')+' Record usage</button></form></article>':'';
- const price=admin?'<article class="panel settings-box"><h3>Case costs (admin only)</h3><p>Prices apply from the selected month until another monthly price is set. Earlier months are not changed by later prices.</p><form data-cluba-save="price"><div class="toolbar" style="flex-wrap:wrap">'+field('large_price','1.5 L water case cost ($)',c.rate?(c.rate.large_cents/100).toFixed(2):'','number','required min="0" max="1000000" step="0.01"')+field('small_price','0.5 L water case cost ($)',c.rate?(c.rate.small_cents/100).toFixed(2):'','number','required min="0" max="1000000" step="0.01"')+'</div><button class="btn btn-primary" type="submit">Save prices for '+monthLabel(month)+'</button></form></article>':'';
- const history=c.rows.map(r=>'<tr><td>'+esc(niceDay(r.taken_on,{month:'short',day:'numeric',year:'numeric'}))+'</td><td class="num">'+r.large_cases+'</td><td class="num">'+r.small_cases+'</td><td class="num">'+money(c.rate?r.large_cases*c.rate.large_cents+r.small_cases*c.rate.small_cents:null)+'</td>'+(admin?'<td>'+btn('Remove','cluba-delete','btn-danger btn-xs','data-id="'+esc(r.id)+'"')+'</td>':'')+'</tr>').join('');
- return head+controls+
- '<section class="finance-grid four-up matchmaking-streak-grid">'+summaryCard('1.5 L water cases',large,unit('large_cents'),'package')+summaryCard('0.5 L water cases',small,unit('small_cents'),'package')+summaryCard('Total cases',large+small,'Recorded this month','list')+summaryCard('Total monthly cost',money(total),c.rate?'Prices from '+monthLabel(c.rate.effective_month.slice(0,7)):'Set both prices to calculate the total','wallet',true)+'</section>'+
- '<article class="panel"><div class="panel-head"><div><h2>Monthly cost breakdown</h2><p>'+monthLabel(month)+'</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Item</th><th>Cases</th><th>Cost per case</th><th>Total cost</th></tr></thead><tbody><tr><td>1.5 L water case</td><td>'+large+'</td><td>'+unit('large_cents')+'</td><td>'+money(largeCost)+'</td></tr><tr><td>0.5 L water case</td><td>'+small+'</td><td>'+unit('small_cents')+'</td><td>'+money(smallCost)+'</td></tr><tr><td><strong>Total</strong></td><td>'+ (large+small)+'</td><td>—</td><td><strong>'+money(total)+'</strong></td></tr></tbody></table></div></article>'+
- '<section class="settings-grid">'+form+price+'</section>'+
- '<article class="panel"><div class="panel-head"><div><h2>Usage history</h2><p>'+monthLabel(month)+' · '+c.rows.length+' entries</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date taken</th><th>1.5 L cases</th><th>0.5 L cases</th><th>Cost</th>'+(admin?'<th>Actions</th>':'')+'</tr></thead><tbody>'+(history||'<tr><td class="panel-empty" colspan="'+(admin?5:4)+'">No water cases recorded this month.</td></tr>')+'</tbody></table></div></article>';
+ const dateField=()=>field('taken_on','Date taken',date,'date','required min="'+month+'-01" max="'+(month===monthKey(today())?today():addDays(shiftMonth(month,1)+'-01',-1))+'"');
+ const form=canAdd?'<article class="panel settings-box cluba-form-card"><header class="cluba-form-head"><h3>Record water taken</h3><p>Enter the date and number of cases collected by ClubA.</p></header><form data-cluba-save="entry"><div class="cluba-fields cluba-entry-fields">'+field('taken_on','Date taken',date,'date','required min="'+month+'-01" max="'+(month===monthKey(today())?today():addDays(shiftMonth(month,1)+'-01',-1))+'"')+field('large_cases','1.5 L water cases','0','number','required min="0" max="10000" step="1"')+field('small_cases','0.5 L water cases','0','number','required min="0" max="10000" step="1"')+'</div><button class="btn btn-primary" type="submit">'+icon('plus')+' Record usage</button></form></article>':'';
+ const other=canAdd?'<article class="panel settings-box cluba-form-card"><header class="cluba-form-head"><h3>Record other items</h3><p>Enter the item, date, quantity and unit cost for this entry.</p></header><form data-cluba-save="other"><div class="cluba-fields cluba-other-fields">'+dateField()+field('item_name','Item name','','text','required maxlength="120" placeholder="e.g. Juice"')+field('item_quantity','Quantity','1','number','required min="1" max="10000" step="1"')+field('item_price','Cost per item ($)','','number','required min="0" max="1000000" step="0.01"')+'</div><button class="btn btn-primary" type="submit">'+icon('plus')+' Record item</button></form></article>':'';
+ const price=admin?'<article class="panel settings-box cluba-form-card" data-cluba-region="prices"><header class="cluba-form-head"><h3>Case costs (admin only)</h3><p>Prices carry forward from the selected month. Earlier months remain unchanged.</p></header><form data-cluba-save="price"><div class="cluba-fields cluba-price-fields">'+field('large_price','1.5 L water case cost ($)',c.rate?(c.rate.large_cents/100).toFixed(2):'','number','required min="0" max="1000000" step="0.01"')+field('small_price','0.5 L water case cost ($)',c.rate?(c.rate.small_cents/100).toFixed(2):'','number','required min="0" max="1000000" step="0.01"')+'</div><button class="btn btn-primary" type="submit">Save prices for '+monthLabel(month)+'</button></form></article>':'';
+ const customBreakdown=otherGroups.map(g=>'<tr><td>'+esc(g.name)+'</td><td class="num">'+g.quantity+'</td><td class="num">'+(g.unitCents===null?'Mixed prices':amount(g.unitCents)+'/item')+'</td><td class="num">'+amount(g.cost)+'</td></tr>').join('');
+ const history=c.rows.map(r=>{
+  const isOther=Boolean(r.item_name);
+  const cost=isOther?Number(r.item_quantity)*Number(r.item_unit_cents):c.rate?r.large_cases*c.rate.large_cents+r.small_cases*c.rate.small_cents:null;
+  return '<tr><td>'+esc(niceDay(r.taken_on,{month:'short',day:'numeric',year:'numeric'}))+'</td><td class="num">'+(isOther?'—':r.large_cases)+'</td><td class="num">'+(isOther?'—':r.small_cases)+'</td><td>'+(isOther?'<strong>'+esc(r.item_name)+'</strong><br><small>'+r.item_quantity+' × '+amount(r.item_unit_cents)+'</small>':'—')+'</td><td class="num">'+money(cost)+'</td>'+(admin?'<td>'+btn('Remove','cluba-delete','btn-danger btn-xs','data-id="'+esc(r.id)+'"')+'</td>':'')+'</tr>';
+ }).join('');
+ return head+'<div class="cluba-sections" data-cluba-month="'+esc(month)+'">'+controls+
+ '<section class="finance-grid four-up matchmaking-streak-grid" data-cluba-region="summary">'+summaryCard('1.5 L water cases',large,unit('large_cents'),'package')+summaryCard('0.5 L water cases',small,unit('small_cents'),'package')+summaryCard('Total water cases',large+small,otherQuantity+' other items · '+amount(otherCost),'list')+summaryCard('Total monthly cost',money(total),total===null?'Water prices not set':'Water and other items combined','wallet',true)+'</section>'+
+ '<article class="panel" data-cluba-region="breakdown"><div class="panel-head"><div><h2>Monthly cost breakdown</h2><p>'+monthLabel(month)+'</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Item</th><th>Quantity</th><th>Unit cost</th><th>Total cost</th></tr></thead><tbody><tr><td>1.5 L water case</td><td>'+large+'</td><td>'+unit('large_cents')+'</td><td>'+money(largeCost)+'</td></tr><tr><td>0.5 L water case</td><td>'+small+'</td><td>'+unit('small_cents')+'</td><td>'+money(smallCost)+'</td></tr>'+customBreakdown+'<tr><td><strong>Total</strong></td><td>'+ (large+small)+' cases / '+otherQuantity+' other</td><td>—</td><td><strong>'+money(total)+'</strong></td></tr></tbody></table></div></article>'+
+ ((form||other)?'<section class="cluba-form-grid'+(form&&other?' cluba-form-grid-paired':'')+'" data-cluba-region="entry-forms">'+form+other+'</section>':'')+
+ '<article class="panel" data-cluba-region="history"><div class="panel-head"><div><h2>Usage history</h2><p>'+monthLabel(month)+' · '+c.rows.length+' entries</p></div></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Date taken</th><th>1.5 L cases</th><th>0.5 L cases</th><th>Other item / quantity / unit cost</th><th>Cost</th>'+(admin?'<th>Actions</th>':'')+'</tr></thead><tbody>'+(history||'<tr><td class="panel-empty" colspan="'+(admin?6:5)+'">No usage recorded this month.</td></tr>')+'</tbody></table></div></article>'+price+'</div>';
 }
 async function clubAAction(act,id){
  if(!clubAAllowed())throw Error('ClubA Usage access required.');
@@ -1563,20 +1570,33 @@ async function clubAAction(act,id){
  if(act==='cluba-delete'){
   if(state.staff?.role!=='admin'||clubAState.saving||!clubAState.rows.some(r=>r.id===id))throw Error('Administrator access required.');
   if(!window.confirm('Remove this ClubA usage entry?'))return;
-  clubAState.saving=true;const owner=clubAOwner();
-  try{const deleted=await api.request('DELETE','cluba_usage_entries?id=eq.'+encodeURIComponent(id));if(!deleted?.length)throw Error('Entry could not be removed.');if(owner===clubAOwner()&&clubAAllowed()){toast('Usage removed');await loadClubAUsage();}}
-  finally{if(owner===clubAOwner())clubAState.saving=false;}
+  clubAState.saving=true;const owner=clubAOwner(),month=clubAState.month,seq=clubAState.seq;
+  try{
+   const deleted=await api.request('DELETE','cluba_usage_entries?id=eq.'+encodeURIComponent(id));
+   if(!deleted?.some(r=>r.id===id))throw Error('Entry could not be removed.');
+   if(owner===clubAOwner()&&clubAAllowed()&&seq===clubAState.seq&&month===clubAState.month){
+    clubAState.rows=clubAState.rows.filter(r=>r.id!==id);render();toast('Usage removed');
+   }
+  }finally{if(owner===clubAOwner()&&seq===clubAState.seq)clubAState.saving=false;}
  }
 }
 async function saveClubAUsage(form){
  if(!clubAAllowed()||clubAState.saving||!clubAState.ready)throw Error('ClubA Usage is not ready.');
- const f=new FormData(form),owner=clubAOwner(),month=clubAState.month,action=form.dataset.clubaSave;
+ const f=new FormData(form),owner=clubAOwner(),month=clubAState.month,seq=clubAState.seq,action=form.dataset.clubaSave;
  let payload;
  if(action==='entry'){
   if(!staffPermission('cluba-usage_add'))throw Error('Recording usage is not permitted.');
   const taken=String(f.get('taken_on')),large=Number(f.get('large_cases')),small=Number(f.get('small_cases'));
   clubAUsageModule.validateClubAEntry(taken,large,small,month,today());
   payload={taken_on:taken,large_cases:large,small_cases:small};
+ }else if(action==='other'){
+  if(!staffPermission('cluba-usage_add'))throw Error('Recording usage is not permitted.');
+  const taken=String(f.get('taken_on')),name=String(f.get('item_name')||'').trim(),quantity=Number(f.get('item_quantity'));
+  const rawPrice=String(f.get('item_price')??'').trim();
+  if(!rawPrice)throw Error('Enter a unit cost.');
+  const cents=parseUSD(rawPrice);
+  clubAUsageModule.validateClubAOther(taken,name,quantity,cents,month,today());
+  payload={taken_on:taken,item_name:name,item_quantity:quantity,item_unit_cents:cents,large_cases:0,small_cases:0};
  }else if(action==='price'){
   if(state.staff?.role!=='admin')throw Error('Administrator access required.');
   if(!String(f.get('large_price')).trim()||!String(f.get('small_price')).trim())throw Error('Set both prices.');
@@ -1584,10 +1604,23 @@ async function saveClubAUsage(form){
  }else throw Error('Unknown action.');
  const button=form.querySelector('[type=submit]');clubAState.saving=true;if(button)button.disabled=true;
  try{
-  if(action==='entry')await api.insert('cluba_usage_entries',payload);
-  else await api.request('POST','cluba_monthly_prices?on_conflict=effective_month',payload,{headers:{Prefer:'resolution=merge-duplicates,return=representation'}});
-  if(owner===clubAOwner()&&clubAAllowed()){toast(action==='entry'?'Usage recorded':'Monthly prices saved');await loadClubAUsage();}
- }finally{if(owner===clubAOwner())clubAState.saving=false;if(button?.isConnected)button.disabled=false;}
+  const result=action==='price'
+   ?await api.request('POST','cluba_monthly_prices?on_conflict=effective_month',payload,{headers:{Prefer:'resolution=merge-duplicates,return=representation'}})
+   :await api.insert('cluba_usage_entries',payload);
+  if(owner===clubAOwner()&&clubAAllowed()&&seq===clubAState.seq&&month===clubAState.month){
+   const saved=Array.isArray(result)?result[0]:null;
+   if(action==='price'&&saved?.effective_month===payload.effective_month){
+    clubAState.rate=saved;
+   }else if(action!=='price'&&saved?.id&&saved.taken_on?.slice(0,7)===month){
+    clubAState.rows=clubAUsageModule.mergeClubASavedRow(clubAState.rows,saved);
+    if(form.isConnected){form.reset();form.elements.namedItem('taken_on').value=payload.taken_on;}
+   }else{
+    // The write succeeded but the representation was missing: never retry an insert automatically.
+    toast('Saved. Use Refresh to verify the recorded entry.',true);return;
+   }
+   render();toast(action==='price'?'Monthly prices saved':'Usage recorded');
+  }
+ }finally{if(owner===clubAOwner()&&seq===clubAState.seq)clubAState.saving=false;if(button?.isConnected)button.disabled=false;}
 }
 
 function financePage(){
