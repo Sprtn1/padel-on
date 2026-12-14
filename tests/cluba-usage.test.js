@@ -30,3 +30,17 @@ test('database policy allows staff recording and reserves pricing for admins',()
  assert.match(sql,/cluba_prices_admin_update[^\n]*is_admin\(\)/);
  assert.doesNotMatch(sql,/insert into public\.cafeteria|update public\.cafeteria/i);
 });
+
+test('ClubA layout keeps consistent section gaps and aligned responsive forms',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const page=app.slice(app.indexOf('function clubAUsagePage(){'),app.indexOf('async function clubAAction'));
+ const css=readFileSync(new URL('../styles/v3-desktop-workspaces.css',import.meta.url),'utf8');
+ assert.match(page,/cluba-sections/);
+ assert.match(page,/cluba-form-grid-paired/);
+ assert.match(page,/cluba-entry-fields/);
+ assert.match(page,/cluba-price-fields/);
+ assert.doesNotMatch(page,/class="toolbar" style="flex-wrap:wrap"/);
+ assert.match(css,/\.cluba-sections\{[^}]*gap:18px/);
+ assert.match(css,/\.cluba-form-grid\{[^}]*align-items:stretch/);
+ assert.match(css,/\.cluba-form-card form>\.btn\{[^}]*margin:auto 0 0/);
+});
