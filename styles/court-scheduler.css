@@ -148,3 +148,11 @@ body:has(.cafe-scheduler-overlay){overflow:hidden}
 .cafe-matchpoint-only>p{margin:0 0 10px;line-height:1.5;font-size:.9rem}
 .cafe-matchpoint-only .cafe-court-special-actions{margin-bottom:0}
 @media(max-width:600px){.cafe-court-special-actions .btn{flex:1 1 145px;min-height:40px;white-space:normal}}
+
+/* WhatsApp reminder: reuse responsive reservation drawer. */
+.ck-reminder-open{width:100%;justify-content:center;border:1px solid var(--green,#168454)!important;color:var(--darkgreen,#168454)}
+.ck-reminder-drawer .ck-detail-body{display:flex;flex-direction:column;gap:12px}
+.ck-reminder-drawer label{display:grid;gap:6px;font-weight:650;font-size:13px;color:var(--ink)}
+.ck-reminder-drawer input:not([type=checkbox]),.ck-reminder-drawer select{width:100%;min-width:0;min-height:44px;border:1px solid var(--stroke);border-radius:10px;background:var(--card);color:var(--ink);padding:9px 12px;font:inherit}
+.ck-reminder-message{white-space:pre-wrap;overflow-wrap:anywhere;background:#d9fdd3;color:#142d21;padding:16px;border-radius:14px;font-size:14px;line-height:1.55;text-align:start;unicode-bidi:plaintext}
+.ck-reminder-drawer .ck-reminder-check{display:flex;align-items:flex-start;gap:9px;line-height:1.4}.ck-reminder-check input{flex:none;margin-top:3px}.ck-reminder-history small{display:block;overflow-wrap:anywhere}

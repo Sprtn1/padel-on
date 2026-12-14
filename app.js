@@ -226,6 +226,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
  canSendArabicPdf:()=>staffPermission('cafeteria-finances_view')&&!state.staff?.suspended,
+ canSendReminder:()=>staffPermission('court-timetable_view')&&!state.staff?.suspended,
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',
@@ -3049,7 +3050,9 @@ document.addEventListener('click',async e=>{
  for(const menu of document.querySelectorAll('.cafe-pdf-menu[open]'))if(!menu.contains(e.target))menu.open=false;
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
-// Keep separate debt settlement from replacing an unsaved court/payment form.
+// Keep reminder drafts in memory across workspace refreshes; no database writes.
+ for(const type of ['input','change'])document.addEventListener(type,e=>{if(e.target.dataset?.reminderField&&['cafeteria-finances','court-timetable'].includes(state.tab))cafeteriaFinances.reminderInput(e.target);});
+ // Keep separate debt settlement from replacing an unsaved court/payment form.
 for(const type of ['input','change'])document.addEventListener(type,event=>{
  const form=event.target.closest?.('form[data-cafe-save="schedule-reservation"],form[data-cafe-save="court-payment"]');
  if(form&&event.isTrusted)form.dataset.debtDraft='true';
