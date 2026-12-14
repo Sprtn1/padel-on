@@ -1,6 +1,6 @@
 // PADEL ON: Authorized staff delivery of a locally generated Arabic accounting PDF.
 // Never writes PDF data to PostgreSQL, Supabase Storage or application logs.
-// Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TO_NUMBER,
+// Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TO_NUMBERS,
 // WHATSAPP_TEMPLATE_NAME, WHATSAPP_TEMPLATE_LANGUAGE (en_US or ar), optionally
 // WHATSAPP_GRAPH_VERSION. Create an APPROVED WhatsApp template with a DOCUMENT
 // HEADER parameter and a fixed body (e.g. "PADEL ON daily accounting sheet").
@@ -22,20 +22,22 @@ const env = (name: string) => (Deno.env.get(name) || "").trim();
 export function whatsappConfig() {
   const token = env("WHATSAPP_ACCESS_TOKEN");
   const phoneId = env("WHATSAPP_PHONE_NUMBER_ID");
-  const recipient = env("WHATSAPP_TO_NUMBER").replace(/[ +()\-]/g, "");
+  // Explicit server-only allowlist; require exactly two distinct international numbers.
+  const recipients = env("WHATSAPP_TO_NUMBERS").split(",").map(s=>s.trim().replace(/[ +()\-]/g,""));
+  const validRecipients = recipients.length===2 && new Set(recipients).size===2 && recipients.every(s=>/^[1-9]\d{7,14}$/.test(s));
   const template = env("WHATSAPP_TEMPLATE_NAME");
   const language = env("WHATSAPP_TEMPLATE_LANGUAGE") || "en_US";
   const version = env("WHATSAPP_GRAPH_VERSION") || "v24.0";
   const configured = Boolean(token && /^\d{8,30}$/.test(phoneId) &&
-    /^\d{8,15}$/.test(recipient) && /^[a-z][a-z0-9_]{1,200}$/.test(template) &&
+    validRecipients && /^[a-z][a-z0-9_]{1,200}$/.test(template) &&
     /^[a-z]{2}(?:_[A-Z]{2})?$/.test(language) && /^v\d{1,3}\.\d{1,2}$/.test(version));
-  return { configured, token, phoneId, recipient, template, language, version };
+  return { configured, token, phoneId, recipients, template, language, version };
 }
 
-export function whatsappDocumentTemplate(config: ReturnType<typeof whatsappConfig>, mediaId: string, date: string) {
+export function whatsappDocumentTemplate(config: ReturnType<typeof whatsappConfig>, mediaId: string, date: string, recipient: string) {
   return {
     messaging_product: "whatsapp",
-    to: config.recipient,
+    to: recipient,
     type: "template",
     template: {
       name: config.template,
@@ -119,7 +121,7 @@ Deno.serve(async (req: Request) => {
     return respond({ error: "Unsupported action." }, 400, origin);
   }
   if (!config.configured) return respond({
-    error: "WhatsApp delivery is not configured. Add the secure WhatsApp phone, recipient, token, and approved template settings.",
+    error: "WhatsApp delivery is not configured. Add the secure WhatsApp phone, two distinct recipients, token, and approved template settings.",
   }, 503, origin);
   if (!type.includes("multipart/form-data")) return respond({ error: "Expected a PDF upload." }, 415, origin);
   if (Number(req.headers.get("content-length") || 0) > MAX_PDF_BYTES + 3000)
@@ -151,16 +153,30 @@ Deno.serve(async (req: Request) => {
     mediaId = String(media.id || "");
     if (!/^\d{6,40}$/.test(mediaId)) throw new Error("WhatsApp did not return a valid media ID.");
 
-    const sent = await metaResult(await fetch(url + "/messages", {
-      method: "POST",
-      headers: { ...authHeaders, "Content-Type": "application/json" },
-      body: JSON.stringify(whatsappDocumentTemplate(config, mediaId, date)),
-    }), "WhatsApp message");
-    if (!sent.messages?.[0]?.id) throw new Error("WhatsApp did not accept the message.");
-    // The media is Meta-hosted for delivery and may be retained by Meta.
-    // No PDF copy or message bytes are saved in Supabase databases or Storage.
-    // Acceptance is not the same as confirmed delivery to the handset.
-    return respond({ accepted: true, messageId: sent.messages[0].id }, 200, origin);
+    // Upload once; reuse the media ID in two independent template submissions.
+    // Return counts and recipient slots, never full phone numbers.
+    const outcomes = await Promise.all(config.recipients.map(async (recipient, index) => {
+      try {
+        const response = await fetch(url + "/messages", {
+          method: "POST",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify(whatsappDocumentTemplate(config, mediaId, date, recipient)),
+          signal: AbortSignal.timeout(20000),
+        });
+        const sent = await response.json().catch(()=>null);
+        if (response.ok && sent?.messages?.[0]?.id)
+          return { recipient: index+1, status: "accepted" };
+        return { recipient: index+1, status: response.status>=400 && response.status<500 && sent?.error ? "failed" : "unknown" };
+      } catch { return { recipient: index+1, status: "unknown" }; }
+    }));
+    const acceptedCount = outcomes.filter(x=>x.status==="accepted").length;
+    // Never delete shared media if a message was accepted or its outcome is unknown.
+    if (outcomes.every(x=>x.status==="failed")) {
+      try { await fetch("https://graph.facebook.com/" + config.version + "/" + mediaId, {
+        method: "DELETE", headers: authHeaders,
+      }); } catch { /* best effort only */ }
+    }
+    return respond({ accepted: acceptedCount===2, acceptedCount, total: 2, outcomes }, 200, origin);
   } catch (error) {
     // If message submission failed, remove the temporary Meta media where possible.
     // Never delete successfully submitted media before WhatsApp has delivered it.

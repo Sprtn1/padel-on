@@ -245,8 +245,14 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
   form.append('pdf',pdf,'padel-on-daily-sheet-'+data.date+'.pdf');
   try{
    const result=await api.functionUpload('send-arabic-pdf-whatsapp',form);
-   if(result?.accepted!==true)throw Error('WhatsApp did not accept the message.');
-   return {pages,messageId:result.messageId};
+   if(result?.accepted!==true){
+    if(Array.isArray(result?.outcomes)&&result.total===2){
+     const summary=result.outcomes.map(x=>'Recipient '+x.recipient+': '+x.status).join('; ');
+     throw Error(summary+'. Do not resend both automatically; verify the individual chats first.');
+    }
+    throw Error('WhatsApp did not accept the message.');
+   }
+   return {pages,acceptedCount:result.acceptedCount};
   }catch(err){
    throw Error('WhatsApp did not send: '+(err?.message||'Please check the WhatsApp integration.'));
   }

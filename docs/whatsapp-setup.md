@@ -69,7 +69,7 @@ Examples in order: Abeer, today, 6:30 PM, عبير, اليوم, 6:30 مساءً.
 
 ## Secrets and deployment
 
-Reuse WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and optional WHATSAPP_GRAPH_VERSION (existing default v24.0). Recipient number is per booking for Phase 2, not WHATSAPP_TO_NUMBER (which remains the fixed Phase 1 PDF recipient). Keep all secrets in Supabase. No tokens in GitHub, browser code or Vercel.
+Reuse WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and optional WHATSAPP_GRAPH_VERSION (existing default v24.0). Set WHATSAPP_TO_NUMBERS to exactly two distinct authorized PDF recipient numbers separated by a comma (international format, digits only). Replace the old WHATSAPP_TO_NUMBER secret; it is no longer read by Phase 1. One media upload is reused for two independent messages. Phase 2 recipient numbers are per booking and do not use this secret. No additional Meta template is needed. If either PDF submission fails or is uncertain, the UI reports the individual recipient slots; verify both chats before resending. Keep all secrets in Supabase. No tokens in GitHub, browser code or Vercel.
 
 1. Verify approved template names, locale, parameter order, sender registration and recipient opt-in. Bilingual template approval is not guaranteed; do not silently substitute two separate messages.
 2. Apply docs/whatsapp-reminder-db.sql as a reviewed migration to a staging database; it creates an index and service-only claim function and updates the existing Logs feed. The SQL was prepared, not executed.
