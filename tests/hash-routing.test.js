@@ -13,9 +13,9 @@ test('Each sidebar page has one unique canonical URL, including staff tools',()=
   assert.ok(!observed.has(hash),'Repeated URL '+hash);
   observed.add(hash);
  }
- for(const tab of ['order-counter','reem-items'])
+ for(const tab of ['order-counter','reem-items','cluba-usage'])
   assert.equal(tabFromHash(hashForTab(tab)),tab);
- assert.equal(Object.keys(PAGE_HASHES).length,tabs.length+2);
+ assert.equal(Object.keys(PAGE_HASHES).length,tabs.length+3);
  assert.equal(hashForTab('dashboard'),'#overview');
  assert.equal(hashForTab('cafeteria-finances'),'#cafeteria-finances');
  assert.equal(hashForTab('private-clients'),'#private-clients');
@@ -46,7 +46,7 @@ test('Admin-only routes remain unavailable to staff and unauthorized viewers',()
  assert.equal(resolveTabFromHash('#cafeteria-payments','staff'),'dashboard');
  assert.equal(resolveTabFromHash('#cafeteria-payments','admin'),'cafeteria-payments');
  assert.equal(resolveTabFromHash('#cafeteria-payments',null),'dashboard');
- for(const tab of ['dashboard','consignment','order-counter','reem-items','settings'])
+ for(const tab of ['dashboard','consignment','order-counter','reem-items','cluba-usage','settings'])
   assert.equal(canAccessTab(tab,'staff'),true);
  assert.equal(canAccessTab('unknown','admin'),false);
  assert.equal(canAccessTab('dashboard',null),false);
