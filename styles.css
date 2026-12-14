@@ -857,3 +857,14 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .po-sync-indicator[data-sync-status="warning"]>i{background:#e0a027}
 .po-sync-indicator[data-sync-status="offline"]>i{background:#c65d5d}
 @media(max-width:767px){.po-sync-indicator>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.po-sync-indicator{gap:0}}
+
+/* Arabic daily PDF: preserve the primary preview action and attach a separate disclosure. */
+.cafe-date-actions .cafe-pdf-split{display:inline-flex;align-items:stretch;position:relative;max-width:100%;min-width:0;flex:0 1 auto;gap:0}
+.cafe-date-actions .cafe-pdf-split>[data-action="cafe-export-arabic-pdf"]{border-top-right-radius:0!important;border-bottom-right-radius:0!important;min-width:0;white-space:normal;line-height:1.25;text-align:left}
+.cafe-pdf-menu{position:relative;display:flex;margin:0;flex:none}
+.cafe-date-actions .cafe-pdf-arrow{display:flex;align-items:center;justify-content:center;min-width:40px;height:100%;padding:0 9px!important;margin:0!important;border-top-left-radius:0!important;border-bottom-left-radius:0!important;border-left:1px solid rgba(255,255,255,.3)!important;list-style:none;cursor:pointer}
+.cafe-pdf-arrow::-webkit-details-marker{display:none}.cafe-pdf-arrow::marker{content:""}
+.cafe-pdf-menu[open] .cafe-pdf-arrow svg{transform:rotate(180deg)}
+.cafe-pdf-dropdown{position:absolute;z-index:100;right:0;top:calc(100% + 6px);min-width:185px;padding:6px;border:1px solid var(--stroke);border-radius:12px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.cafe-pdf-dropdown .btn{width:100%;justify-content:flex-start;white-space:nowrap;color:var(--ink);background:var(--card)}
+.cafe-pdf-arrow:focus-visible{outline:2px solid currentColor;outline-offset:-4px}

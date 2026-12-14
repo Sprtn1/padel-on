@@ -236,9 +236,8 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
   if(state.tab==='court-timetable')await cafeteriaFinances.openSearchReservation(id,sport,day);
  },
  sendArabicPdf:async data=>{
-  // The same PDF bytes are downloaded and uploaded once; no Supabase Storage.
+  // Generate once for WhatsApp only; no browser download or Supabase Storage.
   const {pdf,pages}=arabicDailyPdf.makeArabicDailySheetPdf(data);
-  arabicDailyPdf.downloadArabicPdfBlob(pdf,data.date);
   const form=new FormData();
   form.append('date',data.date);
   form.append('pdf',pdf,'padel-on-daily-sheet-'+data.date+'.pdf');
@@ -247,7 +246,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
    if(result?.accepted!==true)throw Error('WhatsApp did not accept the message.');
    return {pages,messageId:result.messageId};
   }catch(err){
-   throw Error('PDF downloaded locally, but WhatsApp did not send: '+(err?.message||'Please check the WhatsApp integration.'));
+   throw Error('WhatsApp did not send: '+(err?.message||'Please check the WhatsApp integration.'));
   }
  }
 });
@@ -3046,6 +3045,7 @@ document.addEventListener('click',async e=>{
   try{await navigateToTab(tab.dataset.tab);}catch(err){toast(err.message||'Navigation failed',true);}
   return;
  }
+ for(const menu of document.querySelectorAll('.cafe-pdf-menu[open]'))if(!menu.contains(e.target))menu.open=false;
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
 // Keep separate debt settlement from replacing an unsaved court/payment form.
@@ -3689,3 +3689,6 @@ window.addEventListener('pageshow',resumeStaffSync);
 window.addEventListener('pagehide',pauseStaffSync);
 window.addEventListener('online',resumeStaffSync);
 window.addEventListener('offline',pauseStaffSync);
+
+// Native details menu: Escape dismisses and returns focus to its trigger.
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const menu=document.querySelector('.cafe-pdf-menu[open]');if(menu){menu.open=false;menu.querySelector('summary')?.focus();e.preventDefault();}}},true);
