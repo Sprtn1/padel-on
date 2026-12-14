@@ -65,8 +65,10 @@ Deno.serve(async req=>{
   const meta={name:row.customer_name,business_date:row.business_date,start,reminder_type:built.key,status:"pending"};
   // Insert BEFORE sending: primary-key uniqueness prevents replay of the same confirmation.
   // Full phone number and body are never persisted in audit history.
-  const {error:insertError}=await admin.from("audit_logs").insert({id:b.requestId,actor:identity.user.id,actor_name:actor,action:"WHATSAPP_REMINDER_PENDING",entity,entity_id:row.id,after_data:meta});
-  if(insertError)return reply({error:"Could not reserve reminder submission. Reopen and review history."},409);
+  const {data:claim,error:claimError}=await admin.rpc("reserve_whatsapp_reminder",{p_request_id:b.requestId,p_reservation_id:row.id,p_actor:identity.user.id,p_actor_name:actor,p_data:meta,p_resend:b.resend===true});
+  if(claimError)return reply({error:"Reminder safety check unavailable. Do not resend until setup is verified."},503);
+  if(claim==="accepted")return reply({accepted:true});
+  if(claim!=="reserved")return reply({error:"Another reminder was attempted. Reopen and review history before resending."},409);
   let status="unknown",messageId="";
   try{
    const response=await fetch("https://graph.facebook.com/"+version+"/"+phoneId+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:phone,type:"template",template:{name:template,language:{code:built.language},components:[{type:"body",parameters:built.params.map(text=>({type:"text",text}))}]}}),signal:AbortSignal.timeout(20000)});
