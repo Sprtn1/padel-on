@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {summarizeClubA,validateClubAEntry} from '../lib/cluba-usage.js';
+import {summarizeClubA,validateClubAEntry,summarizeClubAItems,validateClubAOther} from '../lib/cluba-usage.js';
 import {renderMobileExtraLinks} from '../lib/mobile-dock.js';
 import {hashForTab,resolveTabFromHash} from '../lib/hash-routing.js';
 test('case totals and costs use integer cents',()=>{
@@ -43,4 +43,26 @@ test('ClubA layout keeps consistent section gaps and aligned responsive forms',(
  assert.match(css,/\.cluba-sections\{[^}]*gap:18px/);
  assert.match(css,/\.cluba-form-grid\{[^}]*align-items:stretch/);
  assert.match(css,/\.cluba-form-card form>\.btn\{[^}]*margin:auto 0 0/);
+});
+
+test('other items keep their recorded unit prices and contribute to the month cost',()=>{
+ const rows=[{large_cases:1,small_cases:1},{item_name:'Juice',item_quantity:2,item_unit_cents:125},{item_name:'juice',item_quantity:1,item_unit_cents:125},{item_name:'Juice',item_quantity:3,item_unit_cents:200}];
+ const m=summarizeClubAItems(rows,{large_cents:200,small_cents:200});
+ assert.equal(m.total,1375);assert.equal(m.otherQuantity,6);assert.equal(m.otherCost,975);assert.equal(m.otherGroups.length,2);
+ assert.equal(summarizeClubAItems(rows,null).total,null);
+ assert.equal(summarizeClubAItems(rows.slice(1),null).total,975);
+});
+test('custom item validation and schema preserve staff permission and water pricing isolation',()=>{
+ const check=(n,q,c)=>validateClubAOther('2026-12-14',n,q,c,'2026-12','2026-12-14');
+ assert.doesNotThrow(()=>check('Juice',2,125));
+ for(const args of [[' ',1,10],['Juice',0,1],['Juice',1.5,1],['Juice',1,-1],['Juice',1,1.5]])assert.throws(()=>check(...args));
+ const sql=readFileSync(new URL('../supabase/migrations/20261214173500_cluba_other_items.sql',import.meta.url),'utf8');
+ assert.match(sql,/grant insert \(item_name,item_quantity,item_unit_cents\)/);
+ assert.match(sql,/large_cases=0 and small_cases=0/);
+ assert.doesNotMatch(sql,/cluba_monthly_prices/);
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const page=app.slice(app.indexOf('function clubAUsagePage(){'),app.indexOf('async function clubAAction'));
+ assert.match(page,/const other=canAdd\?/);
+ assert.match(page,/const price=admin\?/);
+ assert.match(page,/Usage history[\s\S]*\+price\+'<\/div>'/);
 });
