@@ -1,0 +1,82 @@
+import {createClient} from "npm:@supabase/supabase-js@2";
+import {normalizeReminderPhone,reminderFirstName,reminderSchedule,buildReminder,TEMPLATE_NAMES} from "./message.js";
+const env=(k:string)=>(Deno.env.get(k)||"").trim();
+const origin="https://padelon.publicvm.com";
+const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
+const uuid=(s:unknown)=>typeof s==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const entity="whatsapp_reminder";
+const key=(legacy:string,modern:string)=>{const old=env(legacy);if(old)return old;try{const v=JSON.parse(env(modern)).default;return env(v)||v;}catch{return "";}};
+Deno.serve(async req=>{
+ if(req.headers.get("Origin")&&req.headers.get("Origin")!==origin)return reply({error:"Origin not allowed."},403);
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return reply({error:"POST only."},405);
+ try{
+  const auth=req.headers.get("Authorization")||"",jwt=auth.replace(/^Bearer\s+/i,"");
+  if(!/^Bearer\s+\S+$/i.test(auth))return reply({error:"Staff login required."},401);
+  const url=env("SUPABASE_URL"),anon=key("SUPABASE_ANON_KEY","SUPABASE_PUBLISHABLE_KEYS"),secret=key("SUPABASE_SERVICE_ROLE_KEY","SUPABASE_SECRET_KEYS");
+  if(!url||!anon||!secret)return reply({error:"Reminder service configuration incomplete."},503);
+  const options={auth:{persistSession:false,autoRefreshToken:false}};
+  const staff=createClient(url,anon,{...options,global:{headers:{Authorization:auth}}});
+  const {data:identity,error:authError}=await staff.auth.getUser(jwt);
+  if(authError||!identity.user)return reply({error:"Staff login required."},401);
+  const {data:allowed,error:permissionError}=await staff.rpc("staff_has_permission",{p_permission:"court-timetable_view"});
+  if(permissionError||allowed!==true)return reply({error:"Court Timetable access required."},403);
+  const b=await req.json().catch(()=>null);
+  if(!b||!uuid(b.reservationId)||!["prepare","send"].includes(b.action))return reply({error:"Invalid reminder request."},400);
+  // Reservation reads use the caller's RLS, never the elevated client.
+  const {data:row,error:bookingError}=await staff.from("padel_court_reservations").select("id,business_date,booking_start_time,revision,status,booking_type,sport,customer_name,private_coach_id").eq("id",b.reservationId).maybeSingle();
+  if(bookingError||!row||row.status==="cancelled"||row.booking_type==="block")return reply({error:"Reservation unavailable."},404);
+  const admin=createClient(url,secret,options);
+  // Only a narrow coach directory and reminder metadata are read with the service key.
+  const {data:history,error:historyError}=await admin.from("audit_logs").select("id,happened_at,actor_name,after_data").eq("entity",entity).eq("entity_id",row.id).order("happened_at",{ascending:false}).limit(20);
+  if(historyError)return reply({error:"Reminder history unavailable."},503);
+  const token=env("WHATSAPP_ACCESS_TOKEN"),phoneId=env("WHATSAPP_PHONE_NUMBER_ID"),version=env("WHATSAPP_GRAPH_VERSION")||"v24.0";
+  const configured=!!token&&/^\d{8,30}$/.test(phoneId)&&/^v\d{1,3}\.\d{1,2}$/.test(version);
+  const summary=history.map(h=>({at:h.happened_at,actor:h.actor_name,status:h.after_data?.status||"unknown"}));
+  if(b.action==="prepare"){
+   const {data:coaches,error}=await admin.from("private_coaches").select("id,name").eq("active",true).order("name");
+   if(error)return reply({error:"Coach directory unavailable."},503);
+   return reply({configured,coaches,history:summary});
+  }
+  if(!configured)return reply({error:"WhatsApp is not configured yet."},503);
+  if(!uuid(b.requestId)||typeof b.preview!=="string"||b.preview.length>2500)return reply({error:"Preview the reminder before sending."},400);
+  const previous=history.find(h=>h.id===b.requestId);
+  if(previous){if(previous.after_data?.status==="accepted")return reply({accepted:true});return reply({error:"This submission was already attempted. Review history before sending again."},409);}
+  if(history.some(h=>h.after_data?.status==="pending"))return reply({error:"A reminder is already pending. Ask an administrator to review its status before retrying."},409);
+  if(history.some(h=>["accepted","unknown"].includes(h.after_data?.status))&&b.resend!==true)return reply({error:"A reminder was already submitted. Reopen the reminder and confirm an intentional resend."},409);
+  const start=String(row.booking_start_time).slice(0,5);
+  if(b.revision!==row.revision||b.date!==row.business_date||b.start!==start)return reply({error:"Booking changed. Reopen and preview again."},409);
+  let coach="";
+  if(b.kind==="private"){
+   if(row.sport!=="padel"||!uuid(b.coachId))return reply({error:"Choose a valid Padel coach."},400);
+   const {data:c,error}=await admin.from("private_coaches").select("name").eq("id",b.coachId).eq("active",true).maybeSingle();
+   if(error||!c)return reply({error:"Coach unavailable."},400);
+   coach=reminderFirstName(c.name);
+  }
+  let phone:string,built;
+  try{phone=normalizeReminderPhone(b.phone);built=buildReminder({...b,coach},reminderSchedule(row.business_date,start));}
+  catch(e){return reply({error:e instanceof Error?e.message:"Invalid reminder."},400);}
+  if(built.text!==b.preview)return reply({error:"Message preview changed. Review it again."},409);
+  const template=TEMPLATE_NAMES[built.key as keyof typeof TEMPLATE_NAMES];
+  if(!template)return reply({error:"Template unavailable."},400);
+  const {data:profile}=await admin.from("staff_profiles").select("display_name,email").eq("id",identity.user.id).maybeSingle();
+  const actor=profile?.display_name||profile?.email?.split("@")[0]||"Staff";
+  const meta={name:row.customer_name,business_date:row.business_date,start,reminder_type:built.key,status:"pending"};
+  // Insert BEFORE sending: primary-key uniqueness prevents replay of the same confirmation.
+  // Full phone number and body are never persisted in audit history.
+  const {error:insertError}=await admin.from("audit_logs").insert({id:b.requestId,actor:identity.user.id,actor_name:actor,action:"WHATSAPP_REMINDER_PENDING",entity,entity_id:row.id,after_data:meta});
+  if(insertError)return reply({error:"Could not reserve reminder submission. Reopen and review history."},409);
+  let status="unknown",messageId="";
+  try{
+   const response=await fetch("https://graph.facebook.com/"+version+"/"+phoneId+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:phone,type:"template",template:{name:template,language:{code:built.language},components:[{type:"body",parameters:built.params.map(text=>({type:"text",text}))}]}}),signal:AbortSignal.timeout(20000)});
+   const result=await response.json().catch(()=>null);
+   if(response.ok&&result?.messages?.[0]?.id){status="accepted";messageId=String(result.messages[0].id);}
+   else if(response.status>=400&&response.status<500&&result?.error)status="failed";
+  }catch{/* Network uncertainty: do not automatically retry. */}
+  const {error:finishError}=await admin.from("audit_logs").update({action:"WHATSAPP_REMINDER_"+status.toUpperCase(),after_data:{...meta,status,...(messageId?{message_id:messageId}:{})}}).eq("id",b.requestId);
+  if(finishError)return reply({error:"Submission outcome could not be recorded. Do not resend until an administrator reviews it."},503);
+  if(status==="accepted")return reply({accepted:true});
+  return reply({error:status==="failed"?"Meta rejected the template. Check approval, language and recipient settings.":"Delivery submission is uncertain. Review history before an intentional resend."},502);
+ }catch{return reply({error:"Reminder service unavailable."},500);}
+});
