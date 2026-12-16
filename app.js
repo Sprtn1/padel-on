@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, remindersModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -48,7 +48,8 @@ const [
  import(`./lib/microinteractions.js?v=${assetVersion}`),
  import(`./lib/report-export.js?v=${assetVersion}`),
  import(`./lib/debt-reminders.js?v=${assetVersion}`),
- import(`./lib/cluba-usage.js?v=${assetVersion}`)
+ import(`./lib/cluba-usage.js?v=${assetVersion}`),
+ import(`./lib/reminders-page.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -61,7 +62,7 @@ const STAFF_TABLE_SCOPES=Object.freeze({"padel_court_reservations":"court-timeta
 const STAFF_PERMISSION_LABELS=Object.freeze({dashboard:'Overview','court-timetable':'Court Timetable','cafeteria-finances':'Cafeteria Finances',debts:'Cafeteria Debts','private-clients':'Private Sessions',team:'Team Members',other:'Other Benefits',finance:'Matchmaking',tournament:'Tournament Management',activity:'Game Activity',reports:'Reports & Analytics',consignment:'Consignment Inventory',settings:'Settings','order-counter':'Order Counter','reem-items':"Reem's Items List",'cluba-usage':'ClubA Usage'});
 const STAFF_ACTION_LABELS=Object.freeze({view:'View',manage:'Manage bookings',add:'Add / record',edit:'Edit',delete:'Void / remove',confirm:'Confirm / close',export:'Export'});
 function staffPermission(key){return state.staff?.role==='admin'||(state.staff?.role==='staff'&&state.staff?.page_permissions?.[key]!==false&&state.staff?.page_permissions?.[key.replace(/_[^_]+$/,'_view')]!==false);}
-function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
+function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(tab!=='reminders'||(staffPermission('court-timetable_view')&&!state.staff?.suspended))&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
 function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
 function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role);return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
 function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
@@ -221,12 +222,13 @@ const shiftHandover=shiftHandoverModule.createCafeteriaShiftHandover({
 });
 const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  api,heading,icon,amount,today,addDays,
- rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
+ rerender:()=>{if(['cafeteria-finances','court-timetable','reminders'].includes(state.tab)&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
  canSendArabicPdf:()=>staffPermission('cafeteria-finances_view')&&!state.staff?.suspended,
  canSendReminder:()=>staffPermission('court-timetable_view')&&!state.staff?.suspended,
+ onReminderOutcome:async()=>{if(state.tab==='reminders')await remindersPage.load();},
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',
@@ -258,6 +260,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
   }
  }
 });
+const remindersPage=remindersModule.createRemindersPage({api,today,addDays,heading,icon,rerender:()=>{if(state.tab==='reminders'&&api.getSession()?.access_token&&!autoRefreshRunning)render();},allowed:()=>canAccessTab('reminders',state.staff?.role),openReminder:row=>cafeteriaFinances.openReminderFromRow(row),dialog:()=>cafeteriaFinances.reminderDialog(),closeReminder:()=>cafeteriaFinances.closeStandaloneReminder()});
 const cafeteriaTodo=cafeteriaTodoModule.createCafeteriaTodo({
  api,today,toast,
  isAdmin:()=>state.staff?.role==='admin',
@@ -408,6 +411,7 @@ async function navigateToTab(tab){
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  if(tab==='logs'&&state.tab!==tab)resetLogsWorkspace();
  if(tab==='cluba-usage'&&state.tab!==tab)resetClubAUsage();
+ if(tab!==state.tab&&(tab==='reminders'||state.tab==='reminders'))remindersPage.reset();
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -428,6 +432,7 @@ async function navigateToTab(tab){
  if(tab==='private-clients')await loadPrivateClients();
  if(tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);
  if(tab==='court-timetable')await cafeteriaFinances.schedulerLoad(true);
+ if(tab==='reminders')await remindersPage.load();
  if(tab==='cafeteria-payments')await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);
  if(tab==='tournament')await tournamentManagement.load(true);
  if(tab==='settings'&&state.staff?.role==='admin'){
@@ -454,6 +459,7 @@ function activeNavigationOverlay(){
  if(mobileMenuOpen)return app.querySelector('.mobile-drawer-panel');
  if(state.globalSearchOpen)return app.querySelector('.global-search-dialog');
  if(state.modal)return app.querySelector('#modal-root .modal');
+ if(state.tab==='reminders')return app.querySelector('.ck-reminder-drawer');
  return null;
 }
 function overlayTabStops(overlay){
@@ -1724,7 +1730,7 @@ function renderPage(){
  if(!initialSharedDataReady&&['dashboard','team','other','finance','activity','reports','settings','order-counter','reem-items'].includes(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
- switch(state.tab){case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.orderCounterPage(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.reemItemsPage(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
+ switch(state.tab){case'reminders':return remindersPage.page();case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.orderCounterPage(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.reemItemsPage(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
 let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
@@ -2179,7 +2185,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 }
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();
+ resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2273,6 +2279,7 @@ function loadVisiblePageFeeds(){
   void shiftHandover.load(cafeteriaFinances.getDate());
  }
  if(state.tab==='court-timetable')void cafeteriaFinances.schedulerLoad(true);
+ if(state.tab==='reminders')void remindersPage.load();
  if(state.tab==='cafeteria-payments'&&state.staff?.role==='admin'){
   void cafeteriaPayments.load();void cafeteriaTodo.load();
  }
@@ -2666,6 +2673,8 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(state.tab!=='cafeteria-payments'||state.staff?.role!=='admin')throw Error('Administrator access required.');
    if(cafeteriaPayments.action({dataset:{cpayAction:act.slice(5),id}}))return;
   }
+  if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Authorized staff only.');if(await remindersPage.action(target))return;}
+  if(act?.startsWith('cafe-schedule-reminder-')&&state.tab==='reminders'){if(!canAccessTab('reminders',state.staff?.role))throw Error('Authorized staff only.');await cafeteriaFinances.action(target,event);return;}
   if(act?.startsWith('cafe-')){
   if(!['cafeteria-finances','court-timetable'].includes(state.tab)||!state.staff)throw Error('Authorized staff only.');
   if(state.tab==='court-timetable'&&!act.startsWith('cafe-schedule-'))throw Error('Use Cafeteria Finances for financial entries.');
@@ -2969,7 +2978,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'logs-search':{if(state.tab!=='logs'||state.staff?.role!=='admin')return;logsWorkspace.search=(app.querySelector('#logs-search')?.value||'').trim();logsWorkspace.action=app.querySelector('#logs-action')?.value||'';logsWorkspace.offset=0;await loadLogsWorkspace();break;}
  case 'logs-prev':case 'logs-next':{if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;logsWorkspace.offset=Math.max(0,logsWorkspace.offset+(act==='logs-next'?50:-50));await loadLogsWorkspace();break;}
- case 'refresh':if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+ case 'refresh':if(state.tab==='reminders'){await remindersPage.load();break;}if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -3057,7 +3066,7 @@ document.addEventListener('click',async e=>{
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
 // Keep reminder drafts in memory across workspace refreshes; no database writes.
- for(const type of ['input','change'])document.addEventListener(type,e=>{if(e.target.dataset?.reminderField&&['cafeteria-finances','court-timetable'].includes(state.tab))cafeteriaFinances.reminderInput(e.target);});
+ for(const type of ['input','change'])document.addEventListener(type,e=>{if(e.target.dataset?.reminderField&&['cafeteria-finances','court-timetable','reminders'].includes(state.tab))cafeteriaFinances.reminderInput(e.target);});
  // Keep separate debt settlement from replacing an unsaved court/payment form.
 for(const type of ['input','change'])document.addEventListener(type,event=>{
  const form=event.target.closest?.('form[data-cafe-save="schedule-reservation"],form[data-cafe-save="court-payment"]');
@@ -3077,7 +3086,7 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('pointercancel',()=>cafeteriaFinances.schedulerCancelDrag());
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!state.modal&&['cafeteria-finances','court-timetable'].includes(state.tab)&&state.staff)
+ if(e.key==='Escape'&&!state.modal&&['cafeteria-finances','court-timetable','reminders'].includes(state.tab)&&state.staff)
   cafeteriaFinances.schedulerCloseEditor();
 });
 document.addEventListener('submit',async e=>{
