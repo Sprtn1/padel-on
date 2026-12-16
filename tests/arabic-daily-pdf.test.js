@@ -670,3 +670,28 @@ test('Training total is bold on white in the header amount column without adding
 test('Cafeteria account receipts are excluded from the daily PDF and its wallet balance',()=>{
  const data=sample();const before=prepareArabicDailySheet(data);data.whishRows.push({entry_date:DAY,entry_type:'deposit',name:'Cafeteria account: Test',amount_cents:700,source_cafeteria_debt_entry_id:'d1'});const after=prepareArabicDailySheet(data);assert.deepEqual(after,before);
 });
+
+
+test('Whish accounting marks match the reference on totals, every row and balance',()=>{
+ const previous=globalThis.document;
+ const marks=[];
+ const ctx={
+  save(){},restore(){},scale(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},
+  lineTo(){},stroke(){},fillText(value,x,y){
+   if((value==='C'||value==='D')&&y>=510&&y<654)marks.push([value,x,y]);
+  }
+ };
+ try{
+  globalThis.document={createElement(){return {getContext:()=>ctx,toDataURL:()=>'data:image/jpeg;base64,/9j/2Q==',width:1346,height:1742};}};
+  for(const input of [sample(),{...sample(),whishRows:[]}]){
+   marks.length=0;
+   const {pages}=makeArabicDailySheetPdf(input);
+   assert.equal(pages,1);
+   const rows=Array.from({length:5},(_,i)=>550.5+i*23);
+   assert.deepEqual(marks,[
+    ['C',294,524.5],...rows.map(y=>['D',294,y]),
+    ['D',578,524.5],...rows.map(y=>['C',578,y])
+   ]);
+  }
+ }finally{globalThis.document=previous;}
+});

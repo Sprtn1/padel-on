@@ -69,7 +69,7 @@ function completeReportAccess(){return ['reports','court-timetable','cafeteria-f
 function completeDashboardAccess(){return ['dashboard','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
-const {visiblePrivateClientSelection} = privateSelectionModule;
+const {visiblePrivateClientSelection,privateClientIsActive,privateClientDirectoryVisible} = privateSelectionModule;
 const {privateHistoryEntries,privateHistoryMonths,privateBundleGroups,privateBundleOptions,privateBundlePayload}=privateHistoryModule;
 const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFinance,getMatchmakingStreakLedger,getMatchmakingCurrentStreak} = logicModule;
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
@@ -1458,11 +1458,14 @@ function upcomingPrivateTrainingsPanel(){
 }
 function privateClientsPage(){
  const ready=state.privateLoaded&&!state.privateError;
- const rows=state.privateClients.filter(c=>!c.deleted_at&&(state.privateShowArchived||c.active)&&(state.privateListFilter!=='owing'||privateClientBalance(c)<0)&&(state.privateListFilter!=='credit'||privateClientBalance(c)>0)&&(!state.privateSearch||[c.name,c.client_code,c.contact].some(v=>String(v||'').toLowerCase().includes(state.privateSearch.toLowerCase())))).sort((a,b)=>comparePrivateClients(a,b));
+ const directoryClients=state.privateClients.filter(c=>!c.deleted_at);
+ const balances=new Map(directoryClients.map(c=>[c.id,privateClientBalance(c)]));
+ const sessionToday=new Set(privateDayEntries(today()).map(e=>e.client_id));
+ const rows=directoryClients.filter(c=>privateClientDirectoryVisible(c,balances.get(c.id),{includeInactive:state.privateShowArchived,search:state.privateSearch,filter:state.privateListFilter,hasSessionToday:sessionToday.has(c.id)})).sort((a,b)=>comparePrivateClients(a,b));
  const selectedId=visiblePrivateClientSelection(rows,state.privateSelected);
  if(selectedId!==state.privateSelected){state.privateSelected=selectedId;state.privateNotesOpen=false;}
  const selected=rows.find(c=>c.id===selectedId)||null;
- const active=state.privateClients.filter(c=>c.active&&!c.deleted_at),stats=active.map(c=>({client:c,balance:privateClientBalance(c)}));
+ const active=directoryClients.filter(c=>privateClientIsActive(c,balances.get(c.id))),stats=active.map(c=>({client:c,balance:balances.get(c.id)}));
  const credit=stats.filter(x=>x.balance>0).reduce((sum,x)=>sum+x.balance,0);
  const owed=stats.filter(x=>x.balance<0).reduce((sum,x)=>sum-x.balance,0);
  const activeSessions=state.privateEntries.filter(r=>r.entry_type==='session'&&!r.voided_at);
@@ -1470,7 +1473,7 @@ function privateClientsPage(){
  const headline=heading('Client coaching','Private Sessions','Track client IDs, coaching sessions, payments, prepaid credit, and outstanding balances.',controls);
  if(!ready)return `${headline}<div class="panel"><div class="panel-body"><div class="empty-prompt"><strong>${state.privateLoading?'Loading private sessions…':state.privateError?'Private Sessions unavailable':'Loading client records…'}</strong><span>${state.privateError?esc(state.privateError):'Client and coach records are visible only to authorized staff.'}</span>${state.privateError?btn('Try again','private-retry','btn-light'):''}</div></div></div>`;
  const view=workspaceMode('private-clients'),tabs=pageWorkspaceTabs('private-clients');
- const intro=`<section class="finance-grid four-up">${summaryCard('Active clients',active.length,'Client profiles','users',true)}${summaryCard('Sessions recorded',activeSessions.length,'Across all recorded dates','calendar')}${summaryCard('Client credit',amount(credit),'Prepaid balances','wallet')}${summaryCard('Outstanding',amount(owed),'Total amount owed','activity')}</section>`;
+ const intro=`<section class="finance-grid four-up">${summaryCard('Active clients',active.length,'Non-zero balances','users',true)}${summaryCard('Sessions recorded',activeSessions.length,'Across all recorded dates','calendar')}${summaryCard('Client credit',amount(credit),'Prepaid balances','wallet')}${summaryCard('Outstanding',amount(owed),'Total amount owed','activity')}</section>`;
  const prefix=headline+tabs+intro;
  if(view==='schedule')return prefix+'<section class="po-workspace-content">'+(upcomingPrivateTrainingsPanel()||'<div class="panel panel-empty">No upcoming private training scheduled.</div>')+'<p class="management-note">Open a client to manage or complete their booked training.</p></section>';
  if(view==='history')return prefix+'<section class="po-workspace-content">'+privateDailySessionsPanel()+'</section>';
@@ -1480,16 +1483,16 @@ function privateClientsPage(){
   <label class="private-filter-label">Show<select id="private-client-filter" class="select" aria-label="Filter clients by balance"><option value="all" ${state.privateListFilter==='all'?'selected':''}>All clients</option><option value="owing" ${state.privateListFilter==='owing'?'selected':''}>Owes us only</option><option value="credit" ${state.privateListFilter==='credit'?'selected':''}>Has credit only</option></select></label>
   <label class="private-filter-label">Sort<select id="private-client-sort" class="select" aria-label="Sort clients"><option value="name" ${state.privateSort==='name'?'selected':''}>Name (A–Z)</option><option value="id" ${state.privateSort==='id'?'selected':''}>Client ID (numeric)</option><option value="balance-asc" ${state.privateSort==='balance-asc'?'selected':''}>Balance amount (low to high)</option><option value="balance-desc" ${state.privateSort==='balance-desc'?'selected':''}>Balance amount (high to low)</option></select></label>
  </div>
- <label class="private-archive-check"><input type="checkbox" id="private-show-archived" ${state.privateShowArchived?'checked':''}/> Include inactive clients</label>
+ <label class="private-archive-check"><input type="checkbox" id="private-show-archived" ${state.privateShowArchived?'checked':''}/> Include inactive clients</label><small class="form-hint">Zero balances are inactive automatically. Today’s session clients remain visible; search includes inactive clients.</small>
  </div>`;
 
  const clientButtons=rows.map(c=>{
   const balance=privateClientBalance(c);
-  return `<button type="button" class="private-client-row ${selected?.id===c.id?'selected':''}" data-action="private-select-client" data-id="${c.id}"><span class="po-v3-account-avatar" aria-hidden="true">${esc(initials(c.name))}</span><div class="private-client-heading"><strong>${esc(c.name)}</strong>${c.active?'':tag('Inactive','gray')}</div><small>${esc(c.client_code||'No ID assigned')}</small><span class="private-client-balance ${balance<0?'negative':''}">${privateBalanceLabel(balance)}</span></button>`;
+  return `<button type="button" class="private-client-row ${selected?.id===c.id?'selected':''}" data-action="private-select-client" data-id="${c.id}"><span class="po-v3-account-avatar" aria-hidden="true">${esc(initials(c.name))}</span><div class="private-client-heading"><strong>${esc(c.name)}</strong>${privateClientIsActive(c,balance)?'':tag('Inactive','gray')}</div><small>${esc(c.client_code||'No ID assigned')}</small><span class="private-client-balance ${balance<0?'negative':''}">${privateBalanceLabel(balance)}</span></button>`;
  }).join('')||'<div class="panel-empty">No matching clients.</div>';
  const panel=`<article class="panel private-directory"><div class="panel-head"><div><h2>Clients</h2><p>${rows.length} shown · ${active.length} active${state.privateListFilter==='owing'?' · outstanding balances only':state.privateListFilter==='credit'?' · credit balances only':''}</p></div></div>${search}<div class="private-client-list">${clientButtons}</div></article>`;
  if(!selected){
-  return `${prefix}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Try All clients or clear the search to see the full list.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
+  return `${prefix}<div class="private-layout">${panel}<article class="panel"><div class="empty-prompt"><strong>${state.privateClients.length?'No clients match these filters':'No client records yet'}</strong><span>${state.privateClients.length?'Include inactive clients or search by name or ID.':'Add a client to start tracking private coaching.'}</span>${state.privateClients.length?btn('Show All Clients','private-reset-filters','btn-light'):btn(`${icon('plus')} Add First Client`,'private-add-client','btn-primary')}</div></article></div>`;
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
  const bundles=privateBundleGroups(entries,selected.opening_balance_cents);
@@ -2003,7 +2006,7 @@ function privateClientModal(type,m){
    <small class="form-hint">Optional: enter the Arabic spelling to use on exported PDFs.</small>
    ${field('client_code',edit?'Client ID':'Client ID (required)',edit?(client?.client_code||''):nextPrivateClientId(),'text',edit?'maxlength="40" inputmode="numeric" aria-describedby="private-id-feedback"':'required maxlength="40" inputmode="numeric" pattern="[0-9]+" autocomplete="off" aria-describedby="private-id-feedback"')}<div class="private-id-feedback" id="private-id-feedback" aria-live="polite">IDs must be unique across all clients.</div>
    ${field('contact','Contact information (optional)',client?.contact||'','text','maxlength="120"')}
-   ${edit?selectField('active','Account status',[['true','Active'],['false','Inactive']],client.active?'true':'false'):''}
+   ${edit?selectField('active','Booking eligibility',[['true','Can record sessions'],['false','Manually disabled']],client.active?'true':'false'):''}
    ${textareaField('notes','Internal notes (optional)',client?.notes||'')}
    ${formActions(edit?'Save Client':'Create Client')}</form>`;
   return {title,subtitle,content};
@@ -2530,7 +2533,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
      }else{
        const created=await api.rpc('private_add_client',{p_name:name,p_client_code:clientCode||null,p_contact:data.contact?.trim()||'',p_opening_balance_cents:0,p_notes:data.notes?.trim()||''});
        if(typeof created==='string'){
-         state.privateSelected=created;pageViews['private-clients']='clients';accountViews['private-clients']='detail';
+         state.privateSelected=created;state.privateShowArchived=true;state.privateListFilter='all';state.privateSearch='';pageViews['private-clients']='clients';accountViews['private-clients']='detail';
          state.privateNotesOpen=false;
          if(arabicName){
            try{await api.rpc('private_set_arabic_name',{p_client_id:created,p_arabic_name:arabicName});}
@@ -2705,7 +2708,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(!state.privateLoaded||state.privateError)throw Error('Private Sessions records are unavailable.');
   const client=state.privateClients.find(c=>c.id===id&&!c.deleted_at);
   if(!client)throw Error('Private client is unavailable.');
-  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';state.privateShowArchived=!client.active;
+  state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';state.privateShowArchived=!privateClientIsActive(client,privateClientBalance(client));
   pageViews['private-clients']='clients';accountViews['private-clients']='detail';render();
   if(settling&&client.active&&privateClientBalance(client)<0)openModal('private-deposit',null,{clientId:id});
   break;
@@ -2751,7 +2754,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(!client)throw Error('Private client not found.');
    state.tab='private-clients';pageViews['private-clients']='clients';accountViews['private-clients']='detail';state.privateSelected=personId;state.privateNotesOpen=false;
    state.privateSearch='';state.privateListFilter='all';
-   state.privateShowArchived=!client.active;
+   state.privateShowArchived=!privateClientIsActive(client,privateClientBalance(client));
   }else if(kind==='debt'){
    if(!state.debtPeople.some(x=>x.id===personId&&!x.deleted_at))throw Error('Cafeteria account not found.');
    state.tab='debts';pageViews.debts='accounts';accountViews.debts='detail';state.debtSelected=personId;state.debtSearch='';state.debtFilter='all';
@@ -2814,7 +2817,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    const client=state.privateClients.find(x=>x.id===id);
    if(!client)throw Error('Client could not be loaded.');
    state.tab='private-clients';pageViews['private-clients']='clients';accountViews['private-clients']='detail';state.privateSelected=id;state.privateNotesOpen=false;state.privateSearch='';
-   state.privateListFilter='all';state.privateShowArchived=Boolean(!client?.active);
+   state.privateListFilter='all';state.privateShowArchived=!privateClientIsActive(client,privateClientBalance(client));
   }else if(kind==='debt'){
    if(!state.debtLoaded)await loadDebtData();
    if(!state.debtPeople.some(p=>p.id===id&&!p.deleted_at))throw Error('Account could not be loaded.');
@@ -2914,12 +2917,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   render();break;
  }
  case 'private-reset-filters':
-  state.privateListFilter='all';state.privateSearch='';state.privateShowArchived=false;render();break;
+  state.privateListFilter='all';state.privateSearch='';state.privateShowArchived=true;render();break;
  case 'private-open-from-day':{
   const client=state.privateClients.find(c=>c.id===id);
   if(!client||client.deleted_at)throw Error('Client has been removed from active account management.');
   state.privateSelected=id;state.privateNotesOpen=false;state.privateListFilter='all';state.privateSearch='';pageViews['private-clients']='clients';accountViews['private-clients']='detail';
-  if(!client.active)state.privateShowArchived=true;
+  if(!privateClientIsActive(client,privateClientBalance(client)))state.privateShowArchived=true;
   render();
   setTimeout(()=>document.querySelector('.private-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),0);
   break;
