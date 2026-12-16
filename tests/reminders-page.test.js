@@ -38,3 +38,8 @@ test('Successful send updates one saved status without a two-day reload',async()
  await w.load();await w.recordOutcome('a',{accepted:true,reminder:{status:'accepted',accepted:true,at:'2026-12-16T12:00:00Z',actor:'Test Staff'}});assert.equal(calls.length,1);await w.action({dataset:{action:'reminders-filter',filter:'sent'}});assert.match(w.page(),/Test a/);assert.match(w.page(),/Test Staff/);assert.doesNotMatch(w.page(),/Test b/);
  await w.recordOutcome('a',null);assert.equal(calls.length,2);
 });
+
+test('Each reservation row shows its exact calendar date, including overnight bookings',async()=>{
+ const w=createRemindersPage({api:{getSession:()=>({access_token:'test'}),reminderCall:async()=>({today,tomorrow,configured:true,rows:[row('a',today,'00:30'),row('b',tomorrow,'13:00')]})},today:()=>today,addDays:()=>tomorrow,heading:()=>'',icon:()=>'',rerender:()=>{},allowed:()=>true,openReminder:async()=>{},dialog:()=>'',closeReminder:()=>{}});
+ await w.load();assert.match(w.page(),/17 December 2026 · Phone needed/);
+});

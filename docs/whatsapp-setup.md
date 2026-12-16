@@ -4,7 +4,7 @@ Do not deploy or merge until Meta setup and isolated verification are complete.
 
 ## Meta template contract
 
-Use Utility category (subject to Meta review), positional body variables and the exact approved template names and locales below. The backend sends these fixed template names. Do not add other body/header/footer/button variables. Use dummy examples only. The daily PDF requires a DOCUMENT header and fixed body; its existing WHATSAPP_TEMPLATE_NAME / WHATSAPP_TEMPLATE_LANGUAGE secrets remain separate.
+Use Utility category (subject to Meta review), positional body variables and the exact approved template names and locales below. The backend sends these fixed template names. Do not add other body/header/footer/button variables. Use dummy examples only. The existing day variable includes the exact reservation date: today (16 December 2026), tomorrow (17 December 2026), or on 18 December 2026; Arabic uses the corresponding Lebanese month names. The template bodies, names, and variable counts are unchanged. Dates use Beirut time and the actual calendar date for overnight bookings. The daily PDF requires a DOCUMENT header and fixed body; its existing WHATSAPP_TEMPLATE_NAME / WHATSAPP_TEMPLATE_LANGUAGE secrets remain separate.
 
 ### padel_on_private_reminder — en_US
 No header or footer. Body:
@@ -16,7 +16,7 @@ See you on court! 🎾
 
 — The Padel On Team
 ```
-Examples: Khalil, today, 1:00 PM.
+Examples: Khalil, today (16 December 2026), 1:00 PM.
 
 ### padel_on_reservation_reminder_en — en_US
 ```
@@ -29,7 +29,7 @@ Kindly note that the full court fee will apply if you confirm but don’t show u
 Thanks for your understanding!
 — The Padel On Team 🎾
 ```
-Examples: Abeer, today, 6:30 PM.
+Examples: Abeer, today (16 December 2026), 6:30 PM.
 
 ### padel_on_reservation_reminder_ar — ar
 ```
@@ -42,7 +42,7 @@ Examples: Abeer, today, 6:30 PM.
 شكرًا لتفهمك!
 — فريق Padel On 🎾
 ```
-Examples: عبير، اليوم، 6:30 مساءً.
+Examples: عبير، اليوم (16 كانون الأول 2026)، 6:30 مساءً.
 
 ### padel_on_reservation_reminder_bilingual — en_US
 One message, both languages, default reservation option. Meta must approve this exact bilingual body and selected locale.
@@ -65,7 +65,7 @@ Thanks for your understanding!
 شكرًا لتفهمك!
 — فريق Padel On 🎾
 ```
-Examples in order: Abeer, today, 6:30 PM, عبير, اليوم, 6:30 مساءً.
+Examples in order: Abeer, today (16 December 2026), 6:30 PM, عبير, اليوم (16 كانون الأول 2026), 6:30 مساءً.
 
 ## Secrets and deployment
 
