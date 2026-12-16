@@ -228,7 +228,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
  canSendArabicPdf:()=>staffPermission('cafeteria-finances_view')&&!state.staff?.suspended,
  canSendReminder:()=>staffPermission('court-timetable_view')&&!state.staff?.suspended,
- onReminderOutcome:async()=>{if(state.tab==='reminders')await remindersPage.load();},
+ onReminderOutcome:async(id,result)=>{if(state.tab==='reminders')await remindersPage.recordOutcome(id,result);},
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',

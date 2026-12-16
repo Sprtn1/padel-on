@@ -32,3 +32,9 @@ test('Unavailable history fails closed instead of treating every reservation as 
  const w=createRemindersPage({api:{getSession:()=>({access_token:'test'}),reminderCall:async()=>{throw Error('Reminder history unavailable');}},today:()=>today,addDays:()=>tomorrow,heading:()=>'',icon:()=>'',rerender:()=>{},allowed:()=>true,openReminder:async()=>{throw Error('Unexpected open');},dialog:()=>'',closeReminder:()=>{}});
  await w.load();assert.match(w.page(),/Reminder history unavailable/);assert.doesNotMatch(w.page(),/reminders-open/);await assert.rejects(w.action({dataset:{action:'reminders-open',id:'a'}}),/Refresh/);
 });
+
+test('Successful send updates one saved status without a two-day reload',async()=>{
+ const calls=[];const w=createRemindersPage({api:{getSession:()=>({access_token:'test'}),reminderCall:async input=>{calls.push(input);return {today,tomorrow,configured:true,rows:[row('a',today,'10:00'),row('b',tomorrow,'11:00')]};}},today:()=>today,addDays:()=>tomorrow,heading:()=>'',icon:()=>'',rerender:()=>{},allowed:()=>true,openReminder:async()=>{},dialog:()=>'',closeReminder:()=>{}});
+ await w.load();await w.recordOutcome('a',{accepted:true,reminder:{status:'accepted',accepted:true,at:'2026-12-16T12:00:00Z',actor:'Test Staff'}});assert.equal(calls.length,1);await w.action({dataset:{action:'reminders-filter',filter:'sent'}});assert.match(w.page(),/Test a/);assert.match(w.page(),/Test Staff/);assert.doesNotMatch(w.page(),/Test b/);
+ await w.recordOutcome('a',null);assert.equal(calls.length,2);
+});

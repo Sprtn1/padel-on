@@ -29,16 +29,16 @@ Deno.serve(async req=>{
    // Only the two Beirut business days, read with staff RLS. Never load all historical bookings.
    const rows:any[]=[];
    for(let offset=0;;offset+=500){
-    const {data,error}=await staff.from("padel_court_reservations").select("id,business_date,booking_start_time,booking_end_time,revision,status,booking_type,sport,court_number,customer_name,private_client_id,private_coach_id,external_phone,external_source,external_kind,external_alert,external_remote_snapshot").gte("business_date",today).lte("business_date",tomorrow).neq("status","cancelled").neq("booking_type","block").order("business_date").order("booking_start_time").order("id").range(offset,offset+499);
+    const {data,error}=await staff.from("padel_court_reservations").select("id,business_date,booking_start_time,booking_end_time,revision,status,booking_type,sport,court_number,customer_name,private_client_id,private_coach_id,external_phone,external_source,external_kind,external_alert,remote_customer_name:external_remote_snapshot->>customer_name").gte("business_date",today).lte("business_date",tomorrow).neq("status","cancelled").neq("booking_type","block").order("business_date").order("booking_start_time").order("id").range(offset,offset+499);
     if(error)return reply({error:"Reservation list unavailable."},503);
     rows.push(...data);if(data.length<500)break;
    }
    const admin=createClient(url,secret,options),byId=new Map<string,any[]>();
    // Server-only audit lookup. Never return phone, message body or unrelated log rows.
-   for(let i=0;i<rows.length;i+=50){
-    const ids=rows.slice(i,i+50).map(r=>r.id);
+   for(let i=0;i<rows.length;i+=100){
+    const ids=rows.slice(i,i+100).map(r=>r.id);
     for(let offset=0;;offset+=500){
-     const {data,error}=await admin.from("audit_logs").select("id,entity_id,happened_at,actor_name,after_data").eq("entity",entity).in("entity_id",ids).order("happened_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
+     const {data,error}=await admin.from("audit_logs").select("entity_id,happened_at,actor_name,status:after_data->>status").eq("entity",entity).in("entity_id",ids).order("happened_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
      if(error)return reply({error:"Reminder history unavailable; sending is disabled until refreshed."},503);
      for(const h of data){const existing=byId.get(h.entity_id)||[];existing.push(h);byId.set(h.entity_id,existing);}
      if(data.length<500)break;
@@ -46,8 +46,8 @@ Deno.serve(async req=>{
    }
    const configured=!!env("WHATSAPP_ACCESS_TOKEN")&&/^\d{8,30}$/.test(env("WHATSAPP_PHONE_NUMBER_ID"))&&/^v\d{1,3}\.\d{1,2}$/.test(env("WHATSAPP_GRAPH_VERSION")||"v24.0");
    return reply({today,tomorrow,configured,rows:rows.map(r=>{
-    const {external_remote_snapshot,...safe}=r;
-    const fixedContact=r.external_source==="matchpoint"&&r.external_kind==="bookings"&&!r.external_alert&&r.booking_type==="reservation"&&/^.+\s+(?:season|fixed|fix) booking from \d{1,2}\/\d{1,2}\/\d{4} to \d{1,2}\/\d{1,2}\/\d{4},?\s+(?:of\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\.?$/iu.test(String(external_remote_snapshot?.customer_name||""));
+    const {remote_customer_name,external_source,external_kind,external_alert,...safe}=r;
+    const fixedContact=r.external_source==="matchpoint"&&r.external_kind==="bookings"&&!r.external_alert&&r.booking_type==="reservation"&&/^.+\s+(?:season|fixed|fix) booking from \d{1,2}\/\d{1,2}\/\d{4} to \d{1,2}\/\d{1,2}\/\d{4},?\s+(?:of\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\.?$/iu.test(String(remote_customer_name||""));
     return {...safe,fixedContact,reminder:summarizeReminderHistory(byId.get(r.id)||[])};
    })});
   }
@@ -57,12 +57,13 @@ Deno.serve(async req=>{
   if(bookingError||!row||row.status==="cancelled"||row.booking_type==="block")return reply({error:"Reservation unavailable."},404);
   const admin=createClient(url,secret,options);
   // Only a narrow coach directory and reminder metadata are read with the service key.
-  const {data:history,error:historyError}=await admin.from("audit_logs").select("id,happened_at,actor_name,after_data").eq("entity",entity).eq("entity_id",row.id).order("happened_at",{ascending:false}).limit(20);
+  const {data:history,error:historyError}=await admin.from("audit_logs").select("id,happened_at,actor_name,status:after_data->>status").eq("entity",entity).eq("entity_id",row.id).order("happened_at",{ascending:false}).limit(20);
   if(historyError)return reply({error:"Reminder history unavailable."},503);
   const token=env("WHATSAPP_ACCESS_TOKEN"),phoneId=env("WHATSAPP_PHONE_NUMBER_ID"),version=env("WHATSAPP_GRAPH_VERSION")||"v24.0";
   const configured=!!token&&/^\d{8,30}$/.test(phoneId)&&/^v\d{1,3}\.\d{1,2}$/.test(version);
-  const summary=history.map(h=>({at:h.happened_at,actor:h.actor_name,status:h.after_data?.status||"unknown"}));
+  const summary=history.map(h=>({at:h.happened_at,actor:h.actor_name,status:h.status||"unknown"}));
   if(b.action==="prepare"){
+   if(row.sport!=="padel"||b.includeCoaches===false)return reply({configured,history:summary});
    const {data:coaches,error}=await admin.from("private_coaches").select("id,name").eq("active",true).order("name");
    if(error)return reply({error:"Coach directory unavailable."},503);
    return reply({configured,coaches,history:summary});
@@ -70,9 +71,9 @@ Deno.serve(async req=>{
   if(!configured)return reply({error:"WhatsApp is not configured yet."},503);
   if(!uuid(b.requestId)||typeof b.preview!=="string"||b.preview.length>2500)return reply({error:"Preview the reminder before sending."},400);
   const previous=history.find(h=>h.id===b.requestId);
-  if(previous){if(previous.after_data?.status==="accepted")return reply({accepted:true});return reply({error:"This submission was already attempted. Review history before sending again."},409);}
-  if(history.some(h=>h.after_data?.status==="pending"))return reply({error:"A reminder is already pending. Ask an administrator to review its status before retrying."},409);
-  if(history.some(h=>["accepted","unknown"].includes(h.after_data?.status))&&b.resend!==true)return reply({error:"A reminder was already submitted. Reopen the reminder and confirm an intentional resend."},409);
+  if(previous){if(previous.status==="accepted")return reply({accepted:true,reminder:{status:"accepted",accepted:true,at:previous.happened_at,actor:previous.actor_name}});return reply({error:"This submission was already attempted. Review history before sending again."},409);}
+  if(history.some(h=>h.status==="pending"))return reply({error:"A reminder is already pending. Ask an administrator to review its status before retrying."},409);
+  if(history.some(h=>["accepted","unknown"].includes(h.status))&&b.resend!==true)return reply({error:"A reminder was already submitted. Reopen the reminder and confirm an intentional resend."},409);
   const start=String(row.booking_start_time).slice(0,5);
   if(b.revision!==row.revision||b.date!==row.business_date||b.start!==start)return reply({error:"Booking changed. Reopen and preview again."},409);
   let coach="";
@@ -104,9 +105,9 @@ Deno.serve(async req=>{
    if(response.ok&&result?.messages?.[0]?.id){status="accepted";messageId=String(result.messages[0].id);}
    else if(response.status>=400&&response.status<500&&result?.error)status="failed";
   }catch{/* Network uncertainty: do not automatically retry. */}
-  const {error:finishError}=await admin.from("audit_logs").update({action:"WHATSAPP_REMINDER_"+status.toUpperCase(),after_data:{...meta,status,...(messageId?{message_id:messageId}:{})}}).eq("id",b.requestId);
-  if(finishError)return reply({error:"Submission outcome could not be recorded. Do not resend until an administrator reviews it."},503);
-  if(status==="accepted")return reply({accepted:true});
+  const {data:recorded,error:finishError}=await admin.from("audit_logs").update({action:"WHATSAPP_REMINDER_"+status.toUpperCase(),after_data:{...meta,status,...(messageId?{message_id:messageId}:{})}}).eq("id",b.requestId).select("happened_at").single();
+  if(finishError||!recorded)return reply({error:"Submission outcome could not be recorded. Do not resend until an administrator reviews it."},503);
+  if(status==="accepted")return reply({accepted:true,reminder:{status:"accepted",accepted:true,at:recorded.happened_at,actor}});
   return reply({error:status==="failed"?"Meta rejected the template. Check approval, language and recipient settings.":"Delivery submission is uncertain. Review history before an intentional resend."},502);
  }catch{return reply({error:"Reminder service unavailable."},500);}
 });
