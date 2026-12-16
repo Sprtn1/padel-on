@@ -1,5 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2";
-import {normalizeReminderPhone,reminderFirstName,reminderSchedule,buildReminder,TEMPLATE_NAMES} from "./message.js";
+import {normalizeReminderPhone,reminderFirstName,reminderSchedule,buildReminder,TEMPLATE_NAMES,beirutDay,summarizeReminderHistory} from "./message.js";
 const env=(k:string)=>(Deno.env.get(k)||"").trim();
 const origin="https://padelon.publicvm.com";
 const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Vary":"Origin"};
@@ -23,7 +23,35 @@ Deno.serve(async req=>{
   const {data:allowed,error:permissionError}=await staff.rpc("staff_has_permission",{p_permission:"court-timetable_view"});
   if(permissionError||allowed!==true)return reply({error:"Court Timetable access required."},403);
   const b=await req.json().catch(()=>null);
-  if(!b||!uuid(b.reservationId)||!["prepare","send"].includes(b.action))return reply({error:"Invalid reminder request."},400);
+  if(!b||!["list","prepare","send"].includes(b.action))return reply({error:"Invalid reminder request."},400);
+  if(b.action==="list"){
+   const today=beirutDay(),next=new Date(today+"T12:00:00Z");next.setUTCDate(next.getUTCDate()+1);const tomorrow=next.toISOString().slice(0,10);
+   // Only the two Beirut business days, read with staff RLS. Never load all historical bookings.
+   const rows:any[]=[];
+   for(let offset=0;;offset+=500){
+    const {data,error}=await staff.from("padel_court_reservations").select("id,business_date,booking_start_time,booking_end_time,revision,status,booking_type,sport,court_number,customer_name,private_client_id,private_coach_id,external_phone,external_source,external_kind,external_alert,external_remote_snapshot").gte("business_date",today).lte("business_date",tomorrow).neq("status","cancelled").neq("booking_type","block").order("business_date").order("booking_start_time").order("id").range(offset,offset+499);
+    if(error)return reply({error:"Reservation list unavailable."},503);
+    rows.push(...data);if(data.length<500)break;
+   }
+   const admin=createClient(url,secret,options),byId=new Map<string,any[]>();
+   // Server-only audit lookup. Never return phone, message body or unrelated log rows.
+   for(let i=0;i<rows.length;i+=50){
+    const ids=rows.slice(i,i+50).map(r=>r.id);
+    for(let offset=0;;offset+=500){
+     const {data,error}=await admin.from("audit_logs").select("id,entity_id,happened_at,actor_name,after_data").eq("entity",entity).in("entity_id",ids).order("happened_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
+     if(error)return reply({error:"Reminder history unavailable; sending is disabled until refreshed."},503);
+     for(const h of data){const existing=byId.get(h.entity_id)||[];existing.push(h);byId.set(h.entity_id,existing);}
+     if(data.length<500)break;
+    }
+   }
+   const configured=!!env("WHATSAPP_ACCESS_TOKEN")&&/^\d{8,30}$/.test(env("WHATSAPP_PHONE_NUMBER_ID"))&&/^v\d{1,3}\.\d{1,2}$/.test(env("WHATSAPP_GRAPH_VERSION")||"v24.0");
+   return reply({today,tomorrow,configured,rows:rows.map(r=>{
+    const {external_remote_snapshot,...safe}=r;
+    const fixedContact=r.external_source==="matchpoint"&&r.external_kind==="bookings"&&!r.external_alert&&r.booking_type==="reservation"&&/^.+\s+(?:season|fixed|fix) booking from \d{1,2}\/\d{1,2}\/\d{4} to \d{1,2}\/\d{1,2}\/\d{4},?\s+(?:of\s+)?\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\.?$/iu.test(String(external_remote_snapshot?.customer_name||""));
+    return {...safe,fixedContact,reminder:summarizeReminderHistory(byId.get(r.id)||[])};
+   })});
+  }
+  if(!uuid(b.reservationId))return reply({error:"Invalid reservation."},400);
   // Reservation reads use the caller's RLS, never the elevated client.
   const {data:row,error:bookingError}=await staff.from("padel_court_reservations").select("id,business_date,booking_start_time,revision,status,booking_type,sport,customer_name,private_coach_id").eq("id",b.reservationId).maybeSingle();
   if(bookingError||!row||row.status==="cancelled"||row.booking_type==="block")return reply({error:"Reservation unavailable."},404);
