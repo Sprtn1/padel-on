@@ -24,7 +24,8 @@
  html[data-theme] body.mobile-menu-open .po-v3-bottom-shell .po-mobile-dock,
  html[data-theme] .po-v3-bottom-shell[inert] .po-mobile-dock,
  html[data-theme] .po-v3-bottom-shell:has(+ #modal-root:not(:empty)) .po-mobile-dock,
- html[data-theme] .po-v3-bottom-shell:has(.cafe-scheduler-overlay) .po-mobile-dock{visibility:hidden;pointer-events:none}
+ html[data-theme] .po-v3-bottom-shell:has(.cafe-scheduler-overlay) .po-mobile-dock,
+ html[data-theme] .po-v3-bottom-shell:has(.ck-reminder-drawer) .po-mobile-dock{visibility:hidden;pointer-events:none}
  html[data-theme] .po-v3-bottom-shell .cafe-quick-entry{bottom:var(--v3-dock-clearance)}
  html[data-theme] body:has(.po-v3-bottom-shell) #toast-host{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
  html[data-theme] .po-v3-bottom-shell .mobile-drawer{display:block;position:fixed;inset:0;z-index:80;visibility:hidden;pointer-events:none}
