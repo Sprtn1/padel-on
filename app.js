@@ -735,11 +735,10 @@ function managementAlerts(){
 }
 function managementAlertPanel(){
  const alerts=managementAlerts(),allReady=state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError;
- const bundleAlerts=privateBundleExpiryRows();
  const content=alerts.length?alerts.slice(0,state.alertExpanded?alerts.length:7).map(a=>
   `<button type="button" class="management-alert ${a.severity}" data-action="management-alert-open" data-kind="${a.kind}" ${a.id?`data-id="${esc(a.id)}"`:''}><span class="management-alert-icon">${icon(a.severity==='warning'?'alert':'info')}</span><span><strong>${esc(a.subject)}</strong><small>${esc(a.detail)}</small></span>${icon('arrow')}</button>`).join(''):
   allReady?'<div class="panel-empty">No outstanding management alerts at the moment.</div>':'<div class="panel-empty">Loading client alerts…</div>';
- return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${state.privateLoaded&&!state.privateError&&staffPermission('private-clients_view')?btn('Bundle Expiry · '+bundleAlerts.length+' alerts','overview-bundle-expiry','btn-light'):''}${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
+ return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
 }
 function dashboardAgenda(){
  const snapshot=cafeteriaFinances.dashboardReservations(),day=today();
@@ -757,6 +756,15 @@ function dashboardOccupancy(){
  return '<article class="panel po-v3-occupancy"><div class="panel-head"><div><div class="eyebrow">Court usage</div><h2>Occupancy</h2></div><button class="link" data-tab="court-timetable" aria-label="Open court timetable">'+icon('arrow')+'</button></div>'+
  (occupancy?'<div class="po-v3-occupancy-body"><div class="po-v3-ring" style="--occupied:'+occupancy.percent+'%" role="img" aria-label="'+occupancy.percent+' percent of planned court capacity occupied"><div><strong>'+occupancy.percent+'%</strong><small>scheduled</small></div></div><div class="po-v3-court-list">'+occupancy.courts.map(c=>'<div class="po-v3-court-row" data-motion-court="'+esc(c.sport+'-'+c.court)+'"><span>'+esc(c.label)+'</span><b>'+c.percent+'%</b><span class="po-v3-court-track"><i style="width:'+c.percent+'%"></i></span></div>').join('')+'</div></div>':'<div class="panel-empty">Today’s court schedule is not available yet.</div>')+
  '<p class="po-v3-occupancy-note">09:00 to 01:00 · scheduled bookings and blocks, not paid play.</p></article>';
+}
+function overviewBundleExpiryPanel(){
+ if(!staffPermission('private-clients_view'))return '';
+ const ready=state.privateLoaded&&!state.privateError,rows=ready?privateBundleExpiryRows():[];
+ const status=expiry=>expiry.status==='review'?'Grace ended':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':expiry.daysLeft+' days left';
+ const visible=rows.slice(0,4);
+ const body=visible.map(({client,group,expiry})=>`<tr><td><strong>${esc(client.name)}</strong><small class="po-expiry-client-progress">${group.sessions}/${group.size} completed</small></td><td>${esc(niceDay(expiry.expires,{month:'short',day:'numeric'}))}</td><td>${tag(status(expiry),expiry.status==='review'?'red':'amber')}</td></tr>`).join('');
+ const empty=state.privateError?'Private sessions unavailable.':ready?'No bundles expiring within 10 days or awaiting review.':'Loading bundle expirations…';
+ return `<article class="panel po-overview-bundle-expiry"><div class="panel-head"><div><h2>Upcoming bundle expirations</h2><p>${ready?rows.length+' requiring attention · includes grace period':'10-day warning and grace period'}</p></div><button class="link" data-action="overview-bundle-expiry">View all ${icon('arrow')}</button></div><div class="data-table-wrap"><table class="data-table po-overview-expiry-table"><thead><tr><th>Client / bundle</th><th>Expires</th><th>Status</th></tr></thead><tbody>${body||'<tr><td colspan="3" class="panel-empty">'+esc(empty)+'</td></tr>'}</tbody></table></div>${rows.length>visible.length?'<div class="po-expiry-more">+'+(rows.length-visible.length)+' more in Bundle Expiry</div>':''}</article>`;
 }
 function overviewExtra(quickActions='',activityPanel=''){
  const todayDate=today(),snapshot=clubFinancialSnapshot(todayDate,'day'),balance=clubBalanceSnapshot();
@@ -783,14 +791,14 @@ function overviewExtra(quickActions='',activityPanel=''){
  const todayPanel=`<article class="panel"><div class="panel-head"><div><h2>Today's private sessions</h2><p>${niceDay(todayDate,{weekday:'long',month:'short',day:'numeric'})} · session fees and amounts received</p></div><button class="link" data-action="overview-private-history">View daily log ${icon('arrow')}</button></div>
  <div class="data-table-wrap"><table class="data-table po-overview-sessions"><thead><tr><th>Client</th><th>Coach</th><th>Charge</th><th>Paid</th></tr></thead>
  <tbody>${!state.privateLoaded?'<tr><td colspan="4" class="panel-empty">'+(state.privateError?'Private sessions unavailable':'Loading private sessions…')+'</td></tr>':rows||'<tr><td colspan="4" class="panel-empty">No private sessions recorded today.</td></tr>'}</tbody></table></div></article>`;
- const commissions=`<article class="panel"><div class="panel-head"><div><h2>Pending matchmaking commissions</h2><p>${monthLabel(month)} · includes carried balances</p></div><button class="link" data-tab="finance">Matchmaking ${icon('arrow')}</button></div><div class="panel-body">
+ const commissions=`<article class="panel po-overview-commissions"><div class="panel-head"><div><h2>Pending matchmaking commissions</h2><p>${monthLabel(month)} · includes carried balances</p></div><button class="link" data-tab="finance">Matchmaking ${icon('arrow')}</button></div><div class="panel-body">
  <div class="management-commission-total">${amount(pending)}<small>${dueRows.length} unsettled person${dueRows.length===1?'':'s'}</small></div>
  ${dueRows.length?dueRows.slice(0,5).map(x=>`<div class="management-commission-row"><span>${esc(x.name)}${x.deferred?' · next month':''}</span><strong>${amount(x.fee)}</strong></div>`).join(''):'<div class="panel-empty">No unpaid commissions recorded this month.</div>'}
  
  </div></article>`;
  return `<div class="po-dashboard-command" aria-label="Daily operations">
  <div class="management-section-label po-dash-title"><h2>Today's club operations</h2><span>${niceDay(todayDate,{weekday:'long',month:'long',day:'numeric'})} · Asia/Beirut</span></div>
- <div class="management-panels po-dash-attention">${managementAlertPanel()}${commissions}</div>
+ <div class="management-panels po-dash-attention">${managementAlertPanel()}<div class="po-attention-side">${commissions}${overviewBundleExpiryPanel()}</div></div>
  ${quickActions}
  ${clubInsights.overviewHTML()}
  ${overviewMetrics}
