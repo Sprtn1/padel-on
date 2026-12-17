@@ -2948,7 +2948,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(!window.confirm('Clear '+amount(row.balance)+' of expired credit for '+row.client.name+' and close the bundle? No cash or daily finance transaction will be recorded.'))break;
   working=true;target.disabled=true;
   try{await api.rpc('private_expire_bundle',{p_entry_id:crypto.randomUUID(),p_client_id:id,p_bundle_id:row.group.id,p_expected_balance:row.balance});
-   await loadPrivateClients();toast('Expired bundle closed without a cash transaction.');}
+   // Only the private ledger changed. Keep the loaded clients, coaches and reservations.
+   await loadPrivateClients({background:true,tables:['private_ledger_entries']});
+   if(state.tab==='private-clients'&&api.getSession()?.access_token&&!state.modal)render();
+   toast('Expired bundle closed without a cash transaction.');}
   finally{working=false;if(target.isConnected)target.disabled=false;}break;
  }
  case 'private-complete-training':{
