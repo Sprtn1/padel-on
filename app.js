@@ -69,7 +69,7 @@ function completeDashboardAccess(){return ['dashboard','court-timetable','cafete
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
 const {visiblePrivateClientSelection,privateClientIsActive,privateClientDirectoryVisible} = privateSelectionModule;
-const {privateHistoryEntries,privateHistoryMonths,privateBundleGroups,privateBundleOptions,privateBundlePayload}=privateHistoryModule;
+const {privateHistoryEntries,privateHistoryMonths,privateBundleGroups,privateBundleOptions,privateBundlePayload,activePrivateBundle,privateBundleExpiry}=privateHistoryModule;
 const {getWeeklyStatus,getMonthFinance,getWeeklyFreeGameStatus,getMatchmakingFinance,getMatchmakingStreakLedger,getMatchmakingCurrentStreak} = logicModule;
 const {todayBeirut,addDays,weekStart,weekEnd,weekLabel,niceDay,monthKey,monthLabel,shiftMonth,amount,parseUSD} = dateModule;
 const {OTHER_RULES,otherBenefitsView,normalizeOtherPlayerInput} = otherBenefitsModule;
@@ -735,10 +735,11 @@ function managementAlerts(){
 }
 function managementAlertPanel(){
  const alerts=managementAlerts(),allReady=state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError;
+ const bundleAlerts=privateBundleExpiryRows();
  const content=alerts.length?alerts.slice(0,state.alertExpanded?alerts.length:7).map(a=>
   `<button type="button" class="management-alert ${a.severity}" data-action="management-alert-open" data-kind="${a.kind}" ${a.id?`data-id="${esc(a.id)}"`:''}><span class="management-alert-icon">${icon(a.severity==='warning'?'alert':'info')}</span><span><strong>${esc(a.subject)}</strong><small>${esc(a.detail)}</small></span>${icon('arrow')}</button>`).join(''):
   allReady?'<div class="panel-empty">No outstanding management alerts at the moment.</div>':'<div class="panel-empty">Loading client alerts…</div>';
- return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
+ return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${bundleAlerts.length?btn('Bundle Expiry · '+bundleAlerts.length+' to review','overview-bundle-expiry','btn-light'):''}${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
 }
 function dashboardAgenda(){
  const snapshot=cafeteriaFinances.dashboardReservations(),day=today();
@@ -1365,8 +1366,9 @@ function privateBundleChoices(client,kind){
 function privateBundleSelect(client,kind,attributes=''){
  if(!client)return '';
  const options=privateBundleChoices(client,kind),only=options.length===1;
+ if(only)return '<input type="hidden" name="bundle_choice" value="'+esc(options[0].value)+'" '+attributes+'><small class="form-hint">'+esc(options[0].label)+'</small>';
  return '<label class="form-field"><span>Session bundle</span><select name="bundle_choice" class="form-input" required '+attributes+'>'+
-  (only?'':'<option value="">Choose 6 or 12 sessions</option>')+
+  (only?'':'<option value="">Choose 6 sessions, 12 sessions, or Other</option>')+
   options.map(o=>'<option value="'+esc(o.value)+'"'+(only?' selected':'')+'>'+esc(o.label)+'</option>').join('')+
   '</select></label>';
 }
@@ -1374,11 +1376,33 @@ function privateBundleRequest(client,kind,choice,newId){
  if(!client)throw Error('Client unavailable; refresh the account.');
  return privateBundlePayload(privateBundleChoices(client,kind),choice,newId);
 }
+function privateBundleExpiryRows(){
+ if(!state.privateLoaded||state.privateError||!staffPermission('private-clients_view'))return [];
+ const entriesByClient=new Map();
+ for(const e of state.privateEntries){if(e.voided_at)continue; if(!entriesByClient.has(e.client_id))entriesByClient.set(e.client_id,[]);entriesByClient.get(e.client_id).push(e);}
+ return state.privateClients.filter(c=>!c.deleted_at).flatMap(client=>{
+  const entries=entriesByClient.get(client.id)||[],group=activePrivateBundle(privateBundleGroups(entries,client.opening_balance_cents)),expiry=privateBundleExpiry(group,today());
+  if(!expiry||expiry.status==='active')return [];
+  const balance=Number(client.opening_balance_cents||0)+entries.reduce((n,e)=>n+privateEntryDelta(e),0);
+  return [{client,group,expiry,balance}];
+ }).sort((a,b)=>a.expiry.daysLeft-b.expiry.daysLeft||a.client.name.localeCompare(b.client.name));
+}
+function privateBundleExpiryPanel(){
+ const rows=privateBundleExpiryRows();
+ const labels={expiring:'Expiring soon',grace:'Grace period',review:'Ready for review'};
+ const count=status=>rows.filter(r=>r.expiry.status===status).length;
+ return '<section class="finance-grid three-up">'+summaryCard('Expiring soon',count('expiring'),'Within 10 days','calendar')+summaryCard('Grace period',count('grace'),'10 additional days','calendar')+summaryCard('Ready for review',count('review'),'No automatic clearing','wallet')+'</section>'+
+ '<article class="panel"><div class="panel-head"><div><h2>Bundle Expiry</h2><p>Two calendar months from the first recorded installment or session, plus 10 grace days. Balances never clear automatically.</p></div></div>'+
+ '<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Bundle</th><th>Started</th><th>Expires</th><th>Grace ends</th><th>Status</th><th>Balance</th><th>Action</th></tr></thead><tbody>'+
+ (rows.map(({client,group,expiry,balance})=>'<tr><td><strong>'+esc(client.name)+'</strong><br><small>'+esc(client.client_code||'')+'</small></td><td>'+group.sessions+'/'+group.size+' completed<br><small>'+(group.size-group.sessions)+' remaining</small></td><td>'+esc(expiry.start)+'</td><td>'+esc(expiry.expires)+'</td><td>'+esc(expiry.graceEnds)+'</td><td>'+tag(labels[expiry.status],expiry.status==='review'?'red':'amber')+'<br><small>'+esc(expiry.status==='expiring'?expiry.daysLeft+' days left':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':'Grace period ended')+'</small></td><td>'+esc(privateBalanceLabel(balance))+'</td><td>'+btn('View client','private-open-from-day','btn-light btn-xs','data-id="'+esc(client.id)+'"')+
+ (expiry.status==='review'&&balance>=0&&staffPermission('private-clients_confirm')?btn('Clear expired balance','private-expire-bundle','btn-danger btn-xs','data-id="'+esc(client.id)+'" data-bundle="'+esc(group.id)+'"'):'')+
+ (expiry.status==='review'&&balance<0?'<small>Outstanding debt cannot be cleared here.</small>':'')+'</td></tr>').join('')||'<tr><td colspan="8" class="panel-empty">No bundles within the expiry or grace-period window.</td></tr>')+'</tbody></table></div><p class="management-note">Leave an account unchanged if you decide not to clear it. Clearing is a non-cash adjustment, not a refund.</p></article>';
+}
 function privateBundleHeading(group){
  const dates=group.rows.map(r=>r.entry.entry_date),first=dates.at(-1),last=dates[0];
  const title=group.size?group.size+'-session bundle · '+group.sessions+'/'+group.size+' completed':
   'Unclassified payment period · '+group.sessions+' session'+(group.sessions===1?'':'s');
- const progress=group.size?(group.sessions===group.size?'Complete':Math.max(0,group.size-group.sessions)+' remaining'):'Historical / unclassified';
+ const progress=group.size?(group.closed?'Closed':group.sessions===group.size?'Complete':Math.max(0,group.size-group.sessions)+' remaining'):'Historical / unclassified';
  return '<tr class="private-bundle-heading"><td colspan="6"><strong>'+esc(title)+'</strong><br/><small>'+
   esc(niceDay(first,{month:'short',day:'numeric',year:'numeric'})+(first!==last?' – '+niceDay(last,{month:'short',day:'numeric',year:'numeric'}):'')+
   ' · '+progress)+' · Charges '+amount(group.charges)+' · Payments '+amount(group.payments)+'</small></td></tr>';
@@ -1464,6 +1488,7 @@ function privateClientsPage(){
  const prefix=headline+tabs+intro;
  if(view==='schedule')return prefix+'<section class="po-workspace-content">'+(upcomingPrivateTrainingsPanel()||'<div class="panel panel-empty">No upcoming private training scheduled.</div>')+'<p class="management-note">Open a client to manage or complete their booked training.</p></section>';
  if(view==='history')return prefix+'<section class="po-workspace-content">'+privateDailySessionsPanel()+'</section>';
+ if(view==='bundles')return prefix+'<section class="po-workspace-content">'+privateBundleExpiryPanel()+'</section>';
  const search=`<div class="private-directory-head">
  <label class="search">${icon('search')}<input id="private-client-search" placeholder="Search by name or client ID…" autocomplete="off" value="${esc(state.privateSearch)}"/></label>
  <div class="private-directory-selects">
@@ -1483,7 +1508,7 @@ function privateClientsPage(){
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
  const bundles=privateBundleGroups(entries,selected.opening_balance_cents);
- const latestBundle=bundles.find(g=>g.size);
+ const latestBundle=activePrivateBundle(bundles);
  const details=`<div class="private-detail">
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
  <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
@@ -1494,7 +1519,7 @@ function privateClientsPage(){
  <div class="panel-head private-ledger-head"><div><h2>Session & payment history · Bundles</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
  ${Number(selected.opening_balance_cents||0)!==0?`<div class="notice"><strong>Opening balance: ${privateBalanceLabel(Number(selected.opening_balance_cents))}</strong><p>Carried-over balance; individual historical sessions are only listed if they were recorded in this system.</p></div>`:''}
  <div class="data-table-wrap"><table class="data-table private-ledger-table"><thead><tr><th>Date</th><th>Type / coach</th><th>Charge</th><th>Paid / top-up</th><th>Balance</th><th>Action</th></tr></thead><tbody>
- ${bundles.length?bundles.map(group=>privateBundleHeading(group)+group.rows.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
+ ${bundles.length?bundles.map(group=>privateBundleHeading(group)+group.rows.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':e.entry_type==='bundle_expire'?'Expired credit cleared (non-cash)':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'||e.entry_type==='bundle_expire'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'&&e.entry_type!=='bundle_expire'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
  return `${prefix}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
@@ -2847,6 +2872,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const ids=state.tab==='settings'?['po-settings-team','po-settings-commissions','po-settings-private','po-settings-orders','po-settings-cafe','po-settings-diagnostics']:state.tab==='cafeteria-payments'?['po-payment-workspace','po-task-workspace']:[];
   if(ids.includes(target.dataset.section))jumpWorkspaceSection(target.dataset.section);break;
  }
+ case 'overview-bundle-expiry':await navigateToTab('private-clients');if(state.tab==='private-clients'){pageViews['private-clients']='bundles';render();focusWorkspaceView();}break;
  case 'overview-private-history':await navigateToTab('private-clients');pageViews['private-clients']='history';state.privateHistoryMode='day';state.privateDay=today();state.privateHistoryClient='';render();focusWorkspaceView();break;
  case 'workspace-view':{
   if(!Object.hasOwn(pageViews,state.tab))break;
@@ -2915,6 +2941,14 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
  case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;pageViews['private-clients']='clients';accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
+ case 'private-expire-bundle':{
+  if(!staffPermission('private-clients_confirm'))throw Error('Private Sessions confirmation permission required.');
+  const row=privateBundleExpiryRows().find(r=>r.client.id===id&&r.group.id===target.dataset.bundle&&r.expiry.status==='review'&&r.balance>=0);
+  if(!row)throw Error('Bundle or balance changed. Refresh and review the account.');
+  if(!window.confirm('Clear '+amount(row.balance)+' of expired credit for '+row.client.name+' and close the bundle? No cash or daily finance transaction will be recorded.'))break;
+  await api.rpc('private_expire_bundle',{p_entry_id:crypto.randomUUID(),p_client_id:id,p_bundle_id:row.group.id,p_expected_balance:row.balance});
+  await loadPrivateClients();toast('Expired bundle closed without a cash transaction.');break;
+ }
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');
   const booking=state.privateBookings.find(b=>b.id===id&&b.status==='confirmed'&&!b.private_session_entry_id);
