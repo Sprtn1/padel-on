@@ -739,7 +739,7 @@ function managementAlertPanel(){
  const content=alerts.length?alerts.slice(0,state.alertExpanded?alerts.length:7).map(a=>
   `<button type="button" class="management-alert ${a.severity}" data-action="management-alert-open" data-kind="${a.kind}" ${a.id?`data-id="${esc(a.id)}"`:''}><span class="management-alert-icon">${icon(a.severity==='warning'?'alert':'info')}</span><span><strong>${esc(a.subject)}</strong><small>${esc(a.detail)}</small></span>${icon('arrow')}</button>`).join(''):
   allReady?'<div class="panel-empty">No outstanding management alerts at the moment.</div>':'<div class="panel-empty">Loading client alerts…</div>';
- return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${bundleAlerts.length?btn('Bundle Expiry · '+bundleAlerts.length+' to review','overview-bundle-expiry','btn-light'):''}${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
+ return `<article class="panel"><div class="panel-head"><div><h2>Management alerts</h2><p>High balances: ${amount(MANAGEMENT_HIGH_DEBT_CENTS)}+ · current client balances</p></div>${alerts.length?tag(String(alerts.length)+' alerts','amber'):''}</div><div class="management-alerts">${state.privateLoaded&&!state.privateError&&staffPermission('private-clients_view')?btn('Bundle Expiry · '+bundleAlerts.length+' alerts','overview-bundle-expiry','btn-light'):''}${content}${alerts.length>7?btn(state.alertExpanded?'Show fewer alerts':'Show all '+alerts.length+' alerts','management-alert-toggle','btn-light'):''}${!allReady?'<div class="management-alert-status">Some alert sources are still loading or unavailable; totals may be incomplete.</div>':''}</div></article>`;
 }
 function dashboardAgenda(){
  const snapshot=cafeteriaFinances.dashboardReservations(),day=today();
@@ -1508,12 +1508,12 @@ function privateClientsPage(){
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
  const bundles=privateBundleGroups(entries,selected.opening_balance_cents);
- const latestBundle=activePrivateBundle(bundles);
+ const latestBundle=activePrivateBundle(bundles),bundleExpiry=privateBundleExpiry(latestBundle,today());
  const details=`<div class="private-detail">
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
  <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
  <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded. Bundles count completed sessions independently of the dollar balance.</div>
- ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p></div>`:'' }
+ ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p>${bundleExpiry?`<small>Started ${esc(bundleExpiry.start)} · expires ${esc(bundleExpiry.expires)} · grace ends ${esc(bundleExpiry.graceEnds)}</small>`:''}</div>`:'' }
  ${debtReminderMarkup(selected.name,false,true)}
  ${privateScheduledTrainingPanel(selected)}
  <div class="panel-head private-ledger-head"><div><h2>Session & payment history · Bundles</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
@@ -2942,12 +2942,14 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;pageViews['private-clients']='clients';accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
  case 'private-expire-bundle':{
-  if(!staffPermission('private-clients_confirm'))throw Error('Private Sessions confirmation permission required.');
+  if(working||state.tab!=='private-clients'||!staffPermission('private-clients_confirm'))throw Error('Private Sessions confirmation permission required.');
   const row=privateBundleExpiryRows().find(r=>r.client.id===id&&r.group.id===target.dataset.bundle&&r.expiry.status==='review'&&r.balance>=0);
   if(!row)throw Error('Bundle or balance changed. Refresh and review the account.');
   if(!window.confirm('Clear '+amount(row.balance)+' of expired credit for '+row.client.name+' and close the bundle? No cash or daily finance transaction will be recorded.'))break;
-  await api.rpc('private_expire_bundle',{p_entry_id:crypto.randomUUID(),p_client_id:id,p_bundle_id:row.group.id,p_expected_balance:row.balance});
-  await loadPrivateClients();toast('Expired bundle closed without a cash transaction.');break;
+  working=true;target.disabled=true;
+  try{await api.rpc('private_expire_bundle',{p_entry_id:crypto.randomUUID(),p_client_id:id,p_bundle_id:row.group.id,p_expected_balance:row.balance});
+   await loadPrivateClients();toast('Expired bundle closed without a cash transaction.');}
+  finally{working=false;if(target.isConnected)target.disabled=false;}break;
  }
  case 'private-complete-training':{
   if(!state.staff||!state.privateLoaded)throw Error('Private Sessions data is unavailable.');
