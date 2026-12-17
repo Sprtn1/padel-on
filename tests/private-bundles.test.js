@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {cafePrivatePayments,cafePrivateSessions} from '../lib/cafeteria-finances.js';
+import {privateLedgerDelta} from '../lib/debt-reminders.js';
 import {privateBundleGroups,privateBundleOptions,privateBundlePayload,activePrivateBundle,privateBundleExpiry} from '../lib/private-history.js';
 
 const entry=(id,type,fee=0,paid=0,bundle=null,size=null,extra={})=>({
@@ -81,4 +83,12 @@ test('Completed bundles do not appear in expiration queue',()=>{
  const rows=Array.from({length:12},(_,i)=>entry(i+1,'session',2500,0,'a',12));
  const [g]=privateBundleGroups(rows);
  assert.equal(activePrivateBundle([g]),null);assert.equal(privateBundleExpiry(g,'2027-05-01'),null);
+});
+
+test('Noncash forfeiture changes client credit but never the daily payment or session export',()=>{
+ const row=entry(1,'bundle_expire',2500,0,'a',6,{client_id:'client',payment_channel:'noncash'});
+ const clients=[{id:'client',name:'Test client'}];
+ assert.equal(privateLedgerDelta(row),-2500);
+ assert.deepEqual(cafePrivatePayments([row],clients,row.entry_date),[]);
+ assert.deepEqual(cafePrivateSessions([row],clients,row.entry_date),[]);
 });
