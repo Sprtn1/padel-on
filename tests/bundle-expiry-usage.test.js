@@ -66,3 +66,12 @@ test('Freeze mutation invalidates only client and audit caches',async()=>{
   for(const table of ['private_ledger_entries','private_coaches','padel_court_reservations'])assert.deepEqual(c.get(table,table),[{id:table}]);
  }
 });
+
+test('Activity feed migration preserves regex anchors, currency strings and one transaction',()=>{
+ const sql=readFileSync(new URL('../supabase/migrations/20261218193000_delegated_reminders_and_bundle_expiry.sql',import.meta.url),'utf8');
+ assert.equal(sql.split('\n').filter(line=>line==='commit;').length,1);
+ assert.ok(sql.includes("'^[0-9]+$'"));
+ assert.ok(sql.includes("'$'||to_char"));
+ assert.match(sql,/Froze bundle for/);
+ assert.match(sql,/Resumed bundle for/);
+});
