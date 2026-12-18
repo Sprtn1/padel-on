@@ -148,3 +148,11 @@ body:has(.cafe-scheduler-overlay){overflow:hidden}
 .cafe-matchpoint-only>p{margin:0 0 10px;line-height:1.5;font-size:.9rem}
 .cafe-matchpoint-only .cafe-court-special-actions{margin-bottom:0}
 @media(max-width:600px){.cafe-court-special-actions .btn{flex:1 1 145px;min-height:40px;white-space:normal}}
+
+/* Compact, keyboard-friendly WhatsApp draft inside the existing details drawer. */
+.ck-whatsapp-reminder {display:grid;gap:10px;min-width:0}
+.ck-whatsapp-reminder label {display:grid;gap:4px;min-width:0;font-size:.84rem;font-weight:600}
+.ck-whatsapp-reminder label[hidden] {display:none}
+.ck-whatsapp-reminder input,.ck-whatsapp-reminder select,.ck-whatsapp-reminder textarea {width:100%;max-width:100%;box-sizing:border-box}
+.ck-whatsapp-reminder textarea {resize:vertical;min-height:100px;font-weight:400}
+.ck-whatsapp-reminder-actions {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

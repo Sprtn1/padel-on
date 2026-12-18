@@ -230,25 +230,11 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  isFinancePage:()=>state.tab==='cafeteria-finances',
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
+ reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{clients:[],coaches:[]},
  openBookingInCourts:async(id,sport,day)=>{
   if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
   await navigateToTab('court-timetable');
   if(state.tab==='court-timetable')await cafeteriaFinances.openSearchReservation(id,sport,day);
- },
- sendArabicPdf:async data=>{
-  // The same PDF bytes are downloaded and uploaded once; no Supabase Storage.
-  const {pdf,pages}=arabicDailyPdf.makeArabicDailySheetPdf(data);
-  arabicDailyPdf.downloadArabicPdfBlob(pdf,data.date);
-  const form=new FormData();
-  form.append('date',data.date);
-  form.append('pdf',pdf,'padel-on-daily-sheet-'+data.date+'.pdf');
-  try{
-   const result=await api.functionUpload('send-arabic-pdf-whatsapp',form);
-   if(result?.accepted!==true)throw Error('WhatsApp did not accept the message.');
-   return {pages,messageId:result.messageId};
-  }catch(err){
-   throw Error('PDF downloaded locally, but WhatsApp did not send: '+(err?.message||'Please check the WhatsApp integration.'));
-  }
  }
 });
 const cafeteriaTodo=cafeteriaTodoModule.createCafeteriaTodo({
