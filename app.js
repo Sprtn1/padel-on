@@ -2676,9 +2676,9 @@ function exportFinance(){
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
  if(act==='whatsapp-extension-test'){
   if(state.tab!=='settings'||!canAccessTab('settings',state.staff?.role))throw Error('Settings access required.');
-  const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/');
+  const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/',globalThis.window,{probe:true});
   if(!opening)throw Error('Install the extension and reload Padel On first.');
-  target.disabled=true;try{await opening;toast('WhatsApp Web extension connected.');}finally{if(target.isConnected)target.disabled=false;}return;
+  target.disabled=true;try{const result=await opening;toast(whatsappExtensionModule.whatsappConnectionNotice(result));}finally{if(target.isConnected)target.disabled=false;if(state.tab==='settings')render();}return;
  }
  if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Authorized staff only.');await remindersPage.action(target);return;}
  if(act?.startsWith('cluba-')){await clubAAction(act,id);return;}

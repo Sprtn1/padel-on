@@ -4,7 +4,8 @@
 (() => {
  'use strict';
  const api=globalThis.browser||globalThis.chrome;
- const KIND='padel-on-whatsapp-prepare-v2';
+ const KIND='padel-on-whatsapp-prepare-v3';
+ const PING='padel-on-whatsapp-ping-v3';
  const fallback=(reason='unknown')=>({status:'fallback',reason});
  const BLOCKED={status:'blocked',reason:'draft'};
  const PARTIAL={status:'blocked',reason:'partial'};
@@ -174,12 +175,20 @@
   }catch{return fallback('unexpected');}finally{preparing=false;}
  }
  if(location.origin!=='https://web.whatsapp.com'||window.top!==window)return;
- api.runtime.onMessage.addListener((message,sender,respond)=>{
+ // A declarative script and a recovery injection can race. Register only once
+ // per extension document, in the isolated world (not a page-controlled flag).
+ const previous=globalThis.__padelOnWhatsAppListenerV13;
+ if(typeof previous==='function'&&api.runtime.onMessage.hasListener(previous))return;
+ const listener=(message,sender,respond)=>{
+  if(sender.id!==api.runtime.id)return false;
+  if(message?.kind===PING){respond({status:'ready',version:'1.3'});return false;}
   if(message?.kind!==KIND)return false;
-  if(sender.id!==api.runtime.id||!/^[1-9]\d{6,14}$/.test(message.phone||'')||
+  if(!/^[1-9]\d{6,14}$/.test(message.phone||'')||
      typeof message.text!=='string'||!message.text.trim()||message.text.length>12000||!Number.isFinite(message.expiresAt)||message.expiresAt<=Date.now()){respond(fallback('invalid-request'));return false;}
   prepare(message.phone,message.text,message.expiresAt).then(respond,()=>respond(fallback('unexpected')));
   return true;
- });
- document.documentElement.setAttribute('data-padel-on-wa-ui','3');
+ };
+ api.runtime.onMessage.addListener(listener);
+ globalThis.__padelOnWhatsAppListenerV13=listener;
+ document.documentElement.setAttribute('data-padel-on-wa-ui','4');
 })();
