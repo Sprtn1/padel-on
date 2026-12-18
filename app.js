@@ -2239,7 +2239,14 @@ function renderAuth(message=''){
  app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
-async function loadDebtData({background=false,tables=null}={}){
+let debtDataPending=null,privateDataPending=null;
+function loadDebtData(options={}){
+ if(debtDataPending)return debtDataPending;
+ const task=fetchDebtData(options).finally(()=>{if(debtDataPending===task)debtDataPending=null;});
+ debtDataPending=task;return task;
+}
+async function fetchDebtData({background=false,tables=null}={}){
+ const owner=api.getSession()?.user?.id;
  if(!api.getSession()?.access_token||!state.staff||state.debtLoading)return;
  state.debtLoading=true;state.debtError=null;
  if(state.tab==='debts'&&!state.debtLoaded&&!background)render();
@@ -2248,7 +2255,7 @@ async function loadDebtData({background=false,tables=null}={}){
    readDataset('cafeteria_debt_people','debtPeople','',{background,loaded:state.debtLoaded,tables}),
    readDataset('cafeteria_debt_entries','debtEntries','',{background,loaded:state.debtLoaded,tables})
   ]);
-  if(!api.getSession()?.access_token||idleLogoutStarted)return;
+  if(!api.getSession()?.access_token||api.getSession()?.user?.id!==owner||idleLogoutStarted)return;
   state.debtPeople=people;state.debtEntries=entries;state.debtLoaded=true;state.debtError=null;
   if(!people.some(p=>p.id===state.debtSelected&&!p.deleted_at))state.debtSelected=people.find(p=>!p.deleted_at)?.id||null;
  }catch(e){
@@ -2266,7 +2273,13 @@ function loadClubSources(){
  if(!state.privateLoading)void loadPrivateClients();
  if(!state.debtLoading)void loadDebtData();
 }
-async function loadPrivateClients({background=false,tables=null}={}){
+function loadPrivateClients(options={}){
+ if(privateDataPending)return privateDataPending;
+ const task=fetchPrivateClients(options).finally(()=>{if(privateDataPending===task)privateDataPending=null;});
+ privateDataPending=task;return task;
+}
+async function fetchPrivateClients({background=false,tables=null}={}){
+ const owner=api.getSession()?.user?.id;
  if(!api.getSession()?.access_token||!state.staff||state.privateLoading)return;
  state.privateLoading=true;state.privateError=null;
  if(state.tab==='private-clients'&&!state.privateLoaded&&!background)render();
@@ -2277,7 +2290,7 @@ async function loadPrivateClients({background=false,tables=null}={}){
    readDataset('private_ledger_entries','privateEntries','',{background,loaded:state.privateLoaded,tables}),
    readDataset('padel_court_reservations','privateBookings','private_client_id=not.is.null&order=business_date.asc,booking_start_time.asc',{background,loaded:state.privateLoaded,tables})
   ]);
-  if(!api.getSession()?.access_token||idleLogoutStarted)return;
+  if(!api.getSession()?.access_token||api.getSession()?.user?.id!==owner||idleLogoutStarted)return;
   state.privateClients=clients;state.privateCoaches=coaches;state.privateEntries=entries;state.privateBookings=trainingBookings;
   state.privateLoaded=true;state.privateError=null;
   if(!clients.some(c=>c.id===state.privateSelected&&!c.deleted_at)){
@@ -2365,7 +2378,7 @@ function denyStaffAccess(message){
  void api.signOut();
  renderAuth(message);
 }
-async function loadData(resetTab=false,{background=false,tables=null}={}){
+async function loadData(resetTab=false,{background=false,tables=null,profileOnly=false}={}){
  if(state.loading)return;
  state.loading=true;
  try{
@@ -2383,6 +2396,7 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
    state.staff=profiles[0];
    if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});app.innerHTML='<main class="auth-wrap"><p>Updating account access…</p></main>';window.location.reload();return;}
   }
+  if(profileOnly)return true;
   if(resetTab||!routeInitialized){
    state.tab=resolveTabFromHash(window.location.hash,state.staff?.role);
    routeInitialized=true;
@@ -2430,7 +2444,33 @@ async function loadData(resetTab=false,{background=false,tables=null}={}){
  }finally{state.loading=false;}
 }
 let working=false;
-async function runMutation(task,success='Saved successfully'){if(working)return;working=true;const b=document.getElementById('save-button');if(b){b.disabled=true;b.textContent='Saving…'}try{await task();closeModal({force:true,restoreFocus:false});toast(success);await loadData()}catch(e){toast(e?.message||'Could not save. Try again.',true)}finally{working=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Try again'}}}
+async function runMutation(task,success='Saved successfully',refresh=null){
+ if(working)return;
+ working=true;const owner=api.getSession()?.user?.id,tab=state.tab,b=document.getElementById('save-button');
+ if(b){b.disabled=true;b.textContent='Saving…'}
+ try{
+  await task();
+  if(api.getSession()?.user?.id!==owner)return;
+  closeModal({force:true,restoreFocus:false});toast(success);
+  if(refresh&&state.tab===tab&&initialSharedDataReady){
+   // Account/ledger saves never need the shared team and matchmaking datasets.
+   // Cold account data uses the existing complete-load fallback.
+   if(refresh.kind==='private'){
+    // Let a pre-save read settle before requesting the post-save state.
+    if(privateDataPending)await privateDataPending;
+    if(api.getSession()?.user?.id!==owner||state.tab!==tab)return;
+    await loadPrivateClients({background:true,tables:refresh.tables});
+    if(state.tab===tab)await privateBalanceStore.load();
+   }else{
+    if(debtDataPending)await debtDataPending;
+    if(api.getSession()?.user?.id!==owner||state.tab!==tab)return;
+    await loadDebtData({background:true,tables:refresh.tables});
+   }
+   if(state.tab===tab&&api.getSession()?.user?.id===owner)render();
+  }else await loadData();
+ }catch(e){toast(e?.message||'Could not save. Try again.',true)}
+ finally{working=false;if(b&&b.isConnected){b.disabled=false;b.textContent='Try again'}}
+}
 async function runQuickDebtSettlement(form){
  if(working)return;
  const m=state.modal,owner=api.getSession()?.user?.id;
@@ -2621,7 +2661,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    if(!booking||booking.revision!==m.revision||booking.private_session_entry_id!==m.entryId)throw Error('Session changed. Refresh and reopen the correction.');
    if((data.reason||'').trim().length<4)throw Error('Include a correction reason.');
    await api.rpc('club_private_training_correct',{p_booking_id:booking.id,p_expected_revision:m.revision,p_expected_entry_id:m.entryId,p_action:m.mode,p_reason:data.reason.trim(),p_coach_id:m.mode==='edit'?data.coach_id:null,p_session_fee_cents:m.mode==='edit'?parseUSD(data.session_fee):null});
-   await loadPrivateClients();
+   if(state.tab!=='private-clients')await loadPrivateClients();
    break;
   }
   case 'void-private-entry':{
@@ -3055,7 +3095,23 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'logs-search':{if(state.tab!=='logs'||state.staff?.role!=='admin')return;logsWorkspace.search=(app.querySelector('#logs-search')?.value||'').trim();logsWorkspace.action=app.querySelector('#logs-action')?.value||'';logsWorkspace.offset=0;await loadLogsWorkspace();break;}
  case 'logs-prev':case 'logs-next':{if(state.tab!=='logs'||state.staff?.role!=='admin'||logsWorkspace.loading)return;logsWorkspace.offset=Math.max(0,logsWorkspace.offset+(act==='logs-next'?50:-50));await loadLogsWorkspace();break;}
- case 'refresh':if(state.tab==='reminders'){await remindersPage.load();break;}if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+ case 'refresh':{
+  const tab=state.tab,accountTables=refreshPolicy.manualAccountRefreshTables(tab);
+  if(accountTables){
+   for(const table of accountTables)api.invalidateReadCache(table);
+   const owner=api.getSession()?.user?.id;
+   if(!await loadData(false,{profileOnly:true}))break;
+   if(!state.staff||api.getSession()?.user?.id!==owner||state.tab!==tab||!canAccessTab(tab,state.staff.role))break;
+   const pending=tab==='private-clients'?privateDataPending:debtDataPending;
+   if(pending)await pending;
+   if(api.getSession()?.user?.id!==owner||state.tab!==tab)return;
+   if(tab==='private-clients')await Promise.all([loadPrivateClients(),loadDebtReminders()]);
+   else await loadDebtData();
+   if(state.tab===tab)toast('Data refreshed');
+   break;
+  }
+  } // Other workspaces retain their existing explicit-refresh path.
+  if(state.tab==='reminders'){await remindersPage.load();break;}if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -3235,7 +3291,7 @@ document.addEventListener('submit',async e=>{
  }
  if(form.dataset.save==='choose-member'){const sel=new FormData(form).get('member_id');openModal('edit-member',sel);return;}
  if(form.dataset.save==='submit-reset'&&state.modal?.id){const chosen=document.getElementById('reset-member')?.value;if(chosen)state.modal.id=chosen;}
- await runMutation(()=>saveForm(form),mutationSuccessMessage(form));
+ await runMutation(()=>saveForm(form),mutationSuccessMessage(form),refreshPolicy.accountMutationRefresh(form.dataset.save,state.tab,Boolean(state.modal?.personId)));
  }
 });
 
