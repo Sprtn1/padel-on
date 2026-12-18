@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Padel On WhatsApp Tab Helper",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Prepare reminders inside the existing WhatsApp Web tab when the recipient can be verified.",
   "incognito": "not_allowed",
   "host_permissions": [

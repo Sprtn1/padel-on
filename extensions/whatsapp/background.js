@@ -46,19 +46,21 @@
    if(Number.isInteger(tab?.windowId)&&tab.windowId!==source.windowId)await api.windows.update(tab.windowId,{focused:true});
    if(url!==WA+'/'){
     const p=new URL(url).searchParams;
-    let result;const expiresAt=Date.now()+8000;
+    let result;const expiresAt=Date.now()+12500;
     try{result=await api.tabs.sendMessage(existing.id,{kind:'padel-on-whatsapp-prepare-v2',phone:p.get('phone'),text:p.get('text'),expiresAt},{frameId:0});}catch{}
     if(result?.status==='prepared')return {ok:true,reused:true,mode:'in-page'};
     if(result?.status==='blocked')return {ok:false,reason:result.reason==='draft'?'draft':'partial'};
     if(Date.now()>expiresAt+2500)return {ok:false,error:'WhatsApp took too long to respond.'};
+    const reason=result?.status==='fallback'&&typeof result.reason==='string'?result.reason:'page-script-unavailable';
     tab=await api.tabs.update(existing.id,{active:true,url});
+    return {ok:true,reused:true,mode:'fallback',reason};
    }
   } else {
    tab = await api.tabs.create({windowId:source.windowId, active:true, url});
   }
   if (!existing && Number.isInteger(tab?.windowId) && tab.windowId !== source.windowId)
    await api.windows.update(tab.windowId,{focused:true});
-  return {ok:true,reused:!!existing};
+  return {ok:true,reused:!!existing,mode:existing?'focused':'new-tab'};
  }
  // Serialize requests so rapid clicks cannot race to create two new tabs.
  let queue = Promise.resolve();
