@@ -311,120 +311,42 @@ when 'matchpoint_sync_status' then 'Court Timetable' else 'Club activity' end as
  order by happened_at desc,id desc
  limit case when nullif(btrim(p_search),'') is null then greatest(coalesce(p_offset,0),0)::bigint+51 else null end
 ), named as (
- select x.*,coalesce(nullif(d->>'name',''),nullif(d->>'customer_name',''),nullif(d->>'booking_name',''),case when jsonb_typeof(d->'player')='string' and (d->>'player') !~ '^[0-9]+
-commit;
- then nullif(d->>'player','') end,nullif(d->>'product_name',''),nullif(d->>'title',''),nullif(d->>'display_name',''),dp.name,pc.name,pm.name,tm.name,op.name,ci.product_name,r.customer_name,cp.booking_name,fe.name,t.name,case when entity='cafeteria_debt_entries' then 'a cafeteria account' when entity in ('private_ledger_entries','court_private_training') then 'a private client' when entity in ('padel_court_reservations','court_payment_splits') then 'a court booking' else 'a record' end) as who,
+ select x.*,coalesce(nullif(d->>'name',''),nullif(d->>'customer_name',''),nullif(d->>'booking_name',''),case when jsonb_typeof(d->'player')='string' and (d->>'player') !~ '^[0-9]+$' then nullif(d->>'player','') end,nullif(d->>'product_name',''),nullif(d->>'title',''),nullif(d->>'display_name',''),dp.name,pc.name,pm.name,tm.name,op.name,ci.product_name,r.customer_name,cp.booking_name,fe.name,t.name,case when entity='cafeteria_debt_entries' then 'a cafeteria account' when entity in ('private_ledger_entries','court_private_training') then 'a private client' when entity in ('padel_court_reservations','court_payment_splits') then 'a court booking' else 'a record' end) as who,
  coalesce(d->>'entry_type',d->>'type','') as typ,
  coalesce(d->>'category',fe.category,'') as cat,
  coalesce(d->>'court_number',d->>'court',r.court_number) as court,
  coalesce(d->>'business_date',d->>'entry_date',d->>'date',d->>'payment_date',d->>'day_date',case when entity='cafeteria_day_closings' or entity='cafeteria_finance_days' then entity_id end) as event_day,
  coalesce(d->>'booking_start_time',d->>'start') as starts,coalesce(d->>'booking_end_time',d->>'end') as ends,
- coach.name as coach_name,case when (coalesce(d->>'amount_cents',d->>'total_cents',d->>'fee_cents',d->>'session_fee_cents')) ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((coalesce(d->>'amount_cents',d->>'total_cents',d->>'fee_cents',d->>'session_fee_cents'))::numeric/100,'FM999999999999990.00') end as amt,
+ coach.name as coach_name,case when (coalesce(d->>'amount_cents',d->>'total_cents',d->>'fee_cents',d->>'session_fee_cents')) ~ '^-?[0-9]{1,15}$' then '$'||to_char((coalesce(d->>'amount_cents',d->>'total_cents',d->>'fee_cents',d->>'session_fee_cents'))::numeric/100,'FM999999999999990.00') end as amt,
  case when kind='create' then 'Added' when kind='remove' then 'Removed' else 'Updated' end as verb
  from picked x
- left join public.cafeteria_debt_people dp on dp.id=case when (case when entity='cafeteria_debt_people' then entity_id else d->>'person_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='cafeteria_debt_people' then entity_id else d->>'person_id' end)::uuid end
- left join public.private_clients pc on pc.id=case when (case when entity='private_clients' then entity_id else coalesce(d->>'client_id',d->>'private_client_id') end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='private_clients' then entity_id else coalesce(d->>'client_id',d->>'private_client_id') end)::uuid end
- left join public.private_coaches coach on coach.id=case when (case when entity='private_coaches' then entity_id else coalesce(d->>'coach_id',d->>'private_coach_id') end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='private_coaches' then entity_id else coalesce(d->>'coach_id',d->>'private_coach_id') end)::uuid end
- left join public.matchmakers pm on pm.id=case when (case when entity='matchmakers' then entity_id else d->>'matchmaker_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='matchmakers' then entity_id else d->>'matchmaker_id' end)::uuid end
- left join public.team_members tm on tm.id=case when (case when entity='team_members' then entity_id else d->>'member_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='team_members' then entity_id else d->>'member_id' end)::uuid end
- left join public.other_players op on op.id=case when (case when entity='other_players' then entity_id else d->>'player_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='other_players' then entity_id else d->>'player_id' end)::uuid end
- left join public.consignment_items ci on ci.id=case when (case when entity='consignment_items' then entity_id else d->>'item_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='consignment_items' then entity_id else d->>'item_id' end)::uuid end
- left join public.padel_court_reservations r on r.id=case when (case when entity in ('padel_court_reservations','court_private_training') then entity_id when entity='court_payment_splits' and d->>'source_kind'='reservation' then d->>'source_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity in ('padel_court_reservations','court_private_training') then entity_id when entity='court_payment_splits' and d->>'source_kind'='reservation' then d->>'source_id' end)::uuid end
- left join public.court_payment_splits cp on cp.id=case when (case when entity='court_payment_splits' then entity_id else d->>'split_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='court_payment_splits' then entity_id else d->>'split_id' end)::uuid end
- left join public.cafeteria_finance_entries fe on fe.id=case when (case when entity='cafeteria_finance_entries' then entity_id end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='cafeteria_finance_entries' then entity_id end)::uuid end
- left join public.tournaments t on t.id=case when (case when entity='tournaments' then entity_id else d->>'tournament_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-commit;
- then (case when entity='tournaments' then entity_id else d->>'tournament_id' end)::uuid end
+ left join public.cafeteria_debt_people dp on dp.id=case when (case when entity='cafeteria_debt_people' then entity_id else d->>'person_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='cafeteria_debt_people' then entity_id else d->>'person_id' end)::uuid end
+ left join public.private_clients pc on pc.id=case when (case when entity='private_clients' then entity_id else coalesce(d->>'client_id',d->>'private_client_id') end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='private_clients' then entity_id else coalesce(d->>'client_id',d->>'private_client_id') end)::uuid end
+ left join public.private_coaches coach on coach.id=case when (case when entity='private_coaches' then entity_id else coalesce(d->>'coach_id',d->>'private_coach_id') end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='private_coaches' then entity_id else coalesce(d->>'coach_id',d->>'private_coach_id') end)::uuid end
+ left join public.matchmakers pm on pm.id=case when (case when entity='matchmakers' then entity_id else d->>'matchmaker_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='matchmakers' then entity_id else d->>'matchmaker_id' end)::uuid end
+ left join public.team_members tm on tm.id=case when (case when entity='team_members' then entity_id else d->>'member_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='team_members' then entity_id else d->>'member_id' end)::uuid end
+ left join public.other_players op on op.id=case when (case when entity='other_players' then entity_id else d->>'player_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='other_players' then entity_id else d->>'player_id' end)::uuid end
+ left join public.consignment_items ci on ci.id=case when (case when entity='consignment_items' then entity_id else d->>'item_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='consignment_items' then entity_id else d->>'item_id' end)::uuid end
+ left join public.padel_court_reservations r on r.id=case when (case when entity in ('padel_court_reservations','court_private_training') then entity_id when entity='court_payment_splits' and d->>'source_kind'='reservation' then d->>'source_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity in ('padel_court_reservations','court_private_training') then entity_id when entity='court_payment_splits' and d->>'source_kind'='reservation' then d->>'source_id' end)::uuid end
+ left join public.court_payment_splits cp on cp.id=case when (case when entity='court_payment_splits' then entity_id else d->>'split_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='court_payment_splits' then entity_id else d->>'split_id' end)::uuid end
+ left join public.cafeteria_finance_entries fe on fe.id=case when (case when entity='cafeteria_finance_entries' then entity_id end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='cafeteria_finance_entries' then entity_id end)::uuid end
+ left join public.tournaments t on t.id=case when (case when entity='tournaments' then entity_id else d->>'tournament_id' end) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (case when entity='tournaments' then entity_id else d->>'tournament_id' end)::uuid end
 ), descriptions as (
  select n.*,
  case
- when entity in ('cafeteria_finance_entries','padel_court_reservations') and a->>'paid' in ('true','false') and a->>'player' ~ '^[0-9]+
-commit;
- then concat('Marked player ',a->>'player',case when a->>'paid'='true' then ' as paid' else ' as unpaid' end,case when who not in ('a record','a court booking') then ' for '||who end,case when court is not null then ' on '||court end)
- when entity='cafeteria_debt_entries' then concat(case when kind='remove' then 'Voided ' when kind='update' then 'Updated ' else 'Recorded ' end,case when typ='charge' then 'a debt' when typ='payment' then 'a payment' else 'an account transaction' end,case when amt is not null then ' of '||amt end,case when typ='payment' then ' from ' else ' for ' end,who,case when (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) end)
- when entity='cafeteria_finance_entries' and cat in ('padel_courts','pickleball_courts','basketball_courts') and kind='update' and a ? 'amount_cents' and (not (b ? 'amount_cents') or (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents')) then concat('Set court amount',case when (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) end,case when not (b ? 'amount_cents') and amt is not null then ' to '||amt end,' for ',who)
- when entity='cafeteria_finance_entries' then concat(case when kind='remove' then 'Voided ' when kind='create' then 'Recorded ' else 'Updated ' end,category_label,case when direction_label is not null then ' '||direction_label end,case when kind='update' and (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') and (case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end) is not null and (case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) is not null then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) when amt is not null then ' of '||amt end,case when who<>'a record' then ' - '||who end)
+ when entity in ('cafeteria_finance_entries','padel_court_reservations') and a->>'paid' in ('true','false') and a->>'player' ~ '^[0-9]+$' then concat('Marked player ',a->>'player',case when a->>'paid'='true' then ' as paid' else ' as unpaid' end,case when who not in ('a record','a court booking') then ' for '||who end,case when court is not null then ' on '||court end)
+ when entity='cafeteria_debt_entries' then concat(case when kind='remove' then 'Voided ' when kind='update' then 'Updated ' else 'Recorded ' end,case when typ='charge' then 'a debt' when typ='payment' then 'a payment' else 'an account transaction' end,case when amt is not null then ' of '||amt end,case when typ='payment' then ' from ' else ' for ' end,who,case when (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) end)
+ when entity='cafeteria_finance_entries' and cat in ('padel_courts','pickleball_courts','basketball_courts') and kind='update' and a ? 'amount_cents' and (not (b ? 'amount_cents') or (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents')) then concat('Set court amount',case when (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) end,case when not (b ? 'amount_cents') and amt is not null then ' to '||amt end,' for ',who)
+ when entity='cafeteria_finance_entries' then concat(case when kind='remove' then 'Voided ' when kind='create' then 'Recorded ' else 'Updated ' end,category_label,case when direction_label is not null then ' '||direction_label end,case when kind='update' and (a ? 'amount_cents' and b ? 'amount_cents' and a->'amount_cents' is distinct from b->'amount_cents') and (case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end) is not null and (case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) is not null then concat(' from ',case when (b->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((b->>'amount_cents')::numeric/100,'FM999999999999990.00') end,' to ',case when (a->>'amount_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((a->>'amount_cents')::numeric/100,'FM999999999999990.00') end) when amt is not null then ' of '||amt end,case when who<>'a record' then ' - '||who end)
  when entity='court_payment_splits' then concat(case when kind='remove' then 'Reversed court payment' when kind='create' then 'Recorded court payment' else 'Updated court payment' end,case when amt is not null then ' to '||amt end,' for ',who)
  when entity='whish_ledger_entries' then concat(case when kind='remove' then 'Voided ' when kind='update' then 'Updated ' else 'Recorded ' end,case when typ='deposit' then 'Whish deposit' when typ='withdrawal' then 'Whish withdrawal' else 'Whish transaction' end,case when amt is not null then ' of '||amt end,case when who<>'a record' then ' - '||who end)
- when entity='private_ledger_entries' then concat(case when kind='remove' then 'Voided ' when kind='update' then 'Updated ' else 'Recorded ' end,case when typ='session' then 'private session' when typ='deposit' then 'private-session payment' when typ='balance_close' then 'private balance closure' else 'private transaction' end,case when typ='deposit' and case when (d->>'deposit_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'deposit_cents')::numeric/100,'FM999999999999990.00') end is not null then ' of '||case when (d->>'deposit_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'deposit_cents')::numeric/100,'FM999999999999990.00') end when amt is not null then ' of '||amt end,' for ',who,case when coach_name is not null then ' with '||coach_name end)
+ when entity='private_ledger_entries' then concat(case when kind='remove' then 'Voided ' when kind='update' then 'Updated ' else 'Recorded ' end,case when typ='session' then 'private session' when typ='deposit' then 'private-session payment' when typ='balance_close' then 'private balance closure' else 'private transaction' end,case when typ='deposit' and case when (d->>'deposit_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'deposit_cents')::numeric/100,'FM999999999999990.00') end is not null then ' of '||case when (d->>'deposit_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'deposit_cents')::numeric/100,'FM999999999999990.00') end when amt is not null then ' of '||amt end,' for ',who,case when coach_name is not null then ' with '||coach_name end)
  when entity='court_private_training' then concat(case when kind='complete' then 'Completed' when kind='remove' then 'Cancelled' when kind='create' then 'Booked' else 'Updated' end,' private training for ',who,case when amt is not null then ' - '||amt end,case when coach_name is not null then ' with '||coach_name end)
  when entity='padel_court_reservations' and a ? 'racket_rental_quantity' and b ? 'racket_rental_quantity' and a->'racket_rental_quantity' is distinct from b->'racket_rental_quantity' then concat('Changed racket rentals from ',b->>'racket_rental_quantity',' to ',a->>'racket_rental_quantity',' for ',who)
  when entity='padel_court_reservations' and a ? 'ball_can_quantity' and b ? 'ball_can_quantity' and a->'ball_can_quantity' is distinct from b->'ball_can_quantity' then concat('Changed ball cans from ',b->>'ball_can_quantity',' to ',a->>'ball_can_quantity',' for ',who)
  when entity='padel_court_reservations' then concat(case when kind='remove' then 'Cancelled' when kind='create' then 'Booked' when action='MATCHPOINT_ACCEPT_REMOTE' then 'Accepted external change to' when action='MATCHPOINT_KEEP_LOCAL' then 'Kept local version of' else 'Updated' end,' ',coalesce(nullif(initcap(d->>'sport'),''),'court'),' reservation',case when who<>'a court booking' then ' for '||who end,case when court is not null then ' on '||court end)
  when entity='cafeteria_day_closings' then concat(case when kind='close' or d->>'status'='closed' then 'Closed' when kind='approve' or d->>'status'='approved' then 'Approved' when kind='reopen' or d->>'status'='reopened' then 'Reopened' else 'Updated' end,' cafeteria day ',coalesce(event_day,''))
- when entity='cafeteria_finance_days' then concat('Set closing cash',case when case when (d->>'closing_cash_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'closing_cash_cents')::numeric/100,'FM999999999999990.00') end is not null then ' to '||case when (d->>'closing_cash_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'closing_cash_cents')::numeric/100,'FM999999999999990.00') end end,case when event_day is not null then ' for '||event_day end)
+ when entity='cafeteria_finance_days' then concat('Set closing cash',case when case when (d->>'closing_cash_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'closing_cash_cents')::numeric/100,'FM999999999999990.00') end is not null then ' to '||case when (d->>'closing_cash_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'closing_cash_cents')::numeric/100,'FM999999999999990.00') end end,case when event_day is not null then ' for '||event_day end)
  when entity='staff_profiles' then concat(case when kind='password_changed' then 'Changed password for' when kind='create' then 'Created staff account' when (a ? 'suspended' and b ? 'suspended' and a->'suspended' is distinct from b->'suspended') then case when a->>'suspended'='true' then 'Suspended' else 'Restored access for' end when (a ? 'page_permissions' and b ? 'page_permissions' and a->'page_permissions' is distinct from b->'page_permissions') then 'Changed permissions for' when (a ? 'email' and b ? 'email' and a->'email' is distinct from b->'email') then 'Changed username for' else 'Updated account' end,' ',who)
  when entity='private_clients' and a ? 'bundle_freeze_history' and coalesce(b->'bundle_freeze_history','[]'::jsonb) is distinct from a->'bundle_freeze_history' then concat(case when exists(select 1 from jsonb_array_elements(a->'bundle_freeze_history') f where f->>'resumed_on' is null) then 'Froze bundle for ' else 'Resumed bundle for ' end,who)
  when entity='private_clients' then concat(case when kind='restore' then 'Restored' else verb end,' private client ',who)
@@ -436,25 +358,9 @@ commit;
  when entity='other_games' then concat(verb,' benefit game for ',who)
  when entity='other_players' then concat(verb,' benefit settings for ',who)
  when entity='nazih_games' then concat(verb,' matchmaking game',case when amt is not null then ' of '||amt end,' for ',who)
- when entity='nazih_settlements' then concat(verb,' matchmaking settlement for ',who,case when case when (d->>'amount_paid_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'amount_paid_cents')::numeric/100,'FM999999999999990.00') end is not null then ' - '||case when (d->>'amount_paid_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'amount_paid_cents')::numeric/100,'FM999999999999990.00') end end)
+ when entity='nazih_settlements' then concat(verb,' matchmaking settlement for ',who,case when case when (d->>'amount_paid_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'amount_paid_cents')::numeric/100,'FM999999999999990.00') end is not null then ' - '||case when (d->>'amount_paid_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'amount_paid_cents')::numeric/100,'FM999999999999990.00') end end)
  when entity='matchmakers' then concat(verb,' commission settings for ',who)
- when entity='cafeteria_payables' then concat(verb,' payable ',who,case when case when (d->>'total_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'total_cents')::numeric/100,'FM999999999999990.00') end is not null then ' - '||case when (d->>'total_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'total_cents')::numeric/100,'FM999999999999990.00') end end)
+ when entity='cafeteria_payables' then concat(verb,' payable ',who,case when case when (d->>'total_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'total_cents')::numeric/100,'FM999999999999990.00') end is not null then ' - '||case when (d->>'total_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'total_cents')::numeric/100,'FM999999999999990.00') end end)
  when entity='cafeteria_payable_payments' then concat(verb,' payable payment',case when amt is not null then ' of '||amt end)
  when entity='cafeteria_todo_items' then concat(case when a->>'completed_at' is not null and b->>'completed_at' is null then 'Completed' else verb end,' task ',who)
  when entity='consignment_items' then concat(verb,' inventory item ',who)
@@ -470,25 +376,9 @@ commit;
  case when entity='cafeteria_finance_entries' then concat('Transaction: ',category_label,case when direction_label is not null then ' ('||direction_label||')' end) end,
  case when entity='cafeteria_finance_entries' and event_day is not null then 'Transaction date: '||event_day end,
  case when entity='cafeteria_finance_entries' and a ? 'category' and b ? 'category' and a->'category' is distinct from b->'category' then 'Transaction type changed' end,
- case when entity='court_payment_splits' then concat_ws(', ',case when d ? 'cash_cents' then 'Cash '||case when (d->>'cash_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'cash_cents')::numeric/100,'FM999999999999990.00') end end,case when d ? 'whish_cents' then 'Whish '||case when (d->>'whish_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'whish_cents')::numeric/100,'FM999999999999990.00') end end,case when d ? 'unpaid_cents' then 'Unpaid '||case when (d->>'unpaid_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'unpaid_cents')::numeric/100,'FM999999999999990.00') end end) end,
+ case when entity='court_payment_splits' then concat_ws(', ',case when d ? 'cash_cents' then 'Cash '||case when (d->>'cash_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'cash_cents')::numeric/100,'FM999999999999990.00') end end,case when d ? 'whish_cents' then 'Whish '||case when (d->>'whish_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'whish_cents')::numeric/100,'FM999999999999990.00') end end,case when d ? 'unpaid_cents' then 'Unpaid '||case when (d->>'unpaid_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'unpaid_cents')::numeric/100,'FM999999999999990.00') end end) end,
  case when entity in ('cafeteria_finance_entries','consignment_items') and d ? 'quantity' then 'Quantity: '||(d->>'quantity') end,
- case when entity='private_ledger_entries' and d ? 'paid_cents' and typ='session' then 'Paid: '||case when (d->>'paid_cents') ~ '^-?[0-9]{1,15}
-commit;
- then '
-commit;
-||to_char((d->>'paid_cents')::numeric/100,'FM999999999999990.00') end end,
+ case when entity='private_ledger_entries' and d ? 'paid_cents' and typ='session' then 'Paid: '||case when (d->>'paid_cents') ~ '^-?[0-9]{1,15}$' then '$'||to_char((d->>'paid_cents')::numeric/100,'FM999999999999990.00') end end,
  case when entity='padel_court_reservations' and starts is not null then 'Time: '||left(starts,5)||coalesce(' to '||left(ends,5),'') end,
  case when entity='padel_court_reservations' and (a ? 'racket_rental_quantity' and b ? 'racket_rental_quantity' and a->'racket_rental_quantity' is distinct from b->'racket_rental_quantity') then 'Racket rentals: '||(a->>'racket_rental_quantity') end,
  case when entity='padel_court_reservations' and (a ? 'ball_can_quantity' and b ? 'ball_can_quantity' and a->'ball_can_quantity' is distinct from b->'ball_can_quantity') then 'Ball cans: '||(a->>'ball_can_quantity') end,
