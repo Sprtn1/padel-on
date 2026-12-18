@@ -857,3 +857,27 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .po-sync-indicator[data-sync-status="warning"]>i{background:#e0a027}
 .po-sync-indicator[data-sync-status="offline"]>i{background:#c65d5d}
 @media(max-width:767px){.po-sync-indicator>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.po-sync-indicator{gap:0}}
+
+/* Reminders: one compact list per business day; confirmation is never delivery tracking. */
+.reminders-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.reminders-stats .ck-detail-box{display:grid;gap:5px;min-width:0}
+.reminders-stats span,.reminders-row small{color:var(--muted);font-size:12px}
+.reminders-stats strong{font-size:24px;font-variant-numeric:tabular-nums}
+.reminders-filters,.reminders-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.reminders-day{margin-bottom:18px;min-width:0}
+.reminders-list{display:grid;gap:0}
+.reminders-row{padding:12px 16px;border-top:1px solid var(--border,var(--line,#cfd8d4));min-width:0}
+.reminders-row-main{display:grid;grid-template-columns:minmax(82px,.65fr) minmax(130px,1.8fr) minmax(110px,1fr) auto;gap:14px;align-items:center}
+.reminders-time,.reminders-info,.reminders-state{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.reminders-time{font-weight:700;font-variant-numeric:tabular-nums}
+.reminders-time small{font-weight:400}
+.reminders-status{font-weight:650;font-size:12px}
+.reminders-status[data-sent="true"]{color:var(--green)}
+.reminders-message{padding:20px;color:var(--muted)}
+.reminders-composer{margin-top:12px;display:grid;gap:10px;max-width:760px}
+.reminders-composer-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.reminders-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.reminders-fields label[hidden]{display:none!important}
+.reminders-actions{margin:0}
+.reminders-composer p{font-size:12px;color:var(--muted);margin:0}
+@media(max-width:650px){.reminders-row{padding:12px}.reminders-row-main{grid-template-columns:minmax(70px,.8fr) minmax(0,1.8fr);gap:9px}.reminders-row-main>.btn{justify-self:end}.reminders-stats{gap:6px}.reminders-stats .ck-detail-box{padding:10px}.reminders-stats span{font-size:10px}.reminders-fields{grid-template-columns:1fr}.reminders-filters .btn{font-size:12px;min-height:42px}.reminders-actions>.btn{flex:1}}

@@ -91,3 +91,14 @@ test('Private reminders use already-loaded account and coach data without fetchi
  assert.match(html,/private training session with Coach Nazih Sonbol/);
  assert.deepEqual(calls,before);
 });
+
+test('PC opens WhatsApp Web directly; mobile still uses click-to-chat',()=>{
+ const message='مرحبا & hello';
+ for(const web of [true,false]){
+  const tab={location:{}};openWhatsAppDraft('71 123 456',message,()=>tab,{web});
+  const url=new URL(tab.location.href);
+  assert.equal(url.origin,web?'https://web.whatsapp.com':'https://wa.me');
+  assert.equal(web?url.searchParams.get('phone'):url.pathname.slice(1),'96171123456');
+  assert.equal(url.searchParams.get('text'),message);
+ }
+});
