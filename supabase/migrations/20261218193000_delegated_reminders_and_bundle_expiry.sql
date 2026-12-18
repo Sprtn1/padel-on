@@ -63,7 +63,7 @@ alter table public.private_clients add column if not exists bundle_freeze_histor
 create or replace function public.private_set_bundle_freeze(
  p_client_id uuid,p_bundle_id uuid,p_freeze_id uuid,p_resume boolean,
  p_reason text,p_expected_return date
-) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare
  v_client public.private_clients%rowtype;
  v_latest public.private_ledger_entries%rowtype;
@@ -100,24 +100,33 @@ begin
  -- The existing private-client audit and realtime triggers capture this update.
  update public.private_clients set bundle_freeze_history=v_history where id=p_client_id;
  return v_history;
-end $;
+end $$;
 revoke all on function public.private_set_bundle_freeze(uuid,uuid,uuid,boolean,text,date) from public,anon;
 grant execute on function public.private_set_bundle_freeze(uuid,uuid,uuid,boolean,text,date) to authenticated;
 
 -- Enforce the freeze on every ledger insertion path (both direct and timetable
 -- sessions, administrator expiry and manual balance closure).
 create or replace function public.private_guard_frozen_bundle()
-returns trigger language plpgsql security invoker set search_path=public,pg_temp as $
-declare v_history jsonb;
+returns trigger language plpgsql security invoker set search_path=public,pg_temp as $$
+declare v_history jsonb; v_active jsonb; v_client_id uuid;
 begin
- if new.entry_type not in ('session','bundle_expire','balance_close') then return new; end if;
- select bundle_freeze_history into v_history from public.private_clients where id=new.client_id for update;
- if exists(select 1 from jsonb_array_elements(coalesce(v_history,'[]'::jsonb)) f where f->>'resumed_on' is null)
- then raise exception 'Resume the frozen bundle before recording sessions or clearing credit'; end if;
+ v_client_id:=case when tg_op='INSERT' then new.client_id else old.client_id end;
+ select bundle_freeze_history into v_history from public.private_clients where id=v_client_id for update;
+ select f into v_active from jsonb_array_elements(coalesce(v_history,'[]'::jsonb)) f where f->>'resumed_on' is null limit 1;
+ if v_active is not null then
+  -- Allow top-ups only if explicitly attached to the frozen plan.
+  if tg_op<>'INSERT' then raise exception 'Resume the frozen bundle before correcting entries'; end if;
+  if new.entry_type in ('session','bundle_expire','balance_close')
+   or new.entry_type<>'deposit' or new.bundle_id is distinct from (v_active->>'bundle_id')::uuid
+  then raise exception 'Resume the frozen bundle before recording sessions, unclassified top-ups or clearing credit'; end if;
+ end if;
+ if tg_op='DELETE' then return old; end if;
  return new;
-end $;
+end $$;
 revoke all on function public.private_guard_frozen_bundle() from public,anon,authenticated;
 create trigger private_guard_frozen_bundle before insert on public.private_ledger_entries
+ for each row execute function public.private_guard_frozen_bundle();
+create trigger private_guard_frozen_bundle_correction before update of voided_at,entry_type,bundle_id,bundle_size,entry_date,session_fee_cents,paid_cents,deposit_cents,client_id or delete on public.private_ledger_entries
  for each row execute function public.private_guard_frozen_bundle();
 
 create or replace function public.private_expire_bundle(
