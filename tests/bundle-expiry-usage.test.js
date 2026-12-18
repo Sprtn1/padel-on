@@ -48,6 +48,9 @@ test('Frozen bundle protection is enforced in the expiry and all ledger insertio
  assert.match(sql,/create trigger private_guard_frozen_bundle before insert on public.private_ledger_entries/);
  assert.match(sql,/private_expire_bundle[\s\S]*?not public.is_admin\(\)[\s\S]*?Frozen bundle cannot be cleared/);
  assert.match(sql,/v_frozen_days\+10/);
+ assert.match(sql,/private_guard_frozen_bundle_correction before update/);
+ assert.match(sql,/new.bundle_id is distinct from \(v_active->>'bundle_id'\)::uuid/);
+ assert.doesNotMatch(sql,/\bas \$(?!\$|function\$)\s*\n|end \$;/);
  assert.doesNotMatch(sql,/'private-clients_expire'/);
 });
 test('Freeze mutation invalidates only client and audit caches',async()=>{
