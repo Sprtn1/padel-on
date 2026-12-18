@@ -55,3 +55,37 @@ test('New grants are opt-in, respect prerequisite permissions, and are checked b
  assert.match(edge,/"reminders_view"/);assert.match(edge,/"private-clients_expire"/);
  assert.match(edge,/\.eq\("role","staff"\)\.eq\("is_owner",false\)/);
 });
+
+test('Users disables dependent controls immediately and never silently re-grants them',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const start=app.indexOf('function staffPermissionDependencies('),end=app.indexOf("document.addEventListener('change',event=>",start);
+ const update=new Function(app.slice(start,end)+'return updateStaffPermissionInputs')();
+ const keys=['court-timetable_view','reminders_view','private-clients_view','private-clients_confirm','private-clients_expire','cluba-usage_view','cluba-usage_add'];
+ const inputs=keys.map(name=>({name,checked:true,disabled:false}));
+ const form={querySelectorAll:()=>inputs,elements:{namedItem:name=>inputs.find(i=>i.name===name)}};
+ const get=name=>form.elements.namedItem(name);
+ get('court-timetable_view').checked=false;get('private-clients_confirm').checked=false;get('cluba-usage_view').checked=false;
+ update(form);
+ for(const key of ['reminders_view','private-clients_expire','cluba-usage_add']){assert.equal(get(key).disabled,true);assert.equal(get(key).checked,false);}
+ get('court-timetable_view').checked=true;update(form);
+ assert.equal(get('reminders_view').disabled,false);assert.equal(get('reminders_view').checked,false);
+});
+test('Privileged bundle wrappers check permissions before reading records; existing RLS scope is retained',()=>{
+ const sql=readFileSync(new URL('../supabase/migrations/20261218193000_delegated_reminders_and_bundle_expiry.sql',import.meta.url),'utf8');
+ const direct=sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.private_log_bundle_entry'),sql.indexOf('CREATE OR REPLACE FUNCTION public.club_private_training_complete_bundle'));
+ const training=sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.club_private_training_complete_bundle'));
+ assert.match(direct,/staff_has_permission\('private-clients_add'\)[\s\S]*?select \* into v_existing/);
+ assert.match(training,/staff_has_permission\('court-timetable_manage'\)[\s\S]*?staff_has_permission\('private-clients_confirm'\)[\s\S]*?staff_has_permission\('private-clients_add'\)[\s\S]*?select private_client_id/);
+ assert.match(sql,/alter policy nazih_insert[\s\S]*?created_by=\(select auth.uid\(\)\)/);
+ assert.match(sql,/alter policy staff_read_profile[\s\S]*?id=\(select auth.uid\(\)\) and not suspended/);
+});
+test('Versioned bootstraps reuse release-specific assets rather than generating a new version on repeat loads',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const bootstrap=readFileSync(new URL('../bootstrap.js',import.meta.url),'utf8');
+ const version=html.match(/bootstrap\.js\?v=([\w-]+)/)?.[1];
+ assert.ok(version);
+ const versionSource=bootstrap.match(/const v = (.*);/)?.[1];
+ assert.ok(versionSource);
+ const evaluate=new Function('URL','Date', 'return ('+versionSource.replace('import.meta.url','"https://example.com/bootstrap.js?v='+version+'"')+')');
+ assert.equal(evaluate(URL,Date),version);
+});
