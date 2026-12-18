@@ -1,5 +1,7 @@
 // PADEL ON bootstrap: keep executable JavaScript out of HTML so CSP can block inline scripts.
-const v = Date.now().toString(36);
+// Use the release identifier from index.html so repeated loads can reuse cached assets.
+// Direct/unversioned development loads retain a fresh version.
+const v = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 // Previous successful rendering in this tab allows a longer splash-free grace period.
 // The splash still appears if initialization actually takes longer.
 const [{wasAppReadyInThisTab},{readTheme}] = await Promise.all([
