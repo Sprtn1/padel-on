@@ -58,14 +58,22 @@ const {icon} = iconsModule;
 const {tabs,renderNavigation,navSectionForTab} = navigationModule;
 const {readSidebarCollapsed,storeSidebarCollapsed,sidebarToggleLabel} = sidebarModule;
 const {hashForTab,canAccessTab:baseCanAccessTab,resolveTabFromHash:baseResolveTabFromHash} = routeModule;
-const STAFF_PAGE_PERMISSIONS=Object.freeze({"court-timetable":["view","manage","confirm"],"cafeteria-finances":["view","add","edit","delete","confirm"],"debts":["view","add","edit","delete"],"private-clients":["view","add","edit","delete","confirm"],"team":["view","add","delete"],"other":["view","add"],"finance":["view","add","edit"],"tournament":["view","add","edit","confirm"],"consignment":["view"],"order-counter":["view","add"],"reem-items":["view","add"],"cluba-usage":["view","add"],"dashboard":["view"],"activity":["view"],"reports":["view","export"],"settings":["view"]});
+const STAFF_PAGE_PERMISSIONS=Object.freeze({"court-timetable":["view","manage","confirm"],"reminders":["view"],"cafeteria-finances":["view","add","edit","delete","confirm"],"debts":["view","add","edit","delete"],"private-clients":["view","add","edit","delete","confirm","freeze"],"team":["view","add","delete"],"other":["view","add"],"finance":["view","add","edit"],"tournament":["view","add","edit","confirm"],"consignment":["view"],"order-counter":["view","add"],"reem-items":["view","add"],"cluba-usage":["view","add"],"dashboard":["view"],"activity":["view"],"reports":["view","export"],"settings":["view"]});
 const STAFF_TABLE_SCOPES=Object.freeze({"padel_court_reservations":"court-timetable_view","matchpoint_sync_status":"court-timetable_view","cafeteria_day_closings":"cafeteria-finances_view","cafeteria_finance_days":"cafeteria-finances_view","cafeteria_finance_entries":"cafeteria-finances_view","cafeteria_shift_handovers":"cafeteria-finances_view","whish_ledger_entries":"cafeteria-finances_view","whish_wallet_settings":"cafeteria-finances_view","court_payment_cash_movements":"cafeteria-finances_view","court_payment_splits":"cafeteria-finances_view","cafeteria_debt_entries":"debts_view","cafeteria_debt_people":"debts_view","private_clients":"private-clients_view","private_coaches":"private-clients_view","private_ledger_entries":"private-clients_view","initial_balances":"team_view","reset_events":"team_view","team_games":"team_view","team_matches":"team_view","team_members":"team_view","matchmakers":"finance_view","nazih_games":"finance_view","nazih_settlements":"finance_view","tournament_activity_events":"tournament_view","tournament_registration_status":"tournament_view","tournaments":"tournament_view","other_players":"other_view","other_games":"other_view","consignment_items":"consignment_view"});
-const STAFF_PERMISSION_LABELS=Object.freeze({dashboard:'Overview','court-timetable':'Court Timetable','cafeteria-finances':'Cafeteria Finances',debts:'Cafeteria Debts','private-clients':'Private Sessions',team:'Team Members',other:'Other Benefits',finance:'Matchmaking',tournament:'Tournament Management',activity:'Game Activity',reports:'Reports & Analytics',consignment:'Consignment Inventory',settings:'Settings','order-counter':'Order Counter','reem-items':"Reem's Items List",'cluba-usage':'ClubA Usage'});
-const STAFF_ACTION_LABELS=Object.freeze({view:'View',manage:'Manage bookings',add:'Add / record',edit:'Edit',delete:'Void / remove',confirm:'Confirm / close',export:'Export'});
-function staffPermission(key){return state.staff?.role==='admin'||(state.staff?.role==='staff'&&state.staff?.page_permissions?.[key]!==false&&state.staff?.page_permissions?.[key.replace(/_[^_]+$/,'_view')]!==false);}
-function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
+const STAFF_PERMISSION_LABELS=Object.freeze({dashboard:'Overview','court-timetable':'Court Timetable',reminders:'WhatsApp Reminders','cafeteria-finances':'Cafeteria Finances',debts:'Cafeteria Debts','private-clients':'Private Sessions',team:'Team Members',other:'Other Benefits',finance:'Matchmaking',tournament:'Tournament Management',activity:'Game Activity',reports:'Reports & Analytics',consignment:'Consignment Inventory',settings:'Settings','order-counter':'Order Counter','reem-items':"Reem's Items List",'cluba-usage':'ClubA Usage'});
+const STAFF_ACTION_LABELS=Object.freeze({view:'View',manage:'Manage bookings',add:'Add / record',edit:'Edit',delete:'Void / remove',confirm:'Confirm / close',freeze:'Freeze / resume bundle',export:'Export'});
+function staffPermission(key){
+ if(!state.staff||state.staff.suspended)return false;
+ if(state.staff.role==='admin')return true;
+ if(state.staff.role!=='staff')return false;
+ const permissions=state.staff.page_permissions||{};
+ if(key==='private-clients_freeze')return permissions[key]===true&&permissions['private-clients_view']!==false;
+ if(key==='reminders_view')return permissions[key]===true&&permissions['court-timetable_view']!==false;
+ return permissions[key]!==false&&permissions[key.replace(/_[^_]+$/,'_view')]!==false;
+}
+function canAccessTab(tab,role){return baseCanAccessTab(tab,role,staffPermission('reminders_view'))&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
 function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
-function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role);return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
+function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role,staffPermission('reminders_view'));return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
 function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
 function completeDashboardAccess(){return ['dashboard','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
 const {sevenDayActivity} = activityModule;
@@ -234,6 +242,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  isFinancePage:()=>state.tab==='cafeteria-finances',
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
+ reminderAllowed:()=>staffPermission('reminders_view'),
  reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  openBookingInCourts:async(id,sport,day)=>{
   if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
@@ -380,7 +389,7 @@ function financials(ym=state.month){
  const person=selectedMatchmaker();
  return person?personFinancials(ym,person):getMatchmakingFinance(state.finance,ym);
 }
-function navMarkup(mobile=false,scope=mobile?'mobile':'desktop'){const allowed=key=>canAccessTab(key,state.staff?.role);return renderNavigation(state.tab,icon,mobile,state.staff?.role==='admin',scope,allowed)+(scope==='desktop'?mobileDockModule.renderMobileExtraLinks(state.tab,icon,allowed,'desktop'):'')}
+function navMarkup(mobile=false,scope=mobile?'mobile':'desktop'){const allowed=key=>canAccessTab(key,state.staff?.role);return renderNavigation(state.tab,icon,mobile,state.staff?.role==='admin',scope,allowed,staffPermission('reminders_view'))+(scope==='desktop'?mobileDockModule.renderMobileExtraLinks(state.tab,icon,allowed,'desktop'):'')}
 function syncBrowserRoute(tab,{replace=false}={}){
  const hash=hashForTab(tab);
  if(tab==='tournament'&&window.location.hash.startsWith('#tournament/'))return;
@@ -759,7 +768,7 @@ function dashboardOccupancy(){
 function overviewBundleExpiryPanel(){
  if(!staffPermission('private-clients_view'))return '';
  const ready=state.privateLoaded&&!state.privateError,rows=ready?privateBundleExpiryRows():[];
- const status=expiry=>expiry.status==='review'?'Grace ended':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':expiry.daysLeft+' days left';
+ const status=expiry=>expiry.status==='frozen'?'Frozen':expiry.status==='review'?'Grace ended':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':expiry.daysLeft+' days left';
  const visible=rows.slice(0,4);
  const body=visible.map(({client,group,expiry})=>`<tr><td><strong>${esc(client.name)}</strong><small class="po-expiry-client-progress">${group.sessions}/${group.size} completed</small></td><td>${esc(niceDay(expiry.expires,{month:'short',day:'numeric'}))}</td><td>${tag(status(expiry),expiry.status==='review'?'red':'amber')}</td></tr>`).join('');
  const empty=state.privateError?'Private sessions unavailable.':ready?'No bundles expiring within 10 days or awaiting review.':'Loading bundle expirations…';
@@ -1381,6 +1390,7 @@ function privateBundleSelect(client,kind,attributes=''){
 }
 function privateBundleRequest(client,kind,choice,newId){
  if(!client)throw Error('Client unavailable; refresh the account.');
+ if(kind==='session'&&client.bundle_freeze_history?.some(p=>!p.resumed_on))throw Error('Resume the frozen bundle before recording sessions.');
  return privateBundlePayload(privateBundleChoices(client,kind),choice,newId);
 }
 function privateBundleExpiryRows(){
@@ -1388,21 +1398,26 @@ function privateBundleExpiryRows(){
  const entriesByClient=new Map();
  for(const e of state.privateEntries){if(e.voided_at)continue; if(!entriesByClient.has(e.client_id))entriesByClient.set(e.client_id,[]);entriesByClient.get(e.client_id).push(e);}
  return state.privateClients.filter(c=>!c.deleted_at).flatMap(client=>{
-  const entries=entriesByClient.get(client.id)||[],group=activePrivateBundle(privateBundleGroups(entries,client.opening_balance_cents)),expiry=privateBundleExpiry(group,today());
+  const entries=entriesByClient.get(client.id)||[],group=activePrivateBundle(privateBundleGroups(entries,client.opening_balance_cents)),expiry=privateBundleExpiry(group,today(),client.bundle_freeze_history);
   if(!expiry||expiry.status==='active')return [];
   const balance=Number(client.opening_balance_cents||0)+entries.reduce((n,e)=>n+privateEntryDelta(e),0);
   return [{client,group,expiry,balance}];
  }).sort((a,b)=>a.expiry.daysLeft-b.expiry.daysLeft||a.client.name.localeCompare(b.client.name));
 }
+function privateFreezeButton(client,group,expiry){
+ if(!group||!expiry||!staffPermission('private-clients_freeze'))return '';
+ return btn(expiry.status==='frozen'?'Resume bundle':'Freeze bundle','private-freeze-bundle','btn-light btn-xs','data-id="'+esc(client.id)+'" data-bundle="'+esc(group.id)+'"');
+}
 function privateBundleExpiryPanel(){
  const rows=privateBundleExpiryRows();
- const labels={expiring:'Expiring soon',grace:'Grace period',review:'Ready for review'};
+ const labels={frozen:'Frozen',expiring:'Expiring soon',grace:'Grace period',review:'Ready for review'};
  const count=status=>rows.filter(r=>r.expiry.status===status).length;
- return '<section class="finance-grid three-up">'+summaryCard('Expiring soon',count('expiring'),'Within 10 days','calendar')+summaryCard('Grace period',count('grace'),'10 additional days','calendar')+summaryCard('Ready for review',count('review'),'No automatic clearing','wallet')+'</section>'+
+ return '<section class="finance-grid three-up">'+summaryCard('Expiring soon',count('expiring'),'Within 10 days','calendar')+summaryCard('Grace period',count('grace'),'10 additional days','calendar')+summaryCard('Ready for review',count('review'),'No automatic clearing','wallet')+summaryCard('Frozen',count('frozen'),'Countdown paused','calendar')+'</section>'+
  '<article class="panel"><div class="panel-head"><div><h2>Bundle Expiry</h2><p>Two calendar months from the first recorded installment or session, plus 10 grace days. Balances never clear automatically.</p></div></div>'+
  '<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Bundle</th><th>Started</th><th>Expires</th><th>Grace ends</th><th>Status</th><th>Balance</th><th>Action</th></tr></thead><tbody>'+
- (rows.map(({client,group,expiry,balance})=>'<tr><td><strong>'+esc(client.name)+'</strong><br><small>'+esc(client.client_code||'')+'</small></td><td>'+group.sessions+'/'+group.size+' completed<br><small>'+(group.size-group.sessions)+' remaining</small></td><td>'+esc(expiry.start)+'</td><td>'+esc(expiry.expires)+'</td><td>'+esc(expiry.graceEnds)+'</td><td>'+tag(labels[expiry.status],expiry.status==='review'?'red':'amber')+'<br><small>'+esc(expiry.status==='expiring'?expiry.daysLeft+' days left':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':'Grace period ended')+'</small></td><td>'+esc(privateBalanceLabel(balance))+'</td><td>'+btn('View client','private-open-from-day','btn-light btn-xs','data-id="'+esc(client.id)+'"')+
- (expiry.status==='review'&&balance>=0&&staffPermission('private-clients_confirm')?btn('Clear expired balance','private-expire-bundle','btn-danger btn-xs','data-id="'+esc(client.id)+'" data-bundle="'+esc(group.id)+'"'):'')+
+ (rows.map(({client,group,expiry,balance})=>'<tr><td><strong>'+esc(client.name)+'</strong><br><small>'+esc(client.client_code||'')+'</small></td><td>'+group.sessions+'/'+group.size+' completed<br><small>'+(group.size-group.sessions)+' remaining</small></td><td>'+esc(expiry.start)+'</td><td>'+esc(expiry.expires)+'</td><td>'+esc(expiry.graceEnds)+'</td><td>'+tag(labels[expiry.status],expiry.status==='review'?'red':'amber')+'<br><small>'+esc(expiry.status==='frozen'?'Countdown paused · '+expiry.freeze.active.reason:expiry.status==='expiring'?expiry.daysLeft+' days left':expiry.status==='grace'?expiry.graceDaysLeft+' grace days left':'Grace period ended')+'</small></td><td>'+esc(privateBalanceLabel(balance))+'</td><td>'+btn('View client','private-open-from-day','btn-light btn-xs','data-id="'+esc(client.id)+'"')+
+ (state.staff?.role==='admin'?privateFreezeButton(client,group,expiry):'')+
+ (expiry.status==='review'&&balance>=0&&state.staff?.role==='admin'?btn('Clear expired balance','private-expire-bundle','btn-danger btn-xs','data-id="'+esc(client.id)+'" data-bundle="'+esc(group.id)+'"'):'')+
  (expiry.status==='review'&&balance<0?'<small>Outstanding debt cannot be cleared here.</small>':'')+'</td></tr>').join('')||'<tr><td colspan="8" class="panel-empty">No bundles within the expiry or grace-period window.</td></tr>')+'</tbody></table></div><p class="management-note">Leave an account unchanged if you decide not to clear it. Clearing is a non-cash adjustment, not a refund.</p></article>';
 }
 function privateBundleHeading(group){
@@ -1515,12 +1530,12 @@ function privateClientsPage(){
  }
  const balance=privateClientBalance(selected),entries=privateClientEntries(selected.id),sessions=entries.filter(e=>e.entry_type==='session');
  const bundles=privateBundleGroups(entries,selected.opening_balance_cents);
- const latestBundle=activePrivateBundle(bundles),bundleExpiry=privateBundleExpiry(latestBundle,today());
+ const latestBundle=activePrivateBundle(bundles),bundleExpiry=privateBundleExpiry(latestBundle,today(),selected.bundle_freeze_history);
  const details=`<div class="private-detail">
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
- <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0?'':`disabled title="This account has no credit to return"`):''}</div>
+ <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active&&bundleExpiry?.status!=='frozen'?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0&&bundleExpiry?.status!=='frozen'?'':`disabled title="No available credit or bundle frozen"`):''}</div>
  <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded. Bundles count completed sessions independently of the dollar balance.</div>
- ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p>${bundleExpiry?`<small>Started ${esc(bundleExpiry.start)} · expires ${esc(bundleExpiry.expires)} · grace ends ${esc(bundleExpiry.graceEnds)}</small>`:''}</div>`:'' }
+ ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p>${bundleExpiry?`<small>Started ${esc(bundleExpiry.start)} · expires ${esc(bundleExpiry.expires)} · grace ends ${esc(bundleExpiry.graceEnds)}</small>${bundleExpiry.status==='frozen'?`<p><strong>Frozen since ${esc(bundleExpiry.freeze.active.frozen_on)}</strong> · ${esc(bundleExpiry.freeze.active.reason)}${bundleExpiry.freeze.active.expected_return?' · Expected return '+esc(bundleExpiry.freeze.active.expected_return):''}</p>`:''}${privateFreezeButton(selected,latestBundle,bundleExpiry)}${bundleExpiry.freeze?.periods.length?`<details><summary>Freeze history</summary>${bundleExpiry.freeze.periods.map(p=>`<p>${esc(p.frozen_on)} → ${esc(p.resumed_on||'Still frozen')} · ${esc(p.reason)}</p>`).join('')}</details>`:''}`:''}</div>`:'' }
  ${debtReminderMarkup(selected.name,false,true)}
  ${privateScheduledTrainingPanel(selected)}
  <div class="panel-head private-ledger-head"><div><h2>Session & payment history · Bundles</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
@@ -2015,6 +2030,9 @@ function validatePrivateClientIdInput(){
 }
 function privateClientModal(type,m){
  const client=state.privateClients.find(c=>c.id===m.clientId);
+ if(type==='private-freeze-bundle'){
+  const resume=m.resume;return {title:resume?'Resume bundle':'Freeze bundle',subtitle:client?.name||'',content:`<form id="modal-form" data-save="save-private-freeze">${resume?'<p>Resume the expiry countdown. The expiry date extends by the days frozen.</p>':field('reason','Reason','','text','required maxlength="500"')+field('expected_return','Expected return (optional)','','date',`min="${today()}"`)}${formActions(resume?'Resume bundle':'Freeze bundle')}</form>`};
+ }
  if(type==='private-client'){
   const edit=Boolean(client);
   const title=edit?'Edit Client':'Add Private Client';
@@ -2123,7 +2141,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
   const dialog=debtModal(m.type,m);
   title=dialog.title;subtitle=dialog.subtitle;content=dialog.content;danger=Boolean(dialog.danger);break;
  }
- case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':case 'private-training-correction':{
+ case 'private-freeze-bundle':case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':case 'private-training-correction':{
   const details=privateClientModal(m.type,m);
   title=details.title;subtitle=details.subtitle;content=details.content;danger=Boolean(details.danger);break;
  }
@@ -2581,6 +2599,15 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    await api.rpc('private_log_bundle_entry',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle});
    break;
  }
+ case 'save-private-freeze':{
+   if(!staffPermission('private-clients_freeze'))throw Error('Bundle freezing permission required.');
+   const owner=api.getSession()?.user?.id;
+   const freezeHistory=await api.rpc('private_set_bundle_freeze',{p_client_id:m.clientId,p_bundle_id:m.bundleId,p_freeze_id:m.freezeId,p_resume:m.resume,p_reason:m.resume?null:(data.reason||'').trim(),p_expected_return:m.resume?null:data.expected_return||null});
+   if(api.getSession()?.user?.id!==owner)return;
+   if(Array.isArray(freezeHistory))state.privateClients=state.privateClients.map(c=>c.id===m.clientId?{...c,bundle_freeze_history:freezeHistory}:c);
+   else await loadPrivateClients({background:true,tables:['private_clients']});
+   closeModal({force:true});render();toast(m.resume?'Bundle resumed.':'Bundle frozen.');return;
+ }
  case 'close-private-balance':{
    if(state.staff?.role!=='admin')throw Error('Only an administrator can close a client balance.');
    const client=state.privateClients.find(c=>c.id===m.clientId&&!c.deleted_at);
@@ -2680,7 +2707,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(!opening)throw Error('Install the extension and reload Padel On first.');
   target.disabled=true;try{const result=await opening;toast(whatsappExtensionModule.whatsappConnectionNotice(result));}finally{if(target.isConnected)target.disabled=false;if(state.tab==='settings')render();}return;
  }
- if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Administrator access required.');await remindersPage.action(target);return;}
+ if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Reminders access required.');await remindersPage.action(target);return;}
  if(act?.startsWith('cluba-')){await clubAAction(act,id);return;}
  if(act?.startsWith('tm-')){
   if(state.tab!=='tournament'||!state.staff)throw Error('Authorized staff only.');
@@ -2703,7 +2730,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(cafeteriaPayments.action({dataset:{cpayAction:act.slice(5),id}}))return;
   }
   if(act?.startsWith('cafe-')){
-  if(act==='cafe-schedule-reminder-confirm'&&!staffPermission('court-timetable_view'))throw Error('Court Timetable access required.');
+  if(act?.startsWith('cafe-schedule-reminder-')&&!staffPermission('reminders_view'))throw Error('Reminders access required.');
   if(!['cafeteria-finances','court-timetable'].includes(state.tab)||!state.staff)throw Error('Authorized staff only.');
   if(state.tab==='court-timetable'&&!act.startsWith('cafe-schedule-'))throw Error('Use Cafeteria Finances for financial entries.');
   if(await cafeteriaFinances.action(target,event)){
@@ -2957,8 +2984,16 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'private-add-client':if(!state.privateLoaded||state.privateError)throw Error('Private Sessions are unavailable. Try refreshing or contact an administrator.');openModal('private-client');break;
  case 'private-select-client':if(!state.privateClients.some(c=>c.id===id&&!c.deleted_at))throw Error('Client not found.');rememberDirectory('private-clients');state.privateSelected=id;state.privateNotesOpen=false;pageViews['private-clients']='clients';accountViews['private-clients']='detail';render();focusAccountWorkspace('private-clients','detail');break;
  case 'private-edit-client':if(!state.privateSelected)throw Error('Select a client.');openModal('private-client',null,{clientId:state.privateSelected});break;
+ case 'private-freeze-bundle':{
+  if(state.tab!=='private-clients'||!staffPermission('private-clients_freeze'))throw Error('Bundle freezing permission required.');
+  const client=state.privateClients.find(c=>c.id===id&&!c.deleted_at);
+  const group=client&&activePrivateBundle(privateBundleGroups(privateClientEntries(id),client.opening_balance_cents));
+  const expiry=group&&privateBundleExpiry(group,today(),client.bundle_freeze_history);
+  if(!expiry||group.id!==target.dataset.bundle)throw Error('Bundle changed. Refresh the account.');
+  openModal('private-freeze-bundle',null,{clientId:id,bundleId:group.id,resume:expiry.status==='frozen',freezeId:expiry.freeze?.active?.id||crypto.randomUUID()});break;
+ }
  case 'private-expire-bundle':{
-  if(working||state.tab!=='private-clients'||!staffPermission('private-clients_confirm'))throw Error('Private Sessions confirmation permission required.');
+  if(working||state.tab!=='private-clients'||state.staff?.role!=='admin')throw Error('Expired bundle credit permission required.');
   const row=privateBundleExpiryRows().find(r=>r.client.id===id&&r.group.id===target.dataset.bundle&&r.expiry.status==='review'&&r.balance>=0);
   if(!row)throw Error('Bundle or balance changed. Refresh and review the account.');
   if(!window.confirm('Clear '+amount(row.balance)+' of expired credit for '+row.client.name+' and close the bundle? No cash or daily finance transaction will be recorded.'))break;
@@ -3194,6 +3229,10 @@ document.addEventListener('submit',async e=>{
  e.preventDefault();
  const form=e.target;
  if(form.dataset.save==='quick-debt-payment'){await runQuickDebtSettlement(form);return;}
+ if(form.dataset.save==='save-private-freeze'){
+  if(working)return;working=true;const button=form.querySelector('[type=submit]');if(button)button.disabled=true;
+  try{await saveForm(form);}catch(error){toast(error.message||'Unable to update bundle',true);}finally{working=false;if(button?.isConnected)button.disabled=false;}return;
+ }
  if(form.dataset.save==='choose-member'){const sel=new FormData(form).get('member_id');openModal('edit-member',sel);return;}
  if(form.dataset.save==='submit-reset'&&state.modal?.id){const chosen=document.getElementById('reset-member')?.value;if(chosen)state.modal.id=chosen;}
  await runMutation(()=>saveForm(form),mutationSuccessMessage(form));
@@ -3245,6 +3284,24 @@ async function loadUsersWorkspace(){
  }catch(e){if(usersWorkspace.sessionId===id)usersWorkspace.error=e.message||'Unable to load staff users.';}
  finally{if(usersWorkspace.sessionId===id){usersWorkspace.loading=false;if(state.tab==='users'&&api.getSession()?.user?.id===id)render();}}
 }
+// Checkbox dependencies mirror permission checks without querying Supabase.
+function staffPermissionDependencies(key){
+ const view=key.replace(/_[^_]+$/,'_view');
+ return [...(view!==key?[view]:[]),...(key==='reminders_view'?['court-timetable_view']:[]),...[]];
+}
+function updateStaffPermissionInputs(form){
+ for(const input of form.querySelectorAll('input[type="checkbox"]')){
+  input.disabled=staffPermissionDependencies(input.name).some(key=>{
+   const prerequisite=form.elements.namedItem(key);
+   return !prerequisite?.checked||prerequisite.disabled;
+  });
+  if(input.disabled)input.checked=false;
+ }
+}
+document.addEventListener('change',event=>{
+ const form=event.target.closest?.('#staff-permissions-form');
+ if(form&&event.target.type==='checkbox')updateStaffPermissionInputs(form);
+});
 function usersPage(){
  if(state.staff?.role!=='admin')return '<div class="notice">Administrator access required.</div>';
  if(!Object.hasOwn(state.staff,'is_owner'))return heading('Management & System','Users','Account management is not activated yet.')+'<article class="panel settings-box"><p>The Users workspace is installed. It will become available once its secure backend has been configured.</p></article>';
@@ -3256,7 +3313,7 @@ function usersPage(){
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
  const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. Your Owner status cannot change.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const enabled=selected.page_permissions?.[key]!==false&&(action==='view'||selected.page_permissions?.[page+'_view']!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+'> '+esc(STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. Shared transactions may require permissions in more than one workspace. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
 }
 document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
@@ -3275,6 +3332,7 @@ document.addEventListener('submit',async e=>{
   const f=e.target,u=usersWorkspace.rows.find(row=>row.id===usersWorkspace.editing);if(!u||u.role!=='staff'||u.is_owner)return;
   const b=f.querySelector('[type=submit]');if(b.disabled)return;b.disabled=true;
   const data=new FormData(f),permissions=Object.fromEntries(Object.entries(STAFF_PAGE_PERMISSIONS).flatMap(([page,actions])=>actions.map(action=>[page+'_'+action,data.has(page+'_view')&&data.has(page+'_'+action)])));
+  permissions.reminders_view=permissions.reminders_view&&permissions['court-timetable_view'];
   try{await api.functionCall('staff-user-management',{action:'permissions',id:u.id,permissions});toast('Staff permissions saved');await loadUsersWorkspace();}catch(err){toast(err.message||'Could not save permissions',true);}finally{if(b.isConnected)b.disabled=false;}return;
  }
  if(e.target.id!=='staff-user-form')return;

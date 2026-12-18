@@ -32,11 +32,11 @@ test('Splash accessibility respects reduced-motion and avoids fabricated progres
  assert.match(css,/animation:none;transform:translateX\(66%\)/);
  assert.match(css,/safe-area-inset-bottom/);
 });
-test('Existing CSP and authenticated app bootstrap remain unchanged',()=>{
+test('Existing CSP and authenticated app bootstrap use release-versioned assets',()=>{
  const html=read('index.html');
  const bootstrap=read('bootstrap.js');
  assert.match(html,/script-src 'self';/);
  assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);
  assert.match(bootstrap,/await import\(`\.\/app\.js\?v=/);
- assert.match(bootstrap,/const v = Date\.now\(\)\.toString\(36\)/);
+ assert.match(bootstrap,/const v = new URL\(import\.meta\.url\)\.searchParams\.get\('v'\) \|\| Date\.now\(\)\.toString\(36\)/);
 });

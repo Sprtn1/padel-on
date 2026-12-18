@@ -11,6 +11,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a fresh asset version for frontend changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$(git diff --name-only "$BASE_SHA" HEAD -- app.js bootstrap.js styles.css lib/ styles/ assets/)" ]; then
+            previous=$(git show "$BASE_SHA:index.html" | grep -oE 'bootstrap\.js\?v=[A-Za-z0-9._-]+' || true)
+            next=$(grep -oE 'bootstrap\.js\?v=[A-Za-z0-9._-]+' index.html || true)
+            if [ -z "$next" ] || [ "$previous" = "$next" ]; then
+              echo 'Frontend assets changed: bump the bootstrap release identifier in index.html.'
+              exit 1
+            fi
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
