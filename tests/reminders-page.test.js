@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import {createRemindersPage,reminderRows,reminderSent,REMINDER_PROJECTION} from '../lib/reminders-page.js';
 import {buildWhatsAppReminder,confirmManualReminder,prefersWhatsAppWeb,openWhatsAppWeb} from '../lib/whatsapp-reminders.js';
 import {addDays} from '../lib/date.js';
-import {tabFromHash,canAccessTab} from '../lib/hash-routing.js';
+import {tabFromHash,canAccessTab,resolveTabFromHash} from '../lib/hash-routing.js';
 const day='2026-12-18',tomorrow='2026-12-19';
 const booking={id:'abc',business_date:day,booking_start_time:'18:00',booking_end_time:'19:00',customer_name:'Jad Example',court_number:'C1',sport:'padel',booking_type:'reservation',status:'confirmed',revision:4,external_phone:'03 123 456'};
 const sent={booking_revision:4,confirmed_at:'2026-12-18T10:00:00Z'};
-test('Reminders route is staff-only, two days are sorted, blocked/cancelled/recorded sessions excluded',()=>{
+test('Reminders route is admin-only, two days are sorted, blocked/cancelled/recorded sessions excluded',()=>{
  assert.equal(tabFromHash('#reminders'),'reminders');
- assert.equal(canAccessTab('reminders','staff'),true);
+ assert.equal(canAccessTab('reminders','staff'),false);
+ assert.equal(canAccessTab('reminders','admin'),true);
+ assert.equal(resolveTabFromHash('#reminders','staff'),'dashboard');
+ assert.equal(resolveTabFromHash('#reminders','admin'),'reminders');
  assert.equal(canAccessTab('reminders','anonymous'),false);
  const rows=[booking,{...booking,id:'late',booking_start_time:'00:30'},{...booking,id:'block',booking_type:'block'},{...booking,id:'cancel',status:'cancelled'},{...booking,id:'done',private_session_entry_id:'done'},{...booking,id:'next',business_date:tomorrow}];
  assert.deepEqual(reminderRows(rows,day).map(r=>r.id),['abc','late']);
@@ -103,4 +106,12 @@ test('A failed extension handoff never enables Mark as sent',async()=>{
  await assert.rejects(page.action({dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})}),/Extension unavailable/);
  assert.doesNotMatch(page.page(),/data-action="reminders-confirm"/);
  await assert.rejects(page.action({dataset:{action:'reminders-confirm'}}),/Send the draft/);
+});
+
+test('Losing administrator access hides cached reminders and denies every action',async()=>{
+ let allowed=true,reads=0,opens=0;const page=createRemindersPage({api:{getSession:()=>({access_token:'x'}),listAll:async()=>{reads++;return [booking]}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>allowed,rerender:()=>{},openDraft:()=>{opens++}});
+ await page.load();await page.action({dataset:{action:'reminders-open',id:'abc'}});
+ allowed=false;assert.equal(page.page(),'');assert.equal(page.input({}),false);
+ for(const action of ['refresh','open','send','confirm','filter','close'])await assert.rejects(page.action({dataset:{action:'reminders-'+action}}),/Administrator access required/);
+ await page.load();assert.equal(reads,1);assert.equal(opens,0);
 });

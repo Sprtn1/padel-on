@@ -63,7 +63,7 @@ const STAFF_TABLE_SCOPES=Object.freeze({"padel_court_reservations":"court-timeta
 const STAFF_PERMISSION_LABELS=Object.freeze({dashboard:'Overview','court-timetable':'Court Timetable','cafeteria-finances':'Cafeteria Finances',debts:'Cafeteria Debts','private-clients':'Private Sessions',team:'Team Members',other:'Other Benefits',finance:'Matchmaking',tournament:'Tournament Management',activity:'Game Activity',reports:'Reports & Analytics',consignment:'Consignment Inventory',settings:'Settings','order-counter':'Order Counter','reem-items':"Reem's Items List",'cluba-usage':'ClubA Usage'});
 const STAFF_ACTION_LABELS=Object.freeze({view:'View',manage:'Manage bookings',add:'Add / record',edit:'Edit',delete:'Void / remove',confirm:'Confirm / close',export:'Export'});
 function staffPermission(key){return state.staff?.role==='admin'||(state.staff?.role==='staff'&&state.staff?.page_permissions?.[key]!==false&&state.staff?.page_permissions?.[key.replace(/_[^_]+$/,'_view')]!==false);}
-function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(tab!=='reminders'||staffPermission('court-timetable_view'))&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
+function canAccessTab(tab,role){return baseCanAccessTab(tab,role)&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
 function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
 function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role);return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
 function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
@@ -2676,11 +2676,11 @@ function exportFinance(){
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
  if(act==='whatsapp-extension-test'){
   if(state.tab!=='settings'||!canAccessTab('settings',state.staff?.role))throw Error('Settings access required.');
-  const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/');
+  const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/',globalThis.window,{probe:true});
   if(!opening)throw Error('Install the extension and reload Padel On first.');
-  target.disabled=true;try{await opening;toast('WhatsApp Web extension connected.');}finally{if(target.isConnected)target.disabled=false;}return;
+  target.disabled=true;try{const result=await opening;toast(whatsappExtensionModule.whatsappConnectionNotice(result));}finally{if(target.isConnected)target.disabled=false;if(state.tab==='settings')render();}return;
  }
- if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Authorized staff only.');await remindersPage.action(target);return;}
+ if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Administrator access required.');await remindersPage.action(target);return;}
  if(act?.startsWith('cluba-')){await clubAAction(act,id);return;}
  if(act?.startsWith('tm-')){
   if(state.tab!=='tournament'||!state.staff)throw Error('Authorized staff only.');

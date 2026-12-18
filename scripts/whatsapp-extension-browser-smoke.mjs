@@ -1,6 +1,6 @@
 // Real Chromium, synthetic sites only. Never logs in to or sends WhatsApp messages.
 import {chromium} from 'playwright';
-import {mkdtemp,rm,copyFile,mkdir} from 'node:fs/promises';
+import {mkdtemp,rm,copyFile,mkdir,writeFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -42,6 +42,12 @@ try{
  const ext=join(temp,'extension');await mkdir(ext);
  for(const [source,target] of [['manifest.chrome.json','manifest.json'],['background.js','background.js'],['content.js','content.js'],['whatsapp-page.js','whatsapp-page.js']])
   await copyFile(join(root,'extensions/whatsapp',source),join(ext,target));
+ // Reproduce a tab opened before the helper attached: omit only the WhatsApp
+ // declarative content script from the temporary test manifest. The production
+ // manifest/package still includes it; the real background must inject it here.
+ const manifest=JSON.parse(readFileSync(join(ext,'manifest.json'),'utf8'));
+ manifest.content_scripts=manifest.content_scripts.filter(entry=>!entry.js.includes('whatsapp-page.js'));
+ await writeFile(join(ext,'manifest.json'),JSON.stringify(manifest));
  context=await chromium.launchPersistentContext(join(temp,'profile'),{
   channel:'chromium',headless:true,ignoreDefaultArgs:['--disable-extensions'],
   args:['--no-sandbox','--disable-extensions-except='+ext,'--load-extension='+ext]
@@ -54,12 +60,12 @@ try{
  });
  await context.route('https://web.whatsapp.com/**',route=>route.fulfill({status:200,contentType:'text/html',body:mockWhatsApp}));
  const app=context.pages()[0]||await context.newPage();await app.goto('https://padelon.publicvm.com/');
- await app.waitForFunction(()=>document.documentElement.getAttribute('data-padel-on-whatsapp-extension')==='3',{}, {timeout:15000});
+ await app.waitForFunction(()=>document.documentElement.getAttribute('data-padel-on-whatsapp-extension')==='4',{}, {timeout:15000});
  const draftEvents=[];
  const wa=await context.newPage();
  await wa.exposeFunction('reportDraft',(phone,text)=>draftEvents.push({phone,text}));
  await wa.goto('https://web.whatsapp.com/');
- await wa.waitForFunction(()=>document.documentElement.getAttribute('data-padel-on-wa-ui')==='3');
+ assert.equal(await wa.evaluate(()=>document.documentElement.getAttribute('data-padel-on-wa-ui')),null);
  const marker=await wa.evaluate(()=>window.sessionMarker);
  const send=(phone,text)=>app.evaluate(async ({phone,text})=>(await import('/lib/whatsapp-extension.js')).openWithWhatsAppExtension(phone?'https://web.whatsapp.com/send?phone='+phone+'&text='+encodeURIComponent(text):'https://web.whatsapp.com/'),{phone,text});
  const pages=()=>context.pages().filter(p=>p.url().startsWith('https://web.whatsapp.com/'));
@@ -69,6 +75,9 @@ try{
  // Existing exact-number chat: prepare without any navigation.
  const direct=await send('9613123456',first);assert.equal(direct.mode,'in-page');await samePage();assert.equal(await box.innerText(),first);
  assert.equal(await wa.evaluate(()=>window.sentCount),0);
+ assert.equal(await wa.evaluate(()=>document.documentElement.getAttribute('data-padel-on-wa-ui')),'4');
+ const probe=await app.evaluate(async ()=> (await import('/lib/whatsapp-extension.js')).openWithWhatsAppExtension('https://web.whatsapp.com/',window,{probe:true}));
+ assert.equal(probe.mode,'helper-ready');await samePage();assert.equal(await box.innerText(),first);
  // A different phone, unsaved: direct UI contact search and draft.
  await box.fill('');
  const second='Second reminder';
@@ -100,5 +109,5 @@ try{
  while(!context.pages().some(destination)&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,100));
  assert.ok(context.pages().some(destination),'Expected WhatsApp destination, got '+context.pages().map(p=>p.url()).join(', '));
  assert.equal(pages().length,1);
- console.log('PASS real Chromium: direct in-page current/unsaved/named chats, multiline text, no refresh, no automatic Send; preserved draft and safe fallback.');
+ console.log('PASS real Chromium: missing helper reattached to the existing page; actual helper handshake; direct in-page current/unsaved/named chats, multiline text, no refresh, no automatic Send; preserved draft and safe fallback.');
 }finally{await context?.close();await rm(temp,{recursive:true,force:true});}

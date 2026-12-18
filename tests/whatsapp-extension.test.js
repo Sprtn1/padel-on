@@ -3,27 +3,30 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {execFileSync} from 'node:child_process';
-import {whatsappExtensionDetected,openWithWhatsAppExtension,whatsappExtensionSettings,whatsappExtensionOutcome,whatsappHandoffNotice} from '../lib/whatsapp-extension.js';
+import {whatsappExtensionDetected,openWithWhatsAppExtension,whatsappExtensionSettings,whatsappExtensionOutcome,whatsappHandoffNotice,whatsappConnectionOutcome} from '../lib/whatsapp-extension.js';
 const source=readFileSync(new URL('../extensions/whatsapp/background.js',import.meta.url),'utf8');
 const APP='https://padelon.publicvm.com';
 const WA='https://web.whatsapp.com/';
 const reminder=WA+'send?phone=9613123456&text='+encodeURIComponent('Hi Jad, مرحبًا');
 const script=(path)=>readFileSync(new URL(path,import.meta.url),'utf8');
-function extension({initial=[],pageResponse={status:'fallback',reason:'search-results'}}={}){
+function extension({initial=[],pageResponse={status:'fallback',reason:'search-results'},helperReady=true,injectionFails=false,injectionAttaches=true,siteAccess=true}={}){
  let handler;
  const tabs=initial.map(t=>({...t})),calls=[];
  const api={runtime:{id:'extension-id',onMessage:{addListener:h=>handler=h}},
+  permissions:{contains:async()=>siteAccess},
+  scripting:{executeScript:async spec=>{calls.push(['inject',spec]);if(injectionFails)throw Error('Access denied');if(injectionAttaches)helperReady=true;}},
   tabs:{
+   get:async id=>({...tabs.find(t=>t.id===id)}),
    query:async()=>tabs.map(t=>({...t})),
-   sendMessage:async(id,msg)=>{calls.push(['prepare',id,msg]);return pageResponse;},
+   sendMessage:async(id,msg)=>{if(msg.kind==='padel-on-whatsapp-ping-v3'){calls.push(['ping',id]);if(!helperReady)throw Error('Receiving end does not exist');return {status:'ready',version:'1.3'};}calls.push(['prepare',id,msg]);return pageResponse;},
    update:async(id,props)=>{calls.push(['update',id,props]);const tab=tabs.find(t=>t.id===id);Object.assign(tab,props);return {...tab};},
    create:async props=>{calls.push(['create',props]);const tab={id:100+tabs.length,...props};tabs.push(tab);return {...tab};}
   },
   windows:{update:async(...args)=>{calls.push(['focus',...args]);}}
  };
- vm.runInNewContext(source,{browser:api,URL,Error,Number,Promise});
+ vm.runInNewContext(source,{browser:api,URL,Error,Number,Promise,setTimeout});
  const sender={id:'extension-id',frameId:0,url:APP+'/#reminders',tab:{id:1,windowId:2,incognito:false}};
- const send=(url,{from=sender,kind='padel-on-whatsapp-open-v1'}={})=>new Promise(resolve=>{const ret=handler({kind,url},from,resolve);if(ret===false&&kind!=='padel-on-whatsapp-open-v1')resolve(null);});
+ const send=(url,{from=sender,kind='padel-on-whatsapp-open-v1',probe=false}={})=>new Promise(resolve=>{const ret=handler({kind,url,probe},from,resolve);if(ret===false&&kind!=='padel-on-whatsapp-open-v1')resolve(null);});
  return {send,calls,tabs,sender};
 }
 test('Existing tab is activated and navigated; PDF sharing focuses without replacing the conversation',async()=>{
@@ -57,9 +60,9 @@ test('Rejects arbitrary paths, origins and invalid senders without opening tabs'
  }
  assert.deepEqual(e.calls,[]);
 });
-function fakeWindow({detected=true,origin=APP}={}){
+function fakeWindow({detected=true,origin=APP,marker='1'}={}){
  const listeners=new Set(),posts=[],storage=new Map();
- const win={location:{origin},sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)||null},document:{documentElement:{getAttribute:()=>detected?'1':null}},
+ const win={location:{origin},sessionStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)||null},document:{documentElement:{getAttribute:()=>detected?marker:null}},
   addEventListener:(type,h)=>listeners.add(h),removeEventListener:(type,h)=>listeners.delete(h),
   postMessage:(payload,target)=>posts.push({payload,target}),
   emit(data,source=win,from=origin){for(const h of [...listeners])h({data,source,origin:from});}
@@ -92,8 +95,8 @@ test('Settings links to actual browser-specific packages and discloses unsigned 
   assert.deepEqual(manifest.content_scripts[0].matches,[APP+'/*']);
   assert.deepEqual(manifest.content_scripts[1].matches,[WA+'*']);
   assert.deepEqual(manifest.content_scripts[1].js,['whatsapp-page.js']);
-  assert.equal(manifest.version,'1.2.0');
-  assert.equal(manifest.incognito,'not_allowed');assert.equal(manifest.permissions,undefined);
+  assert.equal(manifest.version,'1.3.0');
+  assert.equal(manifest.incognito,'not_allowed');assert.deepEqual(manifest.permissions,['scripting']);
   assert.match(html,new RegExp('downloads/padel-on-whatsapp-'+browser+'\\.zip'));
   const packed=execFileSync('python3',['-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.read("manifest.json").decode())',new URL('../downloads/padel-on-whatsapp-'+browser+'.zip',import.meta.url).pathname],{encoding:'utf8'});
   assert.deepEqual(JSON.parse(packed),manifest);
@@ -112,7 +115,7 @@ test('Verified in-page handoff focuses but never navigates the existing WhatsApp
  assert.equal(e.calls.some(c=>c[0]==='update'&&c[2].url),false);
  const handoff=e.calls.find(c=>c[0]==='prepare');
  assert.equal(handoff[2].phone,'9613123456');assert.equal(handoff[2].text,'Hi Jad, مرحبًا');
- assert.equal(handoff[2].kind,'padel-on-whatsapp-prepare-v2');
+ assert.equal(handoff[2].kind,'padel-on-whatsapp-prepare-v3');
 });
 test('Existing or partial drafts never trigger a destructive fallback navigation',async()=>{
  for(const reason of ['draft','partial']){
@@ -135,7 +138,8 @@ test('Fallback diagnoses the exact step, while a missing page helper is distinct
  assert.equal(result.mode,'fallback');assert.equal(result.reason,'recipient-unverified');
  assert.equal(e.tabs[0].url,reminder);
  const missing=extension({initial:[{id:5,windowId:2,url:WA,active:false}],pageResponse:null});
- assert.equal((await missing.send(reminder)).reason,'page-script-unavailable');
+ assert.equal((await missing.send(reminder)).reason,'prepare-response-lost');
+ assert.equal(missing.tabs[0].url,WA);
 });
 test('Only allowlisted handoff mode/reason is retained in local session diagnostics',async()=>{
  const f=fakeWindow(),pending=openWithWhatsAppExtension(reminder,f.win,{timeout:1000}),request=f.posts[0].payload;
@@ -145,9 +149,50 @@ test('Only allowlisted handoff mode/reason is retained in local session diagnost
  assert.deepEqual(whatsappExtensionOutcome(f.win),{mode:'fallback',reason:'search-results'});
  const stored=[...f.storage.values()].join('');
  assert.doesNotMatch(stored,/9613123456|Hi Jad|https|phone|text=/);
- const html=whatsappExtensionSettings({production:true,detected:true,version:'1.2',outcome:whatsappExtensionOutcome(f.win)});
- assert.match(html,/Version 1.2 detected/);assert.match(html,/Last reminder handoff/);assert.match(html,/No unique matching contact/);
+ const html=whatsappExtensionSettings({production:true,detected:true,version:'1.3',outcome:whatsappExtensionOutcome(f.win)});
+ assert.match(html,/Version 1.3 detected/);assert.match(html,/Last reminder handoff/);assert.match(html,/No unique matching contact/);
  const evil=fakeWindow(),op=openWithWhatsAppExtension(reminder,evil.win,{timeout:1000}),req=evil.posts[0].payload;
  evil.win.emit({...req,direction:'response',ok:true,mode:'fallback',reason:'<img onerror=alert(1)>'});await op;
  assert.equal(whatsappExtensionOutcome(evil.win).reason,'unknown');
+});
+
+test('An existing tab without a helper is repaired before any reminder is prepared or refreshed',async()=>{
+ const e=extension({initial:[{id:5,windowId:2,url:WA}],helperReady:false,pageResponse:{status:'prepared'}});
+ assert.equal((await e.send(reminder)).mode,'in-page');
+ assert.deepEqual(e.calls.map(c=>c[0]),['update','ping','inject','ping','prepare']);
+ const spec=e.calls.find(c=>c[0]==='inject')[1];
+ assert.equal(spec.target.tabId,5);assert.equal(spec.target.frameIds[0],0);assert.equal(spec.files[0],'whatsapp-page.js');
+ assert.equal(e.tabs[0].url,WA);
+ assert.equal((await e.send(reminder)).mode,'in-page');
+ assert.equal(e.calls.filter(c=>c[0]==='inject').length,1);
+});
+test('A real connection test repairs the helper without preparing a message or navigating',async()=>{
+ const e=extension({initial:[{id:5,windowId:2,url:WA}],helperReady:false});
+ assert.equal((await e.send(WA,{probe:true})).mode,'helper-reconnected');
+ assert.equal((await e.send(WA,{probe:true})).mode,'helper-ready');
+ assert.equal(e.calls.some(c=>c[0]==='prepare'||c[0]==='update'&&c[2].url),false);
+ assert.equal(e.calls.filter(c=>c[0]==='inject').length,1);
+});
+test('Only an explicitly failed reconnection permits fallback; probe itself never reloads',async()=>{
+ for(const [options,reason] of [[{injectionFails:true},'helper-injection-failed'],[{injectionAttaches:false},'helper-handshake-failed']]){
+  const e=extension({initial:[{id:5,windowId:2,url:WA}],helperReady:false,...options});
+  const probe=await e.send(WA,{probe:true});
+  assert.equal(probe.ok,false);assert.equal(probe.reason,reason);assert.equal(e.tabs[0].url,WA);
+  const result=await e.send(reminder);assert.equal(result.mode,'fallback');assert.equal(result.reason,reason);
+  assert.equal(e.tabs[0].url,reminder);
+ }
+ const denied=extension({initial:[{id:5,windowId:2,url:WA}],siteAccess:false});
+ assert.equal((await denied.send(reminder)).reason,'site-access-denied');assert.equal(denied.calls.length,0);
+});
+test('Version 1.3 probes use their own channel and store no reminder content',async()=>{
+ const f=fakeWindow({marker:'4'}),pending=openWithWhatsAppExtension(WA,f.win,{probe:true,timeout:1000}),request=f.posts[0].payload;
+ assert.equal(request.channel,'padel-on-whatsapp-v13');assert.equal(request.probe,true);
+ f.win.emit({...request,channel:'padel-on-whatsapp-v1',direction:'response',ok:true,mode:'focused'});
+ assert.equal(f.listeners.size,1);
+ f.win.emit({...request,direction:'response',ok:true,mode:'helper-reconnected'});
+ assert.equal((await pending).mode,'helper-reconnected');
+ assert.equal(whatsappExtensionOutcome(f.win),null);
+ assert.equal(whatsappConnectionOutcome(f.win).mode,'helper-reconnected');
+ assert.match(whatsappExtensionSettings({version:'1.3',detected:true,production:true,connection:whatsappConnectionOutcome(f.win)}),/helper reconnected without refreshing/);
+ await assert.rejects(openWithWhatsAppExtension(WA,fakeWindow().win,{probe:true}),/Update the extension/);
 });
