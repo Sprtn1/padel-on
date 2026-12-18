@@ -109,5 +109,65 @@ end $$;
 revoke all on function public.private_expire_bundle(uuid,uuid,uuid,bigint) from public,anon;
 grant execute on function public.private_expire_bundle(uuid,uuid,uuid,bigint) to authenticated;
 
+-- Check permissions before privileged bundle wrappers inspect or lock customer records.
+CREATE OR REPLACE FUNCTION public.private_log_bundle_entry(p_entry_id uuid, p_client_id uuid, p_entry_type text, p_entry_date date, p_coach_id uuid, p_session_fee_cents bigint, p_paid_cents bigint, p_deposit_cents bigint, p_notes text, p_bundle_id uuid, p_bundle_size integer, p_bundle_new boolean, p_prior_session_ids uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_entry uuid; v_existing public.private_ledger_entries%rowtype;
+begin
+ if auth.uid() is null or not public.is_staff() then raise exception 'Staff authorization required'; end if;
+ if not public.staff_has_permission('private-clients_add') then raise exception 'Staff permission denied' using errcode='42501'; end if;
+ -- Preserve the legacy RPC's request-ID idempotency.
+ select * into v_existing from public.private_ledger_entries where id=p_entry_id;
+ if found then
+  if v_existing.client_id<>p_client_id or v_existing.bundle_id is distinct from p_bundle_id
+    or v_existing.bundle_size is distinct from p_bundle_size
+  then raise exception 'Request reference already used for a different bundle'; end if;
+  return public.private_log_entry(p_entry_id,p_client_id,p_entry_type,p_entry_date,p_coach_id,
+   p_session_fee_cents,p_paid_cents,p_deposit_cents,p_notes);
+ end if;
+ perform public.private_bundle_prepare(p_client_id,p_bundle_id,p_bundle_size,p_bundle_new,
+  p_entry_type='session',p_prior_session_ids);
+ perform set_config('app.private_bundle_id',coalesce(p_bundle_id::text,''),true);
+ perform set_config('app.private_bundle_size',coalesce(p_bundle_size::text,''),true);
+ v_entry:=public.private_log_entry(p_entry_id,p_client_id,p_entry_type,p_entry_date,p_coach_id,
+  p_session_fee_cents,p_paid_cents,p_deposit_cents,p_notes);
+ perform set_config('app.private_bundle_id','',true);
+ perform set_config('app.private_bundle_size','',true);
+ return v_entry;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.club_private_training_complete_bundle(p_booking_id uuid, p_coach_id uuid, p_bundle_id uuid, p_bundle_size integer, p_bundle_new boolean, p_prior_session_ids uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_client_id uuid; v_entry uuid;
+begin
+ if auth.uid() is null or not public.is_staff() then raise exception 'Staff authorization required'; end if;
+ if not public.staff_has_permission('court-timetable_manage') or not public.staff_has_permission('private-clients_confirm') or not public.staff_has_permission('private-clients_add') then raise exception 'Staff permission denied' using errcode='42501'; end if;
+ select private_client_id into v_client_id from public.padel_court_reservations
+  where id=p_booking_id for update;
+ if not found or v_client_id is null then raise exception 'Training booking unavailable'; end if;
+ perform public.private_bundle_prepare(v_client_id,p_bundle_id,p_bundle_size,p_bundle_new,true,p_prior_session_ids);
+ perform set_config('app.private_bundle_id',coalesce(p_bundle_id::text,''),true);
+ perform set_config('app.private_bundle_size',coalesce(p_bundle_size::text,''),true);
+ v_entry:=public.club_private_training_complete(p_booking_id,p_coach_id);
+ perform set_config('app.private_bundle_id','',true);
+ perform set_config('app.private_bundle_size','',true);
+ return v_entry;
+end $function$;
+
+-- Optimize the two existing RLS expressions flagged by the performance advisor.
+-- The predicates and role scope remain unchanged.
+alter policy nazih_insert on public.nazih_games
+ with check ((select public.is_staff()) and created_by=(select auth.uid()));
+alter policy staff_read_profile on public.staff_profiles
+ using ((id=(select auth.uid()) and not suspended) or (select public.is_admin()));
+
 notify pgrst,'reload schema';
 commit;
