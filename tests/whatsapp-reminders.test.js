@@ -160,20 +160,20 @@ test('Court reminder lazily loads coaches on switching to private, with no dupli
  await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})}),/Select an active coach/);
 });
 
-test('Normal staff cannot see or invoke reservation reminders, including after a role change',async()=>{
+test('Staff without a grant cannot see or invoke reservation reminders, including after revocation',async()=>{
  const row={id:'booking',sport:'padel',court_number:'C1',booking_type:'reservation',status:'confirmed',customer_name:'Customer Example',external_phone:'03 123 456',booking_start_time:'18:00',booking_end_time:'19:00',duration_minutes:60};
- let admin=false;const calls=[];
- const scheduler=createCourtScheduler({isAdmin:()=>admin,api:{getSession:()=>({access_token:'fake'}),listAll:async table=>{calls.push(table);return table==='padel_court_reservations'?[row]:[];}},today:()=> '2026-12-18',addDays:(date,days)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);},rerender:()=>{},toast:()=>{},onLedgerChanged:async()=>{}});
+ let granted=false;const calls=[];
+ const scheduler=createCourtScheduler({isAdmin:()=>false,reminderAllowed:()=>granted,api:{getSession:()=>({access_token:'fake'}),listAll:async table=>{calls.push(table);return table==='padel_court_reservations'?[row]:[];}},today:()=> '2026-12-18',addDays:(date,days)=>{const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);},rerender:()=>{},toast:()=>{},onLedgerChanged:async()=>{}});
  await scheduler.load();
  await scheduler.action({dataset:{action:'cafe-schedule-open',cafeScheduleSource:'reservation',cafeScheduleId:row.id}});
  const baseline=calls.slice();
  assert.doesNotMatch(scheduler.dialog(),/Send Reminder|data-whatsapp-reminder/);
- for(const action of ['open','send','confirm','cancel'])await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-'+action}}),/Administrator access required/);
- admin=true;assert.match(scheduler.dialog(),/Send Reminder/);
+ for(const action of ['open','send','confirm','cancel'])await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-'+action}}),/Reminders access required/);
+ granted=true;assert.match(scheduler.dialog(),/Send Reminder/);
  await scheduler.action({dataset:{action:'cafe-schedule-reminder-open'}});
  assert.match(scheduler.dialog(),/data-whatsapp-reminder/);
- admin=false;assert.doesNotMatch(scheduler.dialog(),/Send Reminder|data-whatsapp-reminder/);
+ granted=false;assert.doesNotMatch(scheduler.dialog(),/Send Reminder|data-whatsapp-reminder/);
  assert.equal(scheduler.previewEnd({name:'wa_type',value:'private',closest:selector=>selector==='[data-whatsapp-reminder]'?{}:null}),false);
- await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-send'}}),/Administrator access required/);
+ await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-send'}}),/Reminders access required/);
  assert.deepEqual(calls,baseline);
 });
