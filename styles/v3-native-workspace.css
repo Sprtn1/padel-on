@@ -12,11 +12,11 @@
  html[data-theme] .po-v3-bottom-shell>.main>.workspace[data-page="cafeteria-finances"]{padding-bottom:calc(var(--v3-dock-clearance) + 160px)}
  html[data-theme] .po-v3-bottom-shell .po-mobile-dock{
   display:grid;position:fixed;z-index:35;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:540px;
-  margin-inline:auto;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;isolation:isolate;min-height:66px;padding:0;
+  margin-inline:auto;grid-template-columns:repeat(7,minmax(0,1fr));align-items:stretch;isolation:isolate;min-height:66px;padding:0;
   background:var(--v3-glass);border:1px solid var(--v3-edge);border-radius:24px;box-shadow:0 10px 35px #15251d25;
   backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
  }
- html[data-theme] .po-v3-bottom-shell .po-mobile-dock-indicator{position:absolute;z-index:-1;pointer-events:none;left:calc(var(--po-dock-left) + 4px);width:calc(100% / 6 - 8px);top:4px;bottom:4px;border-radius:17px;background:var(--v3-accent)}
+ html[data-theme] .po-v3-bottom-shell .po-mobile-dock-indicator{position:absolute;z-index:-1;pointer-events:none;left:calc(var(--po-dock-left) + 4px);width:calc(100% / 7 - 8px);top:4px;bottom:4px;border-radius:17px;background:var(--v3-accent)}
  html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;width:100%;min-height:64px;height:auto;border:0;border-radius:17px;background:transparent;box-shadow:none;padding:5px 1px;color:var(--v3-muted);font-size:clamp(9px,2.4vw,12px);font-weight:700;line-height:1.2;touch-action:manipulation}
  html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item svg{width:20px;height:20px;color:inherit}
  html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item.active{color:var(--v3-onaccent)}
@@ -138,3 +138,5 @@
  html[data-theme] .po-v3-bottom-shell .mobile-drawer-backdrop{transition:opacity 180ms ease}
 }
 @media print{.po-v3-header-brand,.po-v3-bottom-shell .po-mobile-dock,.po-v3-bottom-shell .mobile-drawer{display:none!important}}
+
+html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item[data-tab="reminders"] span{font-size:clamp(8px,2vw,11px);letter-spacing:-.025em}
