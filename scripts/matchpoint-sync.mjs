@@ -109,11 +109,11 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
   if(!response.ok)throw Error('Supabase '+method+' '+table+' '+response.status+': '+errorText(body).slice(0,300));
   return body;
  };
- const readAll=async(table,filters)=>{
+ const readAll=async(table,filters,select='*')=>{
   let result=[],offset=0;
   for(let page=0;page<30;page++){
    const response=await fetcher((()=>{const u=new URL(backend+'/'+table);
-    for(const [k,v] of Object.entries({...filters,select:'*',offset:String(offset),limit:'1000'}))u.searchParams.set(k,v);
+    for(const [k,v] of Object.entries({...filters,select,offset:String(offset),limit:'1000'}))u.searchParams.set(k,v);
     return u.toString()})(),{headers:{...serviceHeaders,Prefer:'return=representation'}});
    if(!response.ok)throw Error('Supabase read '+table+': '+response.status);
    const rows=await response.json();
@@ -186,22 +186,29 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  const unique=pickNonDuplicate(items);
  if(unique.length<items.length)warnings.push('Overlapping source court bookings skipped: '+(items.length-unique.length));
  const existing=await readAll('padel_court_reservations',{and:'(business_date.gte.'+previousDate(from)+',business_date.lte.'+to+')'});
- const splitRows=await readAll('court_payment_splits',{source_kind:'eq.reservation',voided_at:'is.null'});
+ // Only the reservation ID is needed for cancellation protection. Never transfer the payment amounts or names.
+ const splitRows=await readAll('court_payment_splits',{source_kind:'eq.reservation',voided_at:'is.null'},'source_id');
  const withMoney=new Set(splitRows.map(x=>x.source_id));
  const byId=new Map(existing.filter(x=>x.external_source==='matchpoint').map(x=>[keyOf(x),x]));
  const occupancy=existing.filter(x=>x.status!=='cancelled');
  const findConflict=(item,ignoreId)=>occupancy.find(x=>x.id!==ignoreId&&overlapsCourtSlot(x,item));
+ const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
  const sameValue=(field,value,previous)=>['booking_start_time','booking_end_time'].includes(field)
-  ?minutesForClock(value)===minutesForClock(previous):field==='external_remote_snapshot'
-   ?JSON.stringify(Object.entries(value||{}).sort())===JSON.stringify(Object.entries(previous||{}).sort())
+  ?minutesForClock(value)===minutesForClock(previous):['external_remote_snapshot','external_review_ack'].includes(field)
+   ?JSON.stringify(canonical(value))===JSON.stringify(canonical(previous))
    :value===previous;
- let inserted=0,updated=0,cancelled=0,ignored=0,conflicts=0,writeFailures=0;
+ let inserted=0,updated=0,cancelled=0,ignored=0,conflicts=0,writeFailures=0,unchangedMetadata=0;
  const blockingConflicts=[];
  const replaceOccupancy=(old,patch)=>{
   const idx=occupancy.findIndex(x=>x.id===old.id);if(idx>=0)occupancy.splice(idx,1);
   if((patch.status||old.status)!=='cancelled')occupancy.push({...old,...patch});
  };
  const writeExisting=async(old,patch,{metadata=false}={})=>{
+  // A successful run updates the global sync status. The per-booking timestamp
+  // is written only when meaningful metadata changes, just like unchanged regular bookings.
+  if(metadata&&!Object.entries(patch).some(([key,value])=>key!=='external_seen_at'&&!sameValue(key,value,old[key]))){
+   unchangedMetadata++;return old;
+  }
   const filters={id:'eq.'+old.id,...(Number.isInteger(old.revision)?{revision:'eq.'+old.revision}:{})};
   const changes=metadata?patch:{...patch,updated_at:now.toISOString(),revision:Number(old.revision||1)+1};
   const result=await api('PATCH','padel_court_reservations',filters,changes);
@@ -299,7 +306,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  // slot is still recorded; the next slot can retry without duplicate API calls.
  if(!writeFailures)for(const kind of kinds)stamps['last_'+kind+'_at']=now.toISOString();
  await api('PATCH','matchpoint_sync_status',{id:'eq.1'},stamps);
- const summary={from,to,extended:isExtended,feeds:Object.fromEntries(kinds.map(k=>[k,fetched[k].length])),inserted,updated,cancelled,ignored,conflicts,writeFailures,warnings:warnings.length};
+ const summary={from,to,extended:isExtended,feeds:Object.fromEntries(kinds.map(k=>[k,fetched[k].length])),inserted,updated,cancelled,ignored,conflicts,writeFailures,unchangedMetadata,warnings:warnings.length};
  logger.log('MatchPoint sync result',JSON.stringify(summary));
  if(warnings.length)logger.warn('MatchPoint mapping/validation warnings:',warnings.slice(0,20).join(' | '));
  return summary;
