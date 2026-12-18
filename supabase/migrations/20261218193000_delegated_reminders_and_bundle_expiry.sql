@@ -3,10 +3,9 @@ begin;
 create or replace function public.staff_has_permission(p_permission text)
 returns boolean language sql stable security definer set search_path='' as $$
  select exists(select 1 from public.staff_profiles p where p.id=auth.uid() and not p.suspended
- and p_permission=any(array['court-timetable_view','court-timetable_manage','court-timetable_confirm','reminders_view','cafeteria-finances_view','cafeteria-finances_add','cafeteria-finances_edit','cafeteria-finances_delete','cafeteria-finances_confirm','debts_view','debts_add','debts_edit','debts_delete','private-clients_view','private-clients_add','private-clients_edit','private-clients_delete','private-clients_confirm','private-clients_expire','team_view','team_add','team_delete','other_view','other_add','finance_view','finance_add','finance_edit','tournament_view','tournament_add','tournament_edit','tournament_confirm','consignment_view','order-counter_view','order-counter_add','reem-items_view','reem-items_add','cluba-usage_view','cluba-usage_add','dashboard_view','activity_view','reports_view','reports_export','settings_view'])
+ and p_permission=any(array['court-timetable_view','court-timetable_manage','court-timetable_confirm','reminders_view','cafeteria-finances_view','cafeteria-finances_add','cafeteria-finances_edit','cafeteria-finances_delete','cafeteria-finances_confirm','debts_view','debts_add','debts_edit','debts_delete','private-clients_view','private-clients_add','private-clients_edit','private-clients_delete','private-clients_confirm','team_view','team_add','team_delete','other_view','other_add','finance_view','finance_add','finance_edit','tournament_view','tournament_add','tournament_edit','tournament_confirm','consignment_view','order-counter_view','order-counter_add','reem-items_view','reem-items_add','cluba-usage_view','cluba-usage_add','dashboard_view','activity_view','reports_view','reports_export','settings_view'])
  and (p.role='admin' or (p.role='staff' and case
    when p_permission='reminders_view' then coalesce((p.page_permissions->>'reminders_view')::boolean,false) and coalesce((p.page_permissions->>'court-timetable_view')::boolean,true)
-   when p_permission='private-clients_expire' then coalesce((p.page_permissions->>'private-clients_expire')::boolean,false) and coalesce((p.page_permissions->>'private-clients_view')::boolean,true) and coalesce((p.page_permissions->>'private-clients_confirm')::boolean,true)
    else coalesce((p.page_permissions->>p_permission)::boolean,true)
     and coalesce((p.page_permissions->>(regexp_replace(p_permission,'_[^_]+$','')||'_view'))::boolean,true)
  end)));
@@ -66,7 +65,7 @@ declare
  v_count integer;
  v_balance bigint;
 begin
- if auth.uid() is null or not public.is_staff() or not public.staff_has_permission('private-clients_expire')
+ if auth.uid() is null or not public.is_staff() or not public.is_admin()
   then raise exception 'Expired bundle credit permission required' using errcode='42501'; end if;
  if p_entry_id is null or p_client_id is null or p_bundle_id is null or p_expected_balance is null then
   raise exception 'Missing bundle reference or expected balance'; end if;
