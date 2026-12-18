@@ -9,12 +9,13 @@ const APP='https://padelon.publicvm.com';
 const WA='https://web.whatsapp.com/';
 const reminder=WA+'send?phone=9613123456&text='+encodeURIComponent('Hi Jad, مرحبًا');
 const script=(path)=>readFileSync(new URL(path,import.meta.url),'utf8');
-function extension({initial=[]}={}){
+function extension({initial=[],pageResponse={status:'fallback'}}={}){
  let handler;
  const tabs=initial.map(t=>({...t})),calls=[];
  const api={runtime:{id:'extension-id',onMessage:{addListener:h=>handler=h}},
   tabs:{
    query:async()=>tabs.map(t=>({...t})),
+   sendMessage:async(id,msg)=>{calls.push(['prepare',id,msg]);return pageResponse;},
    update:async(id,props)=>{calls.push(['update',id,props]);const tab=tabs.find(t=>t.id===id);Object.assign(tab,props);return {...tab};},
    create:async props=>{calls.push(['create',props]);const tab={id:100+tabs.length,...props};tabs.push(tab);return {...tab};}
   },
@@ -89,13 +90,40 @@ test('Settings links to actual browser-specific packages and discloses unsigned 
   const manifest=JSON.parse(script('../extensions/whatsapp/manifest.'+browser+'.json'));
   assert.deepEqual(manifest.host_permissions,['https://web.whatsapp.com/*']);
   assert.deepEqual(manifest.content_scripts[0].matches,[APP+'/*']);
+  assert.deepEqual(manifest.content_scripts[1].matches,[WA+'*']);
+  assert.deepEqual(manifest.content_scripts[1].js,['whatsapp-page.js']);
+  assert.equal(manifest.version,'1.1.0');
   assert.equal(manifest.incognito,'not_allowed');assert.equal(manifest.permissions,undefined);
   assert.match(html,new RegExp('downloads/padel-on-whatsapp-'+browser+'\\.zip'));
   const packed=execFileSync('python3',['-c','import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.read("manifest.json").decode())',new URL('../downloads/padel-on-whatsapp-'+browser+'.zip',import.meta.url).pathname],{encoding:'utf8'});
   assert.deepEqual(JSON.parse(packed),manifest);
-  for(const file of ['background.js','content.js']){
+  for(const file of ['background.js','content.js','whatsapp-page.js']){
    const archived=execFileSync('python3',['-c','import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]).decode(),end="")',new URL('../downloads/padel-on-whatsapp-'+browser+'.zip',import.meta.url).pathname,file],{encoding:'utf8'});
    assert.equal(archived,script('../extensions/whatsapp/'+file));
   }
  }
+});
+
+test('Verified in-page handoff focuses but never navigates the existing WhatsApp tab',async()=>{
+ const e=extension({initial:[{id:5,windowId:2,url:WA,active:false}],pageResponse:{status:'prepared'}});
+ const result=await e.send(reminder);
+ assert.equal(result.ok,true);assert.equal(result.mode,'in-page');
+ assert.equal(e.tabs[0].url,WA);
+ assert.equal(e.calls.some(c=>c[0]==='update'&&c[2].url),false);
+ const handoff=e.calls.find(c=>c[0]==='prepare');
+ assert.equal(handoff[2].phone,'9613123456');assert.equal(handoff[2].text,'Hi Jad, مرحبًا');
+ assert.equal(handoff[2].kind,'padel-on-whatsapp-prepare-v2');
+});
+test('Existing or partial drafts never trigger a destructive fallback navigation',async()=>{
+ for(const reason of ['draft','partial']){
+  const e=extension({initial:[{id:5,windowId:2,url:WA,active:false}],pageResponse:{status:'blocked',reason}});
+  const result=await e.send(reminder);
+  assert.equal(result.ok,false);assert.equal(result.reason,reason);
+  assert.equal(e.calls.some(c=>c[0]==='update'&&c[2].url),false);
+ }
+});
+test('Version 1.0 is explicitly flagged for upgrade and draft conflicts are reported',async()=>{
+ assert.match(whatsappExtensionSettings({detected:true,production:true,version:'1.0'}),/Version 1.0 detected/);
+ const f=fakeWindow(),pending=openWithWhatsAppExtension(reminder,f.win,{timeout:1000}),request=f.posts[0].payload;
+ f.win.emit({...request,direction:'response',ok:false,reason:'draft'});await assert.rejects(pending,/unsent draft/);
 });
