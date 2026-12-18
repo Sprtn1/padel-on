@@ -388,7 +388,7 @@ function cancellationFixture({local={},paid=false,remoteStatus='ACTIVE',remoteMi
    return response([{id:1,last_run_at:null}]);
   }
   if(path.endsWith('/court_payment_splits')){
-   assert(!opts.method||opts.method==='GET');return response(paid?[{source_id:existing.id}]:[]);
+   assert(!opts.method||opts.method==='GET');assert.equal(u.searchParams.get('select'),'source_id');return response(paid?[{source_id:existing.id}]:[]);
   }
   if(path.endsWith('/padel_court_reservations')){
    if(opts.method==='PATCH'){
@@ -403,6 +403,26 @@ function cancellationFixture({local={},paid=false,remoteStatus='ACTIVE',remoteMi
  };
  return {existing,writes,statusWrites,requests,run:()=>runMatchPointSync({env,fetcher,now:new Date(now),logger:{log:()=>{},warn:()=>{}}})};
 }
+test('unchanged local overrides skip reservation PATCH while successful sync status advances',async()=>{
+ const x=cancellationFixture({local:{external_local_override:true,external_review_ack:null,external_alert:null,external_seen_at:'2026-11-17T08:30:00Z'}});
+ const r=await x.run();
+ assert.equal(r.unchangedMetadata,1);
+ assert.equal(x.writes.length,0);
+ assert.equal(x.statusWrites[0].last_bookings_at,'2026-11-17T07:17:00.000Z');
+ assert.equal(x.requests.filter(p=>p==='/api/query/bookings').length,1);
+});
+test('saturated missing protected booking skips repeated metadata writes without losing review',async()=>{
+ const x=cancellationFixture({remoteMissing:true,paid:true,local:{external_missing_count:2,external_status:'MISSING',
+  external_review_ack:null,external_alert:'Booking missing from two complete MatchPoint responses. Local edits, training or payment details require review.'}});
+ const r=await x.run();
+ assert.equal(r.conflicts,1);assert.equal(r.unchangedMetadata,1);assert.equal(x.writes.length,0);
+});
+test('changed phone metadata on local override still writes without incrementing revision',async()=>{
+ const x=cancellationFixture({local:{external_local_override:true,external_review_ack:null,external_alert:null,external_phone:'11111111'},
+  remoteRows:[{...booking(700,'2026-11-18','18:00','19:00'),phone:'22222222'}]});
+ const r=await x.run();
+ assert.equal(x.writes.length,1);assert.equal(x.writes[0].external_phone,'22222222');assert.equal(x.writes[0].revision,undefined);
+});
 test('explicit MatchPoint cancellation releases untouched unpaid court and retains its row',async()=>{
  const x=cancellationFixture({remoteStatus:'CANCELED'});
  const result=await x.run();
@@ -459,7 +479,7 @@ test('acknowledged remote cancellation stays dismissed until provider changes ag
  const x=cancellationFixture({remoteStatus:'CANCELED',local:{external_local_override:true,external_status:'CANCELED',
   external_remote_snapshot:matchpointBookingSnapshot(original),
   external_review_ack:{status:'CANCELED',snapshot:matchpointBookingSnapshot(original)}}});
- const r=await x.run();assert.equal(r.cancelled,0);assert.equal(r.conflicts,0);assert.equal(x.writes[0].external_alert,null);
+ const r=await x.run();assert.equal(r.cancelled,0);assert.equal(r.conflicts,0);assert.equal(x.writes.length,0);assert.equal(r.unchangedMetadata,1);assert.equal(x.existing.external_alert,null);
  const seenAgain=cancellationFixture({remoteStatus:'ACTIVE',local:{external_missing_count:1,external_status:'MISSING',external_alert:'Previously missing'}});
  await seenAgain.run();assert.equal(seenAgain.writes[0].external_missing_count,0);assert.equal(seenAgain.writes[0].external_alert,null);
 });
