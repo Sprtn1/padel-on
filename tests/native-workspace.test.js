@@ -37,12 +37,12 @@ test('directory scroll is restored once, isolated by page and cleared on logout'
  assert.equal(memory.take('debts'),830);assert.equal(memory.take('debts'),undefined);assert.equal(memory.take('private-clients'),1450);
  memory.save('debts',500);memory.clear();assert.equal(memory.take('debts'),undefined);
 });
-test('actual shared bottom dock preserves six slots and no visible side navigation',()=>{
+test('actual shared bottom dock preserves seven slots and no visible side navigation',()=>{
  const css=readFileSync(new URL('../styles/v3-native-workspace.css',import.meta.url),'utf8');
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
  const bootstrap=readFileSync(new URL('../bootstrap.js',import.meta.url),'utf8');
  assert.match(css,/\.po-v3-bottom-shell>\.sidebar\{display:none!important\}/);
- assert.match(css,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+ assert.match(css,/grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
  assert.match(app,/app-layout po-v3-bottom-shell/);assert.match(bootstrap,/v3-native-workspace\.css/);
 });
 

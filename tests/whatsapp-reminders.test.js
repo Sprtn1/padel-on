@@ -113,3 +113,17 @@ test('Desktop PDF and reminders reuse a tab until closed',()=>{
  const before=tabs[0].location.href;openWhatsAppWeb(open);assert.equal(tabs.length,1);assert.equal(tabs[0].location.href,before);
  tabs[0].closed=true;openWhatsAppWeb(open);assert.equal(tabs.length,2);
 });
+
+test('Original reservation wording is preserved exactly in both languages',()=>{
+ const data={name:'Abeer',arabicName:'عبير',businessDate:'2026-12-19',start:'18:30',today:'2026-12-18'};
+ const en='Hi Abeer,\nJust a quick reminder about your reservation tomorrow (19 December 2026) at 6:30 PM.\nPlease make sure to confirm at least 6 hours before the session.\n\nKindly note that the full court fee will apply if you confirm but don’t show up.\n\nThanks for your understanding!\n— The Padel On Team 🎾';
+ const ar='مرحبًا عبير،\nتذكير سريع بموعد حجزك غدًا (19 كانون الأول 2026) في الساعة 6:30 مساءً.\nيرجى تأكيد الحجز قبل ٦ ساعات على الأقل من الموعد.\n\nيرجى ملاحظة أنه سيتم تطبيق رسوم الملعب كاملة في حال تم التأكيد دون الحضور.\n\nشكرًا لتفهمك!\n— فريق Padel On 🎾';
+ assert.equal(buildWhatsAppReminder(data),en+'\n\n'+ar);
+ assert.equal(buildWhatsAppReminder({...data,language:'en'}),en);
+ assert.equal(buildWhatsAppReminder({...data,language:'ar'}),ar);
+ assert.equal(buildWhatsAppReminder({...data,arabicName:'أبير'}),en+'\n\n'+ar.replace('عبير','أبير'));
+});
+test('Mobile PDF split spans the full ledger grid',()=>{
+ const css=readFileSync(new URL('../styles/operational-workspaces.css',import.meta.url),'utf8');
+ assert.match(css,/cafe-date-actions>\.cafe-pdf-split\{grid-column:1\/-1;display:grid;grid-template-columns:minmax\(0,1fr\) 44px/);
+});
