@@ -138,7 +138,7 @@ test('All Whish transactions are kept separate from the cash drawer',()=>{
  assert.equal(changed.walletBalance-sheet.walletBalance,20000);
 });
 
-test('Local PDF has exactly one letter-sized Arabic accounting sheet without uploads',async()=>{
+test('Local PDF preserves overflow in letter-sized continuation pages without uploads',async()=>{
  const prev=globalThis.document;
  const calls=[];
  // This tiny JPEG payload is only for mocking the canvas API in the PDF unit test.
@@ -153,17 +153,18 @@ test('Local PDF has exactly one letter-sized Arabic accounting sheet without upl
    return {getContext:()=>fakeContext,toDataURL:()=>mockJpeg,width:1346,height:1742};
   }};
   const x=sample();
-  // Even when details exceed the original page, no continuation pages are exported.
+  // All additional income entries must be rendered, even across pages.
   for(let i=0;i<95;i++)x.rows.push({entry_date:DAY,category:'other_income',name:'Extra '+i,amount_cents:100});
   const {pdf,pages}=makeArabicDailySheetPdf(x);
-  assert.equal(pages,1);
+  assert.ok(pages>1);
+  for(let i=0;i<95;i++)assert.ok(calls.some(label=>label==='Extra '+i||label.endsWith(' - Extra '+i)), 'Missing Extra '+i);
   assert.equal(pdf.type,'application/pdf');
   const data=Buffer.from(await pdf.arrayBuffer());
   const content=data.toString('latin1');
   assert.ok(content.startsWith('%PDF-1.4\n'));
   assert.ok(content.endsWith('%%EOF\n'));
   assert.match(content,/\/MediaBox \[0 0 612 792\]/);
-  assert.match(content,/\/Count 1/);
+  assert.ok(content.includes('/Count '+pages+' '));
   assert.match(content,/startxref\n\d+\n%%EOF/);
   assert.ok(calls.some(label=>label.includes('مبيعات في الصندوق')));
   assert.ok(calls.some(label=>label.includes('مجموع خروج صندوق وش')));
