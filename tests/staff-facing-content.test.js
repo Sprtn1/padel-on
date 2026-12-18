@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import * as whatsappExtensionModule from '../lib/whatsapp-extension.js';
 
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const cashbook=readFileSync(new URL('../lib/cafeteria-finances.js',import.meta.url),'utf8');
@@ -16,10 +17,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule',
   isolated+'\nreturn settingsPage();');
  return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>');
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule);
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
@@ -27,6 +28,8 @@ test('Staff Settings only show tools staff can use, not disabled administrator c
  assert.match(html,/Order Lists/);
  assert.match(html,/Order Counter/);
  assert.match(html,/Reem/);
+ assert.match(html,/Download Chrome extension/);
+ assert.match(html,/Download Firefox extension/);
  assert.doesNotMatch(html,/Team roster/);
  assert.doesNotMatch(html,/Manual weekly reset/);
  assert.doesNotMatch(html,/ADMIN COMMISSION DATA/);
@@ -42,6 +45,7 @@ test('Administrator Settings preserve the member, reset and account controls',()
  assert.match(html,/ADMIN CUSTOMER ACCOUNTS/);
  assert.match(html,/ADMIN SYNC DIAGNOSTICS/);
  assert.match(html,/Order Lists/);
+ assert.match(html,/WhatsApp Web extension/);
 });
 test('Reports and account help text avoid backend and migration jargon',()=>{
  assert.doesNotMatch(app,/Loading client data or migration required/);

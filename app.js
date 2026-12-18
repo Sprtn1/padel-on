@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, remindersModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, orderCounter, reemItems, cafeteriaFinanceModule, cafeteriaPaymentsModule, cafeteriaTodoModule, shiftHandoverModule, consignmentModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, tournamentModule, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, remindersModule, whatsappExtensionModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -49,7 +49,8 @@ const [
  import(`./lib/report-export.js?v=${assetVersion}`),
  import(`./lib/debt-reminders.js?v=${assetVersion}`),
  import(`./lib/cluba-usage.js?v=${assetVersion}`),
- import(`./lib/reminders-page.js?v=${assetVersion}`)
+ import(`./lib/reminders-page.js?v=${assetVersion}`),
+ import(`./lib/whatsapp-extension.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1735,8 +1736,8 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'');
- return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings());
+ return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
 // Slow unrelated team/report feeds should not hold the workspace behind a splash.
@@ -2673,6 +2674,12 @@ function exportFinance(){
  downloadCSV(rows,`padel-on-matchmaking-${slug}-${state.month}.csv`);
 }
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
+ if(act==='whatsapp-extension-test'){
+  if(state.tab!=='settings'||!canAccessTab('settings',state.staff?.role))throw Error('Settings access required.');
+  const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/');
+  if(!opening)throw Error('Install the extension and reload Padel On first.');
+  target.disabled=true;try{await opening;toast('WhatsApp Web extension connected.');}finally{if(target.isConnected)target.disabled=false;}return;
+ }
  if(act?.startsWith('reminders-')){if(state.tab!=='reminders'||!canAccessTab('reminders',state.staff?.role))throw Error('Authorized staff only.');await remindersPage.action(target);return;}
  if(act?.startsWith('cluba-')){await clubAAction(act,id);return;}
  if(act?.startsWith('tm-')){

@@ -1,0 +1,25 @@
+name: WhatsApp extension browser smoke
+on:
+  pull_request:
+    paths:
+      - 'extensions/whatsapp/**'
+      - 'downloads/padel-on-whatsapp-*.zip'
+      - 'lib/whatsapp-extension.js'
+      - 'scripts/whatsapp-extension-browser-smoke.mjs'
+      - '.github/workflows/whatsapp-extension-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chrome-extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: python3 extensions/whatsapp/build.py && git diff --exit-code -- downloads/
+      - run: node scripts/whatsapp-extension-browser-smoke.mjs
