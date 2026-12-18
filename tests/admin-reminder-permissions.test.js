@@ -33,7 +33,7 @@ test('New grants are opt-in, respect prerequisite permissions, and are checked b
  const start=app.indexOf('function staffPermission('),end=app.indexOf('function canAccessTab(',start);
  const evaluate=new Function('state',app.slice(start,end)+'return staffPermission');
  const allow=(page_permissions,key,role='staff',suspended=false)=>evaluate({staff:{role,page_permissions,suspended}})(key);
- for(const key of ['reminders_view']){
+ for(const key of ['reminders_view','private-clients_freeze']){
   assert.equal(allow({},key),false);
   assert.equal(allow({[key]:true},key),true);
   assert.equal(allow({[key]:true},key,'staff',true),false);
@@ -41,6 +41,7 @@ test('New grants are opt-in, respect prerequisite permissions, and are checked b
   assert.equal(allow({[key]:false},key),false);
  }
  assert.equal(allow({reminders_view:true,'court-timetable_view':false},'reminders_view'),false);
+ assert.equal(allow({'private-clients_freeze':true,'private-clients_view':false},'private-clients_freeze'),false);
  assert.equal(allow({},'cluba-usage_add'),true);
  assert.match(sql,/when p_permission='reminders_view' then coalesce\(\(p\.page_permissions->>'reminders_view'\)::boolean,false\)/);
  assert.match(sql,/alter policy manual_reminder_read[\s\S]*?using \(\(select public\.staff_has_permission\('reminders_view'\)\)\)/);
@@ -49,7 +50,7 @@ test('New grants are opt-in, respect prerequisite permissions, and are checked b
  assert.match(sql,/if not coalesce\(public\.staff_has_permission\('reminders_view'\),false\) then/);
  assert.match(sql,/not public\.is_admin\(\)/);
  const edge=readFileSync(new URL('../supabase/functions/staff-user-management/index.ts',import.meta.url),'utf8');
- assert.match(edge,/"reminders_view"/);assert.doesNotMatch(edge,/"private-clients_expire"/);
+ assert.match(edge,/"reminders_view"/);assert.doesNotMatch(edge,/"private-clients_expire"/);assert.match(edge,/"private-clients_freeze"/);
  assert.match(edge,/\.eq\("role","staff"\)\.eq\("is_owner",false\)/);
 });
 
