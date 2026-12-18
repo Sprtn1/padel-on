@@ -20,7 +20,8 @@ test('other pages highlight More without claiming a different current page',()=>
 });
 test('permission-denied shortcuts are disabled',()=>{
  const html=renderMobileDock('dashboard',icon,key=>key==='dashboard');
- assert.equal((html.match(/ disabled/g)||[]).length,5);
+ assert.equal((html.match(/ disabled/g)||[]).length,4);
+ assert.doesNotMatch(html,/data-tab="reminders"/);
 });
 
 test('ordering shortcuts obey permissions and mark the exact current route',()=>{
@@ -37,3 +38,12 @@ test('cafeteria debts is a direct shortcut with its own active position',()=>{
 });
 
 test('Reminders is directly accessible in the dock',()=>{assert.match(renderMobileDock('reminders',icon,()=>true),/data-tab="reminders" aria-label="Reminders" aria-current="page"/);});
+
+test('Staff dock removes Reminders entirely and aligns its six slots',()=>{
+ const html=renderMobileDock('settings',icon,key=>key!=='reminders');
+ assert.doesNotMatch(html,/data-tab="reminders"/);
+ assert.match(html,/data-dock-count="6" data-dock-index="5"/);
+ assert.equal((html.match(/class="(?:po-mobile-dock-item|mobile-menu-toggle po-mobile-dock-item)/g)||[]).length,6);
+ assert.match(html,/--po-dock-left:83\.33333333333333%/);
+ assert.match(renderMobileDock('reminders',icon,()=>true),/data-dock-count="7"/);
+});

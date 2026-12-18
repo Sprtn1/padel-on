@@ -140,3 +140,7 @@
 @media print{.po-v3-header-brand,.po-v3-bottom-shell .po-mobile-dock,.po-v3-bottom-shell .mobile-drawer{display:none!important}}
 
 html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item[data-tab="reminders"] span{font-size:clamp(8px,2vw,11px);letter-spacing:-.025em}
+
+/* Staff do not have the admin-only Reminders shortcut. Keep the active indicator aligned. */
+html[data-theme] .po-v3-bottom-shell .po-mobile-dock[data-dock-count="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-theme] .po-v3-bottom-shell .po-mobile-dock[data-dock-count="6"] .po-mobile-dock-indicator{width:calc(100% / 6 - 8px)}
