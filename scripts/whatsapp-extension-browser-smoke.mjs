@@ -92,7 +92,13 @@ try{
  const failed=await send('96181123456','Wrong recipient test');await wa.waitForURL(fallback);assert.equal(failed.mode,'fallback');assert.equal(failed.reason,'recipient-unverified');
  assert.equal(pages().length,1);assert.notEqual(await wa.evaluate(()=>window.sessionMarker),marker);assert.equal(draftEvents.length,eventCount);
  await wa.close();
- const opened=context.waitForEvent('page');await send('9613123456','Reopen after close');const newWa=await opened;
- await newWa.waitForURL('https://web.whatsapp.com/send?phone=9613123456&text=Reopen%20after%20close');assert.equal(pages().length,1);
+ const reopened=await send('9613123456','Reopen after close');assert.equal(reopened.mode,'new-tab');
+ // Chromium may report a just-created tab before its destination is committed,
+ // and can normalize URL escaping. Identify the page by decoded parameters.
+ const destination=p=>{try{const u=new URL(p.url());return u.origin==='https://web.whatsapp.com'&&u.pathname==='/send'&&u.searchParams.get('phone')==='9613123456'&&u.searchParams.get('text')==='Reopen after close';}catch{return false;}};
+ const end=Date.now()+15000;
+ while(!context.pages().some(destination)&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,100));
+ assert.ok(context.pages().some(destination),'Expected WhatsApp destination, got '+context.pages().map(p=>p.url()).join(', '));
+ assert.equal(pages().length,1);
  console.log('PASS real Chromium: direct in-page current/unsaved/named chats, multiline text, no refresh, no automatic Send; preserved draft and safe fallback.');
 }finally{await context?.close();await rm(temp,{recursive:true,force:true});}
