@@ -19,7 +19,7 @@ test('Messages use first name, actual start date/time, and English or Arabic tem
  assert.equal(reminderFirstName('Padel On / Guest booking'),'');
  assert.deepEqual(reminderBookingTime('2026-12-31','00:30:00'),{date:'2027-01-01',clock:'12:30 AM'});
  const data={businessDate:'2026-12-19',start:'18:30',name:'Jad',sport:'Padel'};
- assert.match(buildWhatsAppReminder({...data,today:'2026-12-18'}),/Hi Jad,[\s\S]*reservation tomorrow \(19 December 2026\) at 6:30 PM[\s\S]*مرحبًا جاد/);
+ assert.match(buildWhatsAppReminder({...data,today:'2026-12-18'}),/Hi Jad,[\s\S]*reservation tomorrow, 19 December 2026, at 6:30 PM[\s\S]*مرحبًا جاد/);
  assert.equal(buildWhatsAppReminder({...data,today:'2026-12-18',type:'private',coach:'Nazih Sonbol',language:'ar'}),'⏰ Reminder ⏰\n\nYou have a session with Coach Nazih Sonbol tomorrow (19 December 2026) at 6:30 PM.\nSee you on court! 🎾\n\n— The Padel On Team');
  assert.throws(()=>buildWhatsAppReminder({...data,type:'private'}),/coach/);
  assert.throws(()=>reminderBookingTime('2026-02-31','12:00'));
@@ -116,14 +116,16 @@ test('Desktop PDF and reminders reuse a tab until closed',()=>{
  tabs[0].closed=true;openWhatsAppWeb(open);assert.equal(tabs.length,2);
 });
 
-test('Original reservation wording is preserved exactly in both languages',()=>{
+test('Updated six-hour reservation policy is preserved exactly in both languages',()=>{
  const data={name:'Abeer',arabicName:'عبير',businessDate:'2026-12-19',start:'18:30',today:'2026-12-18'};
- const en='Hi Abeer,\nJust a quick reminder about your reservation tomorrow (19 December 2026) at 6:30 PM.\nPlease make sure to confirm at least 6 hours before the session.\n\nKindly note that the full court fee will apply if you confirm but don’t show up.\n\nThanks for your understanding!\n— The Padel On Team 🎾';
- const ar='مرحبًا عبير،\nتذكير سريع بموعد حجزك غدًا (19 كانون الأول 2026) في الساعة 6:30 مساءً.\nيرجى تأكيد الحجز قبل ٦ ساعات على الأقل من الموعد.\n\nيرجى ملاحظة أنه سيتم تطبيق رسوم الملعب كاملة في حال تم التأكيد دون الحضور.\n\nشكرًا لتفهمك!\n— فريق Padel On 🎾';
- assert.equal(buildWhatsAppReminder(data),en+'\n\n'+ar);
+ const en="Hi Abeer,\n\nJust a friendly reminder of your reservation tomorrow, 19 December 2026, at 6:30 PM.\n\nPlease make sure to confirm your booking at least 6 hours before the scheduled session.\n\nKindly note that once confirmed, the full court fee will be charged if you fail to show up or cancel your reservation less than 6 hours before the session.\n\nThank you for your understanding and cooperation!\n\n— The Padel On Team 🎾";
+ const ar="مرحبًا عبير،\n\nنود تذكيرك بموعد حجزك غدًا، 19 كانون الأول 2026، الساعة 6:30 مساءً.\n\nيرجى التأكد من تأكيد الحجز قبل 6 ساعات على الأقل من موعد الجلسة.\n\nيرجى العلم أنه بعد تأكيد الحجز، سيتم استيفاء رسوم الملعب كاملةً في حال عدم الحضور أو إلغاء الحجز قبل أقل من 6 ساعات من موعد الجلسة.\n\nشكرًا لتفهمك وتعاونك!\n\n— فريق Padel On 🎾";
+ assert.equal(buildWhatsAppReminder(data),en+'\n\n---\n\n'+ar);
  assert.equal(buildWhatsAppReminder({...data,language:'en'}),en);
  assert.equal(buildWhatsAppReminder({...data,language:'ar'}),ar);
- assert.equal(buildWhatsAppReminder({...data,arabicName:'أبير'}),en+'\n\n'+ar.replace('عبير','أبير'));
+ assert.equal(buildWhatsAppReminder({...data,arabicName:'أبير'}),en+'\n\n---\n\n'+ar.replace('عبير','أبير'));
+ assert.equal(buildWhatsAppReminder({...data,today:'2026-12-19',language:'en'}),en.replace('tomorrow','today'));
+ assert.equal(buildWhatsAppReminder({...data,today:'2026-12-19',language:'ar'}),ar.replace('غدًا','اليوم'));
 });
 test('Mobile PDF split spans the full ledger grid',()=>{
  const css=readFileSync(new URL('../styles/operational-workspaces.css',import.meta.url),'utf8');
