@@ -95,3 +95,12 @@ test('Restricted coach directory is not fetched, and private draft cannot send',
  const data={type:'private',coach:'Nazih Sonbol'};
  await assert.rejects(page.action({dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})}),/Select an active coach/);
 });
+
+test('A failed extension handoff never enables Mark as sent',async()=>{
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),listAll:async()=>[booking]},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},openDraft:()=>Promise.reject(Error('Extension unavailable'))});
+ await page.load();await page.action({dataset:{action:'reminders-open',id:booking.id}});
+ const data={type:'reservation',language:'both',name:'Jad',arabicName:'جاد',phone:'03 123 456',coach:'',preview:buildWhatsAppReminder({name:'Jad',businessDate:day,start:'18:00',sport:'Padel'})};
+ await assert.rejects(page.action({dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})}),/Extension unavailable/);
+ assert.doesNotMatch(page.page(),/data-action="reminders-confirm"/);
+ await assert.rejects(page.action({dataset:{action:'reminders-confirm'}}),/Send the draft/);
+});

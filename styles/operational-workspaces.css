@@ -82,3 +82,5 @@ html[data-theme] .workspace .ck-whatsapp-reminder [hidden]{display:none!importan
 html[data-theme] .workspace .reminders-composer-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 html[data-theme] .workspace .ck-whatsapp-reminder .btn{min-height:44px;border-radius:12px}
 @media(max-width:830px){html[data-theme] .workspace .ck-whatsapp-reminder{padding:14px;gap:12px}html[data-theme] .workspace .ck-whatsapp-reminder label{grid-column:1/-1}}
+
+.po-extension-steps{margin:14px 0 18px;padding-inline-start:22px;line-height:1.65;overflow-wrap:anywhere;font-size:13px}.po-extension-steps li+li{margin-top:6px}.po-extension-steps code{white-space:normal;overflow-wrap:anywhere}#po-settings-whatsapp .order-list-option .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}#po-settings-whatsapp .order-list-options{margin-bottom:16px}
