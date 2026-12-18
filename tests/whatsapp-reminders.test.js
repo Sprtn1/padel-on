@@ -127,3 +127,5 @@ test('Mobile PDF split spans the full ledger grid',()=>{
  const css=readFileSync(new URL('../styles/operational-workspaces.css',import.meta.url),'utf8');
  assert.match(css,/cafe-date-actions>\.cafe-pdf-split\{grid-column:1\/-1;display:grid;grid-template-columns:minmax\(0,1fr\) 44px/);
 });
+
+test('Desktop opens a stable named WhatsApp target',()=>{const calls=[];const open=(...args)=>{calls.push(args);return {location:{},closed:false};};openWhatsAppDraft('71123456','Test',open,{web:true});assert.deepEqual(calls,[['about:blank','padel-on-whatsapp-web']]);});
