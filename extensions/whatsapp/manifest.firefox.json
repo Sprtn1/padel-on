@@ -1,15 +1,41 @@
 {
   "manifest_version": 3,
   "name": "Padel On WhatsApp Tab Helper",
-  "version": "1.0.0",
-  "description": "Reuse the existing WhatsApp Web tab for Padel On reminders and PDF sharing.",
+  "version": "1.1.0",
+  "description": "Prepare reminders inside the existing WhatsApp Web tab when the recipient can be verified.",
   "incognito": "not_allowed",
-  "host_permissions": ["https://web.whatsapp.com/*"],
-  "content_scripts": [
-    {"matches": ["https://padelon.publicvm.com/*"], "js": ["content.js"], "run_at": "document_idle"}
+  "host_permissions": [
+    "https://web.whatsapp.com/*"
   ],
-  "background": {"scripts": ["background.js"]},
+  "content_scripts": [
+    {
+      "matches": [
+        "https://padelon.publicvm.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "whatsapp-page.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
   "browser_specific_settings": {
-    "gecko": {"id": "whatsapp-helper@padelon.publicvm.com", "strict_min_version": "128.0"}
+    "gecko": {
+      "id": "whatsapp-helper@padelon.publicvm.com",
+      "strict_min_version": "128.0"
+    }
   }
 }

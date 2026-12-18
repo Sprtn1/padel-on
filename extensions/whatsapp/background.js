@@ -1,5 +1,5 @@
 // Shared Manifest V3 background: Chrome service worker / Firefox background script.
-// No chat DOM access, automatic sending, stored messages, or broad tabs permission.
+// No chat history access, automatic sending, stored messages, or broad tabs permission.
 (() => {
  'use strict';
  const api = globalThis.browser || globalThis.chrome;
@@ -40,12 +40,23 @@
   const existing = tabs[0];
   let tab;
   if (existing) {
-   // PDF sharing only focuses the existing page; never reload an open conversation.
-   tab = await api.tabs.update(existing.id, url === WA + '/' ? {active:true} : {active:true,url});
+   // Focus first, without changing the loaded page. For a reminder, try the
+   // visible WhatsApp UI; navigate only if the recipient cannot be verified.
+   tab = await api.tabs.update(existing.id,{active:true});
+   if(Number.isInteger(tab?.windowId)&&tab.windowId!==source.windowId)await api.windows.update(tab.windowId,{focused:true});
+   if(url!==WA+'/'){
+    const p=new URL(url).searchParams;
+    let result;const expiresAt=Date.now()+8000;
+    try{result=await api.tabs.sendMessage(existing.id,{kind:'padel-on-whatsapp-prepare-v2',phone:p.get('phone'),text:p.get('text'),expiresAt},{frameId:0});}catch{}
+    if(result?.status==='prepared')return {ok:true,reused:true,mode:'in-page'};
+    if(result?.status==='blocked')return {ok:false,reason:result.reason==='draft'?'draft':'partial'};
+    if(Date.now()>expiresAt+2500)return {ok:false,error:'WhatsApp took too long to respond.'};
+    tab=await api.tabs.update(existing.id,{active:true,url});
+   }
   } else {
    tab = await api.tabs.create({windowId:source.windowId, active:true, url});
   }
-  if (Number.isInteger(tab?.windowId) && tab.windowId !== source.windowId)
+  if (!existing && Number.isInteger(tab?.windowId) && tab.windowId !== source.windowId)
    await api.windows.update(tab.windowId,{focused:true});
   return {ok:true,reused:!!existing};
  }
