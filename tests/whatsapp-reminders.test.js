@@ -51,6 +51,8 @@ test('Saved reservation drawer opens and sends a reviewed draft without any API 
  assert.match(scheduler.dialog(),/name="wa_phone"[^>]*value="03 123 456"/);
  assert.match(scheduler.dialog(),/name="wa_name"[^>]*value="Jad"/);
  assert.match(scheduler.dialog(),/Open WhatsApp/);
+ assert.match(scheduler.dialog(),/<option value="both" selected>/);
+ assert.match(scheduler.dialog(),/name="wa_arabic"[^>]*value="جاد"/);
  const data={wa_type:'reservation',wa_language:'both',wa_name:'Jad',wa_arabic:'جاد',wa_phone:'03 123 456',wa_coach:'',wa_preview:buildWhatsAppReminder({type:'reservation',name:'Jad',sport:'Padel',businessDate:'2026-12-18',start:'18:30'})};
  const panel={querySelector:selector=>({value:data[selector.match(/name="([^"]+)"/)[1]]})};
  const target={dataset:{action:'cafe-schedule-reminder-send'},closest:()=>panel};

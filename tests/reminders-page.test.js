@@ -24,7 +24,7 @@ test('Only a two-day projected read; opening a draft never writes; explicit conf
  assert.match(page.page(),/Today/);assert.match(page.page(),/Tomorrow/);
  await page.action({dataset:{action:'reminders-open',id:'abc'}});
  assert.equal(calls.length,1);
- assert.match(page.page(),/03 123 456/);
+ assert.match(page.page(),/03 123 456/);assert.match(page.page(),/<option value="both" selected>/);assert.match(page.page(),/مرحبًا جاد/);
  await assert.rejects(page.action({dataset:{action:'reminders-confirm'}}),/Send the draft/);
  const data={type:'reservation',language:'both',name:'Jad',arabicName:'جاد',phone:'03 123 456',coach:'',preview:buildWhatsAppReminder({name:'Jad',businessDate:day,start:'18:00',sport:'Padel'})};
  await page.action({dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})});
