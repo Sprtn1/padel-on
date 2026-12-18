@@ -225,30 +225,18 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
  exportArabicPdf:(data,preview)=>arabicDailyPdf.previewArabicDailySheet(data,preview),
+ prepareArabicPdf:arabicDailyPdf.makeArabicDailySheetPdf,
+ makeArabicShareFile:arabicDailyPdf.arabicPdfShareFile,canShareArabicPdf:arabicDailyPdf.canShareArabicPdf,shareArabicPdf:arabicDailyPdf.shareArabicPdfFile,downloadArabicPdf:arabicDailyPdf.downloadArabicPdfBlob,
  renderShiftHandover:(day,editable)=>shiftHandover.page(day,editable),
  onShiftDateChanged:day=>{void shiftHandover.load(day)},
  isFinancePage:()=>state.tab==='cafeteria-finances',
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
+ reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{clients:[],coaches:[]},
  openBookingInCourts:async(id,sport,day)=>{
   if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
   await navigateToTab('court-timetable');
   if(state.tab==='court-timetable')await cafeteriaFinances.openSearchReservation(id,sport,day);
- },
- sendArabicPdf:async data=>{
-  // The same PDF bytes are downloaded and uploaded once; no Supabase Storage.
-  const {pdf,pages}=arabicDailyPdf.makeArabicDailySheetPdf(data);
-  arabicDailyPdf.downloadArabicPdfBlob(pdf,data.date);
-  const form=new FormData();
-  form.append('date',data.date);
-  form.append('pdf',pdf,'padel-on-daily-sheet-'+data.date+'.pdf');
-  try{
-   const result=await api.functionUpload('send-arabic-pdf-whatsapp',form);
-   if(result?.accepted!==true)throw Error('WhatsApp did not accept the message.');
-   return {pages,messageId:result.messageId};
-  }catch(err){
-   throw Error('PDF downloaded locally, but WhatsApp did not send: '+(err?.message||'Please check the WhatsApp integration.'));
-  }
  }
 });
 const cafeteriaTodo=cafeteriaTodoModule.createCafeteriaTodo({
@@ -401,6 +389,7 @@ async function navigateToTab(tab){
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  if(tab==='logs'&&state.tab!==tab)resetLogsWorkspace();
  if(tab==='cluba-usage'&&state.tab!==tab)resetClubAUsage();
+ if(state.tab==='cafeteria-finances'&&tab!==state.tab)cafeteriaFinances.cancelPdfShare();
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
