@@ -326,7 +326,7 @@ test('PDF paints opening cash headers and only the prescribed bottom closing-cas
  }finally{globalThis.document=save;}
 });
 
-test('Whish overflowing groups remain in prepared data without creating extra PDF pages',async()=>{
+test('Whish overflowing groups remain in prepared data and render on a continuation page',async()=>{
  const sheetInput=sample();
  sheetInput.whishRows.push(
   {entry_date:DAY,entry_type:'deposit',name:'Goods Sold',amount_cents:300},
@@ -347,7 +347,10 @@ test('Whish overflowing groups remain in prepared data without creating extra PD
    getContext:()=>ctx,toDataURL:()=>'data:image/jpeg;base64,/9j/2Q==',width:1346,height:1742
   })};
   const {pages}=makeArabicDailySheetPdf(sheetInput);
-  assert.equal(pages,1);
+  assert.equal(pages,2);
+  assert.ok(labels.some(v=>v.startsWith('تابع القيد:')));
+  for(const row of [...sheet.whishIn.slice(5),...sheet.whishOut.slice(4)])
+   assert.ok(labels.some(v=>v.endsWith(' - '+row.name)), 'Overflow group must be printed: '+row.name);
   assert.ok(!labels.some(v=>v==='تفاصيل القيود النقدية'));
   assert.ok(!labels.some(v=>v==='تفاصيل صندوق وش'));
  }finally{globalThis.document=prev}
