@@ -59,3 +59,14 @@
 @media screen and (prefers-reduced-motion:no-preference) {
  .po-schedule-agenda-row,.po-ledger-shortcuts button,.po-account-view-switch button {transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
 }
+
+/* The PDF split action spans the full mobile ledger grid. */
+@media screen and (max-width:830px){
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions>.cafe-pdf-split{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 44px;width:100%;min-width:0;max-width:100%;gap:0}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-pdf-split>.btn{width:100%;min-width:0;min-height:44px;margin:0;white-space:normal;justify-content:center;align-items:center}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-pdf-split>.btn:first-child{padding:10px 12px;border-top-right-radius:0;border-bottom-right-radius:0}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-pdf-split>.cafe-pdf-menu-toggle{padding:0;border-top-left-radius:0;border-bottom-left-radius:0}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions>input{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+}
+.ck-whatsapp-reminder [hidden]{display:none!important}
+.ck-whatsapp-reminder textarea{max-width:100%;min-width:0;resize:vertical}

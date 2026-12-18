@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {normalizeWhatsAppPhone,reminderBookingTime,reminderFirstName,buildWhatsAppReminder,whatsappClickToChatUrl,openWhatsAppDraft} from '../lib/whatsapp-reminders.js';
+import {normalizeWhatsAppPhone,reminderBookingTime,reminderFirstName,buildWhatsAppReminder,whatsappClickToChatUrl,openWhatsAppDraft,openWhatsAppWeb} from '../lib/whatsapp-reminders.js';
 import {createCourtScheduler} from '../lib/court-scheduler-ui.js';
 
 test('Lebanese local, international and formatted numbers resolve to WhatsApp digits',()=>{
@@ -19,8 +19,8 @@ test('Messages use first name, actual start date/time, and English or Arabic tem
  assert.equal(reminderFirstName('Padel On / Guest booking'),'');
  assert.deepEqual(reminderBookingTime('2026-12-31','00:30:00'),{date:'2027-01-01',clock:'12:30 AM'});
  const data={businessDate:'2026-12-19',start:'18:30',name:'Jad',sport:'Padel'};
- assert.match(buildWhatsAppReminder(data),/Hello Jad,[\s\S]*Padel reservation on 2026-12-19 at 6:30 PM/);
- assert.match(buildWhatsAppReminder({...data,type:'private',coach:'Nazih Sonbol',language:'ar'}),/مرحبا Jad،[\s\S]*Nazih Sonbol[\s\S]*2026-12-19/);
+ assert.match(buildWhatsAppReminder({...data,today:'2026-12-18'}),/Hi Jad,[\s\S]*reservation tomorrow \(19 December 2026\) at 6:30 PM[\s\S]*مرحبًا جاد/);
+ assert.equal(buildWhatsAppReminder({...data,today:'2026-12-18',type:'private',coach:'Nazih Sonbol',language:'ar'}),'⏰ Reminder ⏰\n\nYou have a session with Coach Nazih Sonbol tomorrow (19 December 2026) at 6:30 PM.\nSee you on court! 🎾\n\n— The Padel On Team');
  assert.throws(()=>buildWhatsAppReminder({...data,type:'private'}),/coach/);
  assert.throws(()=>reminderBookingTime('2026-02-31','12:00'));
 });
@@ -32,7 +32,7 @@ test('Official wa.me URL encodes the complete Arabic preview; opening does not s
  assert.equal(url.pathname,'/96171123456');
  assert.equal(url.searchParams.get('text'),message);
  const tab={opener:{},location:{}},calls=[];
- const opened=openWhatsAppDraft('71 123 456',message,(...args)=>{calls.push(args);return tab;});
+ const opened=openWhatsAppDraft('71 123 456',message,(...args)=>{calls.push(args);return tab;},{web:false});
  assert.deepEqual(calls,[['about:blank','_blank']]);
  assert.equal(tab.opener,null);
  assert.equal(tab.location.href,opened);
@@ -51,7 +51,7 @@ test('Saved reservation drawer opens and sends a reviewed draft without any API 
  assert.match(scheduler.dialog(),/name="wa_phone"[^>]*value="03 123 456"/);
  assert.match(scheduler.dialog(),/name="wa_name"[^>]*value="Jad"/);
  assert.match(scheduler.dialog(),/Open WhatsApp/);
- const data={wa_type:'reservation',wa_language:'en',wa_name:'Jad',wa_phone:'03 123 456',wa_coach:'',wa_preview:buildWhatsAppReminder({type:'reservation',name:'Jad',sport:'Padel',businessDate:'2026-12-18',start:'18:30'})};
+ const data={wa_type:'reservation',wa_language:'both',wa_name:'Jad',wa_arabic:'جاد',wa_phone:'03 123 456',wa_coach:'',wa_preview:buildWhatsAppReminder({type:'reservation',name:'Jad',sport:'Padel',businessDate:'2026-12-18',start:'18:30'})};
  const panel={querySelector:selector=>({value:data[selector.match(/name="([^"]+)"/)[1]]})};
  const target={dataset:{action:'cafe-schedule-reminder-send'},closest:()=>panel};
  const original=globalThis.open,tab={location:{}};
@@ -88,7 +88,7 @@ test('Private reminders use already-loaded account and coach data without fetchi
  assert.match(html,/<option value="private" selected>/);
  assert.match(html,/name="wa_coach"[^>]+value="Nazih Sonbol"/);
  assert.match(html,/name="wa_phone"[^>]+value="71 123 456"/);
- assert.match(html,/private training session with Coach Nazih Sonbol/);
+ assert.match(html,/You have a session with Coach Nazih Sonbol/);
  assert.deepEqual(calls,before);
 });
 
@@ -101,4 +101,13 @@ test('PC opens WhatsApp Web directly; mobile still uses click-to-chat',()=>{
   assert.equal(web?url.searchParams.get('phone'):url.pathname.slice(1),'96171123456');
   assert.equal(url.searchParams.get('text'),message);
  }
+});
+
+test('Desktop PDF and reminders reuse a tab until closed',()=>{
+ const tabs=[];const open=()=>{const t={location:{},closed:false,focus(){}};tabs.push(t);return t;};
+ openWhatsAppDraft('71 123 456','First',open,{web:true});
+ openWhatsAppDraft('03 123 456','Second',open,{web:true});
+ assert.equal(tabs.length,1);assert.equal(new URL(tabs[0].location.href).searchParams.get('text'),'Second');
+ const before=tabs[0].location.href;openWhatsAppWeb(open);assert.equal(tabs.length,1);assert.equal(tabs[0].location.href,before);
+ tabs[0].closed=true;openWhatsAppWeb(open);assert.equal(tabs.length,2);
 });
