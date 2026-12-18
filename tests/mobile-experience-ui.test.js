@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {renderNavigation} from '../lib/navigation.js';
 const src=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 test('Mobile drawer replaces the scrolling bottom bar and retains role-filtered navigation',()=>{
- const app=src('../app.js'),styles=src('../styles/mobile-experience.css'),nav=src('../lib/navigation.js');
+ const app=src('../app.js'),styles=src('../styles/mobile-experience.css');
  assert.match(app,/id="mobile-drawer"/);
  assert.match(app,/navMarkup\(false,'drawer'\)/);
  assert.match(app,/data-action="mobile-menu-toggle"/);
  assert.match(app,/if\(mobileMenuOpen\)setMobileMenuOpen\(false/);
- assert.match(nav,/isAdmin\|\|!\['cafeteria-payments','users','logs','reminders'\]\.includes\(key\)/);
+ for(const grant of [false,true]){
+  const drawer=renderNavigation('court-timetable',()=>'',false,false,'drawer',()=>true,grant);
+  assert.match(drawer,/data-tab="court-timetable"/);
+  assert.doesNotMatch(drawer,/data-tab="(?:cafeteria-payments|users|logs)"/);
+  assert.equal(drawer.includes('data-tab="reminders"'),grant);
+ }
  assert.match(styles,/\.mobile-bar\{display:none!important\}/);
  assert.match(styles,/safe-area-inset-bottom/);
  assert.match(styles,/width:44px;height:44px/);
