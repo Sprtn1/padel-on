@@ -21,9 +21,9 @@ test('Reminders route is admin-only, two days are sorted, blocked/cancelled/reco
 });
 test('Only a two-day projected read; opening a draft never writes; explicit confirmation updates shared status',async()=>{
  const calls=[],opened=[],saved=[];
- const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),listAll:async(...args)=>{calls.push(args);return [{...booking},{...booking,id:'tomorrow',business_date:tomorrow}]}},today:()=>day,addDays,heading:(a,b,c,d)=>b+d,icon:()=>'',allowed:()=>true,rerender:()=>{},openDraft:(...args)=>opened.push(args),confirm:async(api,row)=>{saved.push(row.id);return sent;}});
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),invalidateReadCache:()=>assert.fail('Reminder load must not evict shared caches'),listAll:async(...args)=>{calls.push(args);return [{...booking},{...booking,id:'tomorrow',business_date:tomorrow}]}},today:()=>day,addDays,heading:(a,b,c,d)=>b+d,icon:()=>'',allowed:()=>true,rerender:()=>{},openDraft:(...args)=>opened.push(args),confirm:async(api,row)=>{saved.push(row.id);return sent;}});
  assert.equal(calls.length,0);await page.load();
- assert.equal(calls.length,1);assert.match(calls[0][1],/2026-12-18,2026-12-19/);assert.equal(calls[0][2].select,REMINDER_PROJECTION);
+ assert.equal(calls.length,1);assert.match(calls[0][1],/2026-12-18,2026-12-19/);assert.equal(calls[0][2].select,REMINDER_PROJECTION);assert.equal(calls[0][2].cache,false);
  assert.match(page.page(),/Today/);assert.match(page.page(),/Tomorrow/);
  await page.action({dataset:{action:'reminders-open',id:'abc'}});
  assert.equal(calls.length,1);
