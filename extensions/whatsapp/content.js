@@ -18,7 +18,7 @@
    result = {ok:false,error:'The WhatsApp extension is unavailable. Reload Padel On and try again.'};
   }
   window.postMessage({channel:CHANNEL,direction:'response',id:data.id,
-   ok:result?.ok === true,reused:result?.reused === true,reason:result?.reason,error:result?.ok ? undefined : (result?.error || 'Could not open WhatsApp Web.')},APP);
+   ok:result?.ok === true,reused:result?.reused === true,mode:result?.mode,reason:result?.reason,error:result?.ok ? undefined : (result?.error || 'Could not open WhatsApp Web.')},APP);
  });
- document.documentElement.setAttribute('data-padel-on-whatsapp-extension','2');
+ document.documentElement.setAttribute('data-padel-on-whatsapp-extension','3');
 })();
