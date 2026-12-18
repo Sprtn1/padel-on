@@ -49,3 +49,49 @@ test('Desktop preference and explicit Web landing page',()=>{
  assert.equal(prefersWhatsAppWeb({userAgent:'Safari',platform:'MacIntel',maxTouchPoints:5}),false);
  const tab={location:{}};assert.equal(openWhatsAppWeb(()=>tab),'https://web.whatsapp.com/');assert.equal(tab.location.href,'https://web.whatsapp.com/');
 });
+
+const activeCoaches=[{id:'z',name:'Nazih Sonbol',active:true,category:'B'},{id:'a',name:'Rami Alayli',active:true,category:'A'},{id:'old',name:'Inactive Coach',active:false}];
+const coachPanel=()=>{const fields=new Map();return {querySelector:s=>{if(!fields.has(s))fields.set(s,{setAttribute(){}});return fields.get(s);}};};
+test('Reminders page uses full cached active coach directory and preselects the linked coach',async()=>{
+ const calls=[],row={...booking,booking_type:'private_training',private_coach_id:'z',private_client_id:'c'};
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),listAll:async(table)=>{calls.push(table);return [row];}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,privateAllowed:()=>true,cachedContacts:()=>({coaches:activeCoaches,clients:[{id:'c',name:'Jad Example',contact:'03 123 456'}]}),rerender:()=>{}});
+ await page.load();await page.action({dataset:{action:'reminders-open',id:row.id}});
+ assert.deepEqual(calls,['padel_court_reservations']);
+ assert.match(page.page(),/<select name="coach">[\s\S]*<option value="Nazih Sonbol" selected>Nazih Sonbol · B/);
+ assert.match(page.page(),/<option value="Rami Alayli">/);
+ assert.doesNotMatch(page.page(),/Inactive Coach|<input name="coach"/);
+ assert.match(page.page(),/You have a session with Coach Nazih Sonbol/);
+ const panel=coachPanel();
+ page.input({name:'coach',value:'Rami Alayli',closest:()=>panel});
+ assert.match(panel.querySelector('[name="preview"]').value,/Coach Rami Alayli/);
+ assert.doesNotMatch(panel.querySelector('[name="preview"]').value,/Coach Nazih Sonbol/);
+});
+test('Changing a reservation to private fetches only active coach projection; rejects non-directory names',async()=>{
+ const calls=[],opened=[],row={...booking};
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),listAll:async(...args)=>{calls.push(args);return args[0]==='private_coaches'?activeCoaches:[row];}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,privateAllowed:()=>true,rerender:()=>{},openDraft:(...args)=>opened.push(args)});
+ await page.load();await page.action({dataset:{action:'reminders-open',id:row.id}});
+ assert.equal(calls.length,1);
+ const panel=coachPanel(),change={name:'type',value:'private',closest:()=>panel};
+ page.input(change);page.input(change);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls[1],['private_coaches','active=eq.true&order=name.asc',{select:'id,name,active,category'}]);
+ assert.equal(calls.length,2);
+ assert.match(page.page(),/<select name="coach"><option value="" selected>Select a coach/);
+ assert.match(page.page(),/<option value="Nazih Sonbol">/);
+ page.input({name:'type',value:'reservation',closest:()=>panel});page.input(change);
+ assert.equal(calls.length,2);
+ const data={type:'private',language:'both',name:'Jad',arabicName:'جاد',phone:'03 123 456',coach:'Unknown Coach',preview:'Fake'};
+ const send={dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})};
+ await assert.rejects(page.action(send),/Select an active coach/);assert.equal(opened.length,0);
+ data.coach='Nazih Sonbol';data.preview=buildWhatsAppReminder({...data,businessDate:day,start:'18:00'});
+ await page.action(send);assert.equal(opened.length,1);assert.match(opened[0][1],/Coach Nazih Sonbol/);
+});
+test('Restricted coach directory is not fetched, and private draft cannot send',async()=>{
+ const calls=[],row={...booking,booking_type:'private_training',private_coach_id:'z'};
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'test'}),listAll:async table=>{calls.push(table);return [row];}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,privateAllowed:()=>false,rerender:()=>{}});
+ await page.load();await page.action({dataset:{action:'reminders-open',id:row.id}});
+ assert.deepEqual(calls,['padel_court_reservations']);
+ assert.match(page.page(),/<select name="coach" disabled><option value="" selected>Coach directory unavailable/);
+ const data={type:'private',coach:'Nazih Sonbol'};
+ await assert.rejects(page.action({dataset:{action:'reminders-send'},closest:()=>({querySelector:s=>({value:data[s.match(/name="([^"]+)"/)[1]]})})}),/Select an active coach/);
+});
