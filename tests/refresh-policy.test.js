@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import * as refreshPolicy from '../lib/refresh-policy.js';
 import {STAFF_SYNC_IDLE_MS,isStaffSyncActive,staffRefreshFeedIndexes} from '../lib/refresh-policy.js';
 
 test('Visible online tabs stay live without focus or recent input',()=>{
@@ -25,11 +26,13 @@ function mockAllPageClock(){
   api:{configured:true,getSession:()=>token?{access_token:'staff-session'}:null},
   state,document,Date:{now:()=>clock.value},
   staffSyncIsActive:()=>!document.hidden,
-  refreshPolicy:{staffRefreshFeedIndexes},
+  refreshPolicy,
+  initialSharedDataReady:true,completeDashboardAccess:()=>true,
+  dashboardAgendaStore:{load:record('agenda')},
   idleExpired:()=>false,
   canAutoRender:()=>canPaint&&!editing,
   loadData:record('shared'),
-  cafeteriaFinances:{schedulerLoad:record('timetable'),load:record('cafeteria'),getDate:()=> '2026-10-25'},
+  cafeteriaFinances:{schedulerLoad:record('timetable'),load:record('cafeteria'),refreshMatchpointStatus:record('matchpoint-status'),getDate:()=> '2026-10-25'},
   shiftHandover:{load:record('shift-cash')},
   cafeteriaPayments:{load:record('payables')},
   cafeteriaTodo:{load:record('todo')},
@@ -132,9 +135,9 @@ test('Parallel refresh starts other page reads even when shared data is slow',as
  m.state.tab='dashboard';
  const work=m.controller.run();
  await new Promise(resolve=>setImmediate(resolve));
- assert.ok(m.seen.some(([name])=>name==='cafeteria'),
+ assert.ok(m.seen.some(([name])=>name==='agenda'),
   'Independent pages must not wait for the shared tables to finish');
- assert.ok(!m.seen.some(([name])=>name==='tournament'));
+ assert.ok(!m.seen.some(([name])=>['tournament','cafeteria','shift-cash'].includes(name)));
  release();
  assert.equal(await work,true);
  assert.ok(m.seen.some(([name])=>name==='render'));
@@ -168,7 +171,7 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  const doc={hidden:false,addEventListener:listen};
  const args={
   Date:{now:()=>now},window:win,document:doc,navigator:{onLine:true},
-  setInterval:fn=>tickers.push(fn),refreshPolicy:{isStaffSyncActive,affectsMatchmakingHistory:()=>false,needsMatchmakingHistory:()=>false},
+  setInterval:fn=>tickers.push(fn),refreshPolicy:{...refreshPolicy,affectsMatchmakingHistory:()=>false,needsMatchmakingHistory:()=>false},
   markMatchHistoryDirty(){} ,updateSyncIndicator(){} ,
   revisionModule:{createRevisionTracker:()=>{let initial=true;return {reset(){initial=true},reconcile(){const changed=initial;initial=false;return {changed,tables:null}},event:table=>({changed:true,tables:[table]})}}},
   staffRealtimeModule:{createStaffRealtime:options=>{
@@ -201,4 +204,13 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  await tick(700001);assert.equal(count('version'),2);assert.equal(count('disconnect'),1);
  doc.hidden=false;listeners.get('visibilitychange')();await tick(700501);await tick(701001);
  assert.equal(count('version'),3);assert.equal(count('read'),2);
+});
+
+
+test('Routine MatchPoint sync status only reads its status on the active court page',async()=>{
+ const m=mockAllPageClock();m.state.tab='dashboard';
+ assert.equal(await m.controller.run(['matchpoint_sync_status','audit_logs']),true);
+ assert.deepEqual(m.seen,[]);m.state.tab='cafeteria-finances';
+ assert.equal(await m.controller.run(['matchpoint_sync_status']),true);
+ assert.deepEqual(m.seen.map(x=>x[0]),['matchpoint-status','render']);
 });
