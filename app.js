@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -48,7 +48,9 @@ const [
  import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
  import(`./lib/financial-integrity.js?v=20261219-phase4b`),
  import(`./lib/reminder-templates.js?v=20261219-reminder-format2`),
- import(`./lib/reminder-name-memory.js?v=${assetVersion}`)
+ import(`./lib/reminder-name-memory.js?v=${assetVersion}`),
+ import(`./lib/report-analytics.js?v=${assetVersion}`),
+ import(`./lib/court-occupancy.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -73,6 +75,7 @@ function canAccessTab(tab,role){return baseCanAccessTab(tab,role,staffPermission
 function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
 function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role,staffPermission('reminders_view'));return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
 function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
+function courtOccupancyAccess(){return ['reports','court-timetable','cafeteria-finances'].every(page=>staffPermission(page+'_view'));}
 function completeDashboardAccess(){return ['dashboard','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
 const {sevenDayActivity} = activityModule;
 const {getDebtDayEntries,summarizeDebtDay} = debtDailyModule;
@@ -432,6 +435,7 @@ async function navigateToTab(tab){
  if(tab==='cluba-usage'&&state.tab!==tab)resetClubAUsage();
  if(state.tab==='cafeteria-finances'&&tab!==state.tab)cafeteriaFinances.cancelPdfShare();
  if(tab!==state.tab&&(tab==='reminders'||state.tab==='reminders'))remindersPage.reset();
+ if(tab!==state.tab&&state.tab==='reports')courtOccupancy.reset();
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -951,6 +955,32 @@ async function loadHistoryWeek(newWeek){
  catch(e){if(seq===historySeq)toast('Could not load week: '+e.message,true)}
  finally{if(seq===historySeq){state.historyLoading=false;render()}}
 }
+const courtOccupancy=courtOccupancyModule.createCourtOccupancy({
+ api,today,canRead:()=>state.tab==='reports'&&courtOccupancyAccess(),
+ owner:()=>api.getSession()?.user?.id,render
+});
+function occupancyReportPage(snapshot){
+ const {from,to,sport,loading,error,result}=snapshot;
+ const disabled=loading?'disabled':'';
+ const toolbar='<section class="panel settings-box"><div class="panel-head"><div><h2>Reporting period</h2><p>Up to 31 days • Business dates in Beirut</p></div></div>'+
+ '<div class="form-cols">'+field('occupancy-from','From',from,'date','id="occupancy-from" max="'+today()+'" '+disabled)+field('occupancy-to','To',to,'date','id="occupancy-to" max="'+today()+'" '+disabled)+'</div>'+
+ '<div class="toolbar" style="flex-wrap:wrap"><button type="button" class="btn btn-primary" data-action="occupancy-load" '+disabled+'>'+(loading?'Loading…':'Load / refresh occupancy')+'</button>'+
+ '<label class="form-field"><span>Sport</span><select class="form-input" id="occupancy-sport" '+disabled+'>'+[['all','All sports'],['padel','Padel'],['pickleball','Pickleball'],['basketball','Basketball']].map(([id,label])=>'<option value="'+id+'" '+(sport===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div></section>';
+ const title=heading('Reports & Analytics','Court occupancy','Scheduled court usage, not attendance or revenue.',btn('Back to reports','occupancy-close','btn-light'));
+ if(loading)return title+toolbar+'<div class="panel-empty" role="status">Loading court records…</div>';
+ if(error)return title+toolbar+'<div class="notice warn" role="alert">'+esc(error)+'</div>';
+ if(!result)return title+toolbar+'<div class="panel-empty">Choose a period and load occupancy. No data is requested until you do.</div>';
+ const view=courtOccupancyModule.occupancyView(result,sport),t=view.total;
+ const hrs=v=>(v/60).toLocaleString('en-US',{maximumFractionDigits:2})+' h';
+ const rate=r=>courtOccupancyModule.occupancyRate(r).toFixed(1)+'%';
+ const free=r=>r.capacity-r.booked-r.blocked;
+ const table=(label,rows,first)=>'<article class="panel"><div class="panel-head"><h2>'+label+'</h2></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>'+first+'</th><th>Booked</th><th>Blocked only</th><th>Unbooked*</th><th>Occupancy</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.label)+'</strong></td><td>'+hrs(r.booked)+'</td><td>'+hrs(r.blocked)+'</td><td>'+hrs(free(r))+'</td><td><strong>'+rate(r)+'</strong></td></tr>').join('')+'</tbody></table></div></article>';
+ const peak=view.hourly.reduce((a,b)=>b.booked>a.booked?b:a,view.hourly[0]);
+ const bars='<article class="panel po-report-trend"><div class="panel-head"><div><h2>Hourly booking demand</h2><p>'+ (peak?.booked?'Highest booked occupancy: '+esc(peak.label)+' · '+rate(peak):'No booked time in this period.')+'</p></div></div><div class="po-report-trend-list">'+view.hourly.map(r=>'<div class="po-report-trend-row"><span>'+esc(r.label)+'</span><div><i style="--bar:'+courtOccupancyModule.occupancyRate(r)+'%"></i><small>'+rate(r)+'</small></div></div>').join('')+'</div></article>';
+ return title+toolbar+'<section class="finance-grid four-up">'+summaryCard('Booked occupancy',rate(t),'Booked court hours ÷ total capacity','activity',true)+summaryCard('Booked hours',hrs(t.booked),'Union of recorded booking time','calendar')+summaryCard('Blocked only',hrs(t.blocked),'Non-booked blocked court time','calendar')+summaryCard('Total capacity',hrs(t.capacity),'16 hours per court per business day','grid')+'</section>'+
+ '<div class="notice">* Unbooked is time without a recorded booking or block, not verified availability. Includes the full 09:00–01:00 schedule, even for today. Historical ledger bookings and scheduled reservations are combined without double-counting time.'+(view.excluded?' '+view.excluded+' record(s) could not be placed because of missing/invalid times, court assignment or time outside the timetable.':'')+'</div>'+
+ table('By sport',view.sports,'Sport')+table('By court',view.courts,'Court')+bars+table('Daily breakdown',view.daily,'Business date');
+}
 function reportPeriodValue(compare=false){
  if(state.reportMode==='day')return compare?state.reportCompareDay:state.reportDay;
  if(state.reportMode==='week')return compare?state.reportCompareWeek:state.reportWeek;
@@ -974,7 +1004,7 @@ function shiftedComparison(steps){
 }
 function ensureDifferentComparison(){if(state.reportCompare&&reportPeriodValue(true)===reportPeriodValue(false))resetReportComparison()}
 async function loadReport({background=false}={}){
- if(!completeReportAccess())return;
+ if(!completeReportAccess()||courtOccupancy.snapshot())return;
  if(background&&state.reportLoading)return;
  const [start,end]=reportRange(),mode=state.reportMode;
  const compareRange=state.reportCompare?reportRange(true):null;
@@ -1051,12 +1081,46 @@ function consolidatedFinancePanel(ym){
  <p class="management-note consolidated-note">Balances show what clients owe or have prepaid today. Payments and deposits are separate from new sales.</p>
  </article>`;
 }
+let privateAnalyticsCache=null,bundleAnalyticsCache=null;
+function privateAnalyticsForRange(start,end){
+ if(!staffPermission('private-clients_view')||!state.privateLoaded||state.privateError)return null;
+ const entries=state.privateEntries,coaches=state.privateCoaches,key=start+'|'+end;
+ if(privateAnalyticsCache?.entries!==entries||privateAnalyticsCache?.coaches!==coaches)privateAnalyticsCache={entries,coaches,periods:new Map()};
+ const periods=privateAnalyticsCache.periods;
+ if(!periods.has(key)){if(periods.size>=4)periods.delete(periods.keys().next().value);periods.set(key,reportAnalyticsModule.summarizePrivateAnalytics(entries,coaches,start,end));}
+ return periods.get(key);
+}
+function currentBundleAnalytics(){
+ if(!state.privateLoaded||state.privateError||!staffPermission('private-clients_view'))return null;
+ const entries=state.privateEntries,clients=state.privateClients,day=today();
+ if(bundleAnalyticsCache?.entries!==entries||bundleAnalyticsCache?.clients!==clients||bundleAnalyticsCache?.day!==day)bundleAnalyticsCache={entries,clients,day,result:reportAnalyticsModule.summarizeCurrentBundles(entries,clients,day)};
+ return bundleAnalyticsCache.result;
+}
+function reportAnalyticsHTML(start,end,financial){
+ const privateData=privateAnalyticsForRange(start,end),bundles=currentBundleAnalytics();
+ const table=(title,headers,rows,note='')=>'<article class="panel"><div class="panel-head"><div><h2>'+esc(title)+'</h2>'+(note?'<p>'+esc(note)+'</p>':'')+'</div></div><div class="data-table-wrap"><table class="data-table"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">No recorded activity.</td></tr>')+'</tbody></table></div></article>';
+ const moneyOrDash=value=>value==null?'—':amount(value);
+ const cards=items=>'<section class="finance-grid four-up">'+items.map(([label,value,note])=>summaryCard(label,value,note,'activity')).join('')+'</section>';
+ const privateHTML=privateData?cards([
+ ['Recorded sessions',privateData.sessions,'Non-voided ledger sessions'],['Clients trained',privateData.clients,'Unique clients in period'],['Session charges',amount(privateData.charges),'Not cash receipts'],['Payments at sessions',amount(privateData.sessionPayments),'All payment methods'],['Balance top-ups',amount(privateData.topups),'Not additional session revenue'],['Credit returned',amount(privateData.refunds),'Recorded balance closures'],['Repeat clients',privateData.repeatClients,'At least two sessions in period']])+table('Coach performance',['Coach','Category','Sessions','Clients','Charges','Paid at session'],privateData.coaches.map(c=>[c.name,c.category,c.sessions,c.clients,amount(c.charges),amount(c.sessionPayments)]),'Charges belong to the recorded coach; not coach take-home pay.')+
+ table('Session plan mix',['Plan','Recorded sessions'],[['6-session',privateData.bundleCounts[6]],['12-session',privateData.bundleCounts[12]],['Other / unclassified',privateData.bundleCounts.other]],'Uses explicit bundle metadata, never estimates bundles from payment amounts.')+
+ table('Private daily activity',['Date','Sessions','Charges','Paid at session','Top-ups','Refunds'],privateData.daily.filter(d=>d.date<=today()).map(d=>[d.date,d.sessions,amount(d.charges),amount(d.sessionPayments),amount(d.topups),amount(d.refunds)]))+
+ (bundles?table('Current bundle status',['Status','Plans'],[['Active',bundles.active],['Near expiry',bundles.expiring],['Grace period',bundles.grace],['Needs review',bundles.review],['Frozen',bundles.frozen]],'Current snapshot as of '+today()+', not a historical period-end balance.'):''):'<div class="notice">Private Sessions records are loading or unavailable.</div>';
+ const cafe=financial?reportAnalyticsModule.summarizeCafeteriaAnalytics(financial):null;
+ const cafeHTML=cafe?cards([
+ ['Calculated Goods Sold',moneyOrDash(cafe.goodsSold),'Counted days only'],['Average per counted day',moneyOrDash(cafe.averageGoods),'Not an average of uncounted days'],['Direct products / rentals',amount(cafe.recordedProducts),'Grips, balls and racket rental entries'],['Stock payments',amount(cafe.stock),'Cashbook category; not cost of goods sold'],['Cash counts',cafe.countedDays,'Days with recorded closing cash'],['Missing cash counts',cafe.missingCashDays,'Active days excluded from Goods Sold']])+
+ table('Recorded products and rentals',['Category','Recorded quantity','Entries','Amount'],cafe.products.map(p=>[p.label,p.quantity+(p.missingQuantity?' (partial)':''),p.transactions,amount(p.amount)]),'Direct ledger entries only. Booking add-ons and sales without itemized records are not inferred.')+
+ table('Calculated Goods Sold by day',['Date','Goods Sold'],cafe.daily.map(d=>[d.date,amount(d.goodsSold)]),'Includes only days with closing cash counts. Never treated as profit.'):
+ '<div class="notice">Cafeteria cashbook data is loading or unavailable.</div>';
+ return '<section class="po-workspace-content po-report-view" data-report-view="analytics"><article class="panel"><div class="panel-head"><div><h2>Private Sessions analytics</h2><p>'+esc(start)+' to '+esc(end)+'</p></div></div></article>'+privateHTML+'<article class="panel"><div class="panel-head"><div><h2>Cafeteria performance</h2><p>Cashbook only; cafeteria debt accounts are separate.</p></div></div></article>'+cafeHTML+'</section>';
+}
 function reportComparisonRows(){
  const primary=reportMetrics(),comparison=reportCompareMetrics();
  if(!primary||!comparison)return [];
  const [start,end]=reportRange(),[compareStart,compareEnd]=reportRange(true);
- return reportComparison.reportComparisonMetrics(state.reportMode,primary,comparison,
-  clubInsights.reportTotals(start,end),compareClubInsights.reportTotals(compareStart,compareEnd));
+ const a=clubInsights.reportTotals(start,end),b=compareClubInsights.reportTotals(compareStart,compareEnd);
+ return [...reportComparison.reportComparisonMetrics(state.reportMode,primary,comparison,a,b),
+ ...reportAnalyticsModule.analyticsComparisonRows(privateAnalyticsForRange(start,end),privateAnalyticsForRange(compareStart,compareEnd),a?reportAnalyticsModule.summarizeCafeteriaAnalytics(a):null,b?reportAnalyticsModule.summarizeCafeteriaAnalytics(b):null)];
 }
 function fullComparisonHTML(){
  if(!comparisonExportReady())return '';
@@ -1074,7 +1138,8 @@ function reportComparisonHTML(){
  if(!rows.length)return `<article class="panel report-comparison-panel"><div class="panel-empty">${state.reportLoading?'Loading both periods…':'Comparison data is unavailable.'}</div></article>`;
  const shown=(value,kind)=>kind==='money'?(value<0?'−'+amount(-value):amount(value)):String(value);
  const difference=(row)=>{const value=row.primary-row.comparison;if(value===0)return '—';return (value>0?'+':'−')+shown(Math.abs(value),row.kind)};
- return `<article class="panel report-comparison-panel"><div class="panel-head"><div><h2>Period comparison</h2><p>Difference = selected period minus comparison period</p></div></div><div class="data-table-wrap"><table class="data-table report-comparison-table"><thead><tr><th>Metric</th><th>${esc(selected)}</th><th>${esc(compared)}</th><th>Difference</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.label)}</strong></td><td class="num">${shown(row.primary,row.kind)}</td><td class="num">${shown(row.comparison,row.kind)}</td><td class="num report-difference">${difference(row)}</td></tr>`).join('')}</tbody></table></div>${clubInsights.reportTotals(...reportRange())&&compareClubInsights.reportTotals(...reportRange(true))?'':'<p class="report-comparison-loading">Financial comparison is still loading; activity totals are already shown.</p>'}</article>`;
+ const relative=row=>{const value=reportAnalyticsModule.relativeChange(row.primary,row.comparison);return value===null?'—':(value>0?'+':'')+value.toFixed(1)+'%';};
+ return `<article class="panel report-comparison-panel"><div class="panel-head"><div><h2>Period comparison</h2><p>Difference = selected period minus comparison period. Percent change is shown only when the compared value is positive. Current periods may be incomplete.</p></div></div><div class="data-table-wrap"><table class="data-table report-comparison-table"><thead><tr><th>Metric</th><th>${esc(selected)}</th><th>${esc(compared)}</th><th>Difference</th><th>Change (%)</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.label)}</strong></td><td class="num">${shown(row.primary,row.kind)}</td><td class="num">${shown(row.comparison,row.kind)}</td><td class="num report-difference">${difference(row)}</td><td class="num">${relative(row)}</td></tr>`).join('')}</tbody></table></div>${clubInsights.reportTotals(...reportRange())&&compareClubInsights.reportTotals(...reportRange(true))?'':'<p class="report-comparison-loading">Financial comparison is still loading; activity totals are already shown.</p>'}</article>`;
 }
 function comparisonExportReady(){
  return (state.privateLoaded&&!state.privateError&&state.debtLoaded&&!state.debtError)&&reportExportModule.comparisonExportReady({enabled:state.reportCompare,loading:state.reportLoading,primary:reportMetrics(),compared:reportCompareMetrics(),primaryCash:clubInsights.reportTotals(...reportRange()),comparedCash:state.reportCompare?compareClubInsights.reportTotals(...reportRange(true)):null});
@@ -1099,7 +1164,9 @@ function reportTrendMarkup(t){
  return '<section class="panel po-report-trend"><div class="panel-head"><div><h2>Income & expenses</h2><p>Recorded daily amounts, not profit.</p></div></div><div class="po-report-trend-list">'+days.map(d=>'<div class="po-report-trend-row"><span>'+esc(d.date)+'</span><div><i style="--bar:'+Math.max(0,d.income/max*100)+'%"></i><small>'+amount(d.income)+'</small></div><div class="expense"><i style="--bar:'+Math.max(0,d.expenses/max*100)+'%"></i><small>'+amount(d.expenses)+'</small></div></div>').join('')+'</div><p class="management-note">Green: income · Amber: expenses</p></section>';
 }
 function reportsPage(){
- if(!completeReportAccess())return heading('Operations overview','Reports & Analytics','Complete reports require access to the underlying records.')+'<article class="panel settings-box"><p>Your account cannot view the complete report because some underlying records are restricted.</p></article>';
+ const occupancy=courtOccupancy.snapshot();if(occupancy)return occupancyReportPage(occupancy);
+ const occupancyButton=courtOccupancyAccess()?btn('Court occupancy','occupancy-open','btn-light'):'';
+ if(!completeReportAccess())return heading('Operations overview','Reports & Analytics','Complete reports require access to the underlying records.',occupancyButton)+'<article class="panel settings-box"><p>Your account cannot view the complete report because some underlying records are restricted.</p></article>';
  const [start,end]=reportRange();
  const weekly=state.reportMode==='week',daily=state.reportMode==='day',m=reportMetrics(),cm=reportCompareMetrics();
  const title=reportPeriodTitle(false),comparisonTitle=reportPeriodTitle(true);
@@ -1107,14 +1174,15 @@ function reportsPage(){
  const exportDisabled=!reportExportReady()||!staffPermission('reports_export');
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
- return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':'')+btn('Compare & export','report-compare-open','btn-light'))}
+ return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':'')+btn('Compare & export','report-compare-open','btn-light')+occupancyButton)}
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
 <div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
 ${pageWorkspaceTabs('reports')}
+${view==='analytics'?reportAnalyticsHTML(start,end,financial):''}
 <section class="po-workspace-content po-report-view" data-report-view="compare" data-comparison-enabled="${state.reportCompare}" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn btn-primary" data-action="report-comparison-export" ${comparisonExportReady()?'':'disabled'}>Export comparison</button><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
 ${state.reportCompare?`<div class="period-control report-compare-control"><div><strong>${icon('calendar')} Compare with ${esc(comparisonTitle)}</strong><small>${weekly?'Choose the Monday of another week':'Choose any other '+(daily?'day':'month')} · Asia/Beirut dates</small></div><div class="report-compare-picker"><button class="btn btn-light" data-action="report-compare-prev" aria-label="Earlier comparison period">${icon('chevronLeft')}</button><input id="report-compare-period" type="${compareInputType}" value="${esc(reportPeriodValue(true))}" max="${compareMax}" aria-label="Comparison period"/><button class="btn btn-light" data-action="report-compare-next" aria-label="Later comparison period" ${shiftedComparison(1)?'':'disabled'}>${icon('chevronRight')}</button></div></div>`:''}
 ${reportComparisonHTML()}${view==='compare'?fullComparisonHTML():''}</section>
-${!m?`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
+${!m?view==='analytics'?'':`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
 <section class="po-workspace-content po-report-view" data-report-view="summary" ${view==='summary'?'':'hidden'}>${financial?`<section class="finance-grid four-up">${summaryCard('Recorded income',amount(financial.recordedIncome),'Cafeteria ledger · selected period','wallet',true)}${summaryCard('Expenses',amount(financial.expenses),'Recorded payments','coins')}${summaryCard('Generated (counted days)',amount(financial.generated),'Only reconciled cash counts','activity')}${summaryCard('Court booking amounts',amount(financial.courtRevenue),'Included in recorded income','calendar')}</section>${reportTrendMarkup(financial)}`:'<div class="notice">Financial records are loading or unavailable.</div>'}<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section></section>
 <section class="po-workspace-content po-report-view" data-report-view="finances" ${view==='finances'?'':'hidden'}>
 ${daily?'':weekly?`<div class="notice">Past weeks use current member allowances and include recorded resets.</div>`:`<section class="finance-grid">${summaryCard('Matchmaking revenue',amount(m.monthFinance.total),'All matchmaking personnel','wallet',true)}${summaryCard('Total commissions',amount(m.monthFinance.fee),'Sum of independent monthly commissions','coins')}${summaryCard('Other benefit games',m.special,'Special-player entries this month','users')}</section>${matchmakingBreakdownHTML(m.breakdown)}${consolidatedFinancePanel(state.reportMonth)}`}
@@ -1142,6 +1210,17 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
   S('team','Team benefits',[C('Member','text',2),C('Category','text',1.3),C('Logged games','number'),C('Free','number',.7),C('Half-price','number',.8),C(weekly?'Week used':monthly?'Monthly total':'Daily total','number'),...(weekly?[C('Remaining','text',1)]:[])],m.rows.map(r=>[r.member.name,groupLabel(r.member.team_category),r.played,r.free,r.half,r.used,...(weekly?[r.member.unlimited?'Unlimited':r.remaining]:[])]),weekly?'Remaining benefits use current allowances.':'Game counts exclude starting balances.'),
   S('matches','Match register',[C('Date','date',1.1),C('Team members','text',3),C('Match benefit','text',1.1),C('Non-team players','number',1)], [...m.validMatches].sort((a,b)=>a.played_on.localeCompare(b.played_on)).map(match=>[match.played_on,m.games.filter(g=>g.match_id===match.id).map(g=>state.members.find(x=>x.id===g.member_id)?.name||'Unknown').join('; '),match.benefit_type,match.non_team_count??null]))
  ];
+ const privateAnalytics=privateAnalyticsForRange(start,end),cafeAnalytics=reportAnalyticsModule.summarizeCafeteriaAnalytics(t);
+ if(privateAnalytics){
+  sections.push(metrics('private-analytics','Private Sessions performance',[
+   ['Recorded sessions',privateAnalytics.sessions,'count'],['Unique clients',privateAnalytics.clients,'count'],['Repeat clients',privateAnalytics.repeatClients,'count'],['Session charges',U(privateAnalytics.charges),'USD'],['Payments at sessions',U(privateAnalytics.sessionPayments),'USD'],['Balance top-ups',U(privateAnalytics.topups),'USD'],['Credit returned',U(privateAnalytics.refunds),'USD'],['6-session bundle sessions',privateAnalytics.bundleCounts[6],'count'],['12-session bundle sessions',privateAnalytics.bundleCounts[12],'count'],['Other / unclassified sessions',privateAnalytics.bundleCounts.other,'count']
+  ],'Non-voided ledger activity. Charges, receipts and returned credit are separate.'));
+  sections.push(S('private-coach-analytics','Private coaching by coach',[C('Coach','text',2),C('Category','text',.8),C('Sessions','number'),C('Clients','number'),C('Charges (USD)','usd'),C('Paid at session (USD)','usd')],privateAnalytics.coaches.map(c=>[c.name,c.category,c.sessions,c.clients,U(c.charges),U(c.sessionPayments)]),'Recorded session activity, not coach compensation.'));
+ }
+ sections.push(metrics('cafeteria-analytics','Cafeteria performance',[
+  ['Calculated Goods Sold',cafeAnalytics.goodsSold===null?null:U(cafeAnalytics.goodsSold),'USD'],['Average Goods Sold per counted day',cafeAnalytics.averageGoods===null?null:U(cafeAnalytics.averageGoods),'USD'],['Direct recorded products / rentals',U(cafeAnalytics.recordedProducts),'USD'],['Stock payments',U(cafeAnalytics.stock),'USD'],['Cash counts',cafeAnalytics.countedDays,'days'],['Active days missing cash count',cafeAnalytics.missingCashDays,'days']
+ ],'Cashbook only. Goods Sold requires a closing count; direct recorded product revenue is not total cafeteria revenue.'));
+ sections.push(S('cafeteria-products','Recorded products and rentals',[C('Category','text',2),C('Recorded quantity','number'),C('Transactions','number'),C('Amount (USD)','usd'),C('Missing quantity entries','number')],cafeAnalytics.products.map(p=>[p.label,p.quantity,p.transactions,U(p.amount),p.missingQuantity]),'Direct ledger lines only; missing quantities are not inferred.'));
  if(monthly){
   const f=clubFinancialSnapshot(period,'month'),b=includeAccounts?clubBalanceSnapshot():null;
   sections.push(S('club','Club financial overview',[C('Metric','text',2.5),C('Amount (USD)','usd',1)],[
@@ -1163,7 +1242,10 @@ function reportDocument(comparisonOnly=false){
  if(comparison){
   const compared=buildPeriodReportSections(true,false);
   const overview=reportExportModule.comparisonSection(reportComparisonRows(),reportPeriodTitle(false),reportPeriodTitle(true));
-  return {...metadata,sections:reportExportModule.fullComparisonSections(primary,compared,overview,metadata)};
+  const sections=reportExportModule.fullComparisonSections(primary,compared,overview,metadata);
+  const {section:S,col:C}=reportExportModule;
+  sections.splice(1,0,S('relative-changes','Percentage changes',[C('Metric','text',2.5),C('Change (%)','number',1)],reportComparisonRows().map(r=>{const v=reportAnalyticsModule.relativeChange(r.primary,r.comparison);return [r.label,v===null?null:Math.round(v*10)/10];}),'Selected minus compared divided by compared. Blank if comparison is zero or negative; current periods may be incomplete.'));
+  return {...metadata,sections};
  }
  return {...metadata,sections:primary};
 }
@@ -2272,7 +2354,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 }
 function renderAuth(message=''){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();
+ resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2836,6 +2918,13 @@ function exportFinance(){
  downloadCSV(rows,`padel-on-matchmaking-${slug}-${state.month}.csv`);
 }
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
+ if(act?.startsWith('occupancy-')){
+  if(state.tab!=='reports'||!courtOccupancyAccess())throw Error('Reports, Court Timetable and Cafeteria Finances view access required.');
+  if(act==='occupancy-open'){courtOccupancy.open();render();focusWorkspaceView();return;}
+  if(act==='occupancy-close'){courtOccupancy.reset();render();if(!state.reportData&&completeReportAccess())await loadReport();return;}
+  if(act==='occupancy-load'){await courtOccupancy.load();return;}
+ }
+ if(act==='refresh'&&state.tab==='reports'&&courtOccupancy.snapshot()){await courtOccupancy.load();return;}
  if(act?.startsWith('wa-templates-')){
   if(state.tab!=='settings'||state.staff?.role!=='admin')throw Error('Administrator access required.');
   if(reminderEditorBusy)return;
@@ -3489,7 +3578,7 @@ function usersPage(){
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
  const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. Your Owner status cannot change.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Court occupancy requires Reports, Court Timetable and Cafeteria Finances view access. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
 }
 document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
@@ -3708,6 +3797,9 @@ document.addEventListener('change',e=>{
   if(e.target.id==='settings-private-account'){state.settingsPrivateAccountId=e.target.value;render();return}
  if(e.target.id==='settings-cafeteria-account'){state.settingsCafeteriaAccountId=e.target.value;render();return}
 
+ if(state.tab==='reports'&&courtOccupancy.snapshot()&&['occupancy-from','occupancy-to','occupancy-sport'].includes(e.target.id)){
+  courtOccupancy.change(e.target.id.slice('occupancy-'.length),e.target.value);return;
+ }
  if(e.target.id==='report-primary-period'&&state.tab==='reports'){
   let value=e.target.value;const valid=state.reportMode==='month'?/^\d{4}-\d{2}$/.test(value):/^\d{4}-\d{2}-\d{2}$/.test(value);
   if(valid&&state.reportMode==='week')value=weekStart(value);
