@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, mobileFormViewportModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -47,7 +47,8 @@ const [
  import(`./lib/ledger-index.js?v=${assetVersion}`),
  import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
  import(`./lib/financial-integrity.js?v=20261219-phase4b`),
- import(`./lib/reminder-templates.js?v=20261219-phase4d`)
+ import(`./lib/reminder-templates.js?v=20261219-phase4d`),
+ import(`./lib/mobile-form-viewport.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -128,6 +129,7 @@ function focusAccountWorkspace(page,view){
  if(panel&&view==='detail')playMotion(panel,[{opacity:.78},{opacity:1}],microModule.MICRO.account);
 }
 const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
+const mobileFormViewport=mobileFormViewportModule.installMobileFormViewport(window,document);
 let themeStorage=null;
 try{themeStorage=window.localStorage;}catch{}
 let themeOverride=readOverride(themeStorage),currentTheme=readTheme(themeStorage),themeTimer=null;
@@ -1982,8 +1984,9 @@ function render(){
    (tabStops[overlayFocus]||tabStops[0])?.focus({preventScroll:true});
   }
  }else if(pageFocus)focusPageHeading();
+ mobileFormViewport.refresh();
 }
-function field(name,label,value='',type='text',attr=''){return `<label class="form-field"><span>${label}</span><input class="form-input" name="${name}" type="${type}" value="${esc(value)}" ${attr}/></label>`}
+function field(name,label,value='',type='text',attr=''){const hint=/\binputmode=/.test(attr)?'':type==='number'?(/step=["']1["']/.test(attr)?' inputmode="numeric"':' inputmode="decimal"'):type==='tel'?' inputmode="tel"':'';return `<label class="form-field"><span>${label}</span><input class="form-input" name="${name}" type="${type}" value="${esc(value)}" ${attr}${hint}/></label>`}
 function selectField(name,label,options,selected){return `<label class="form-field"><span>${label}</span><select class="form-input" name="${name}">${options.map(([val,lbl])=>`<option value="${esc(val)}" ${val===selected?'selected':''}>${esc(lbl)}</option>`).join('')}</select></label>`}
 function textareaField(name,label,value=''){return `<label class="form-field"><span>${label}</span><textarea class="form-input" name="${name}" maxlength="500">${esc(value)}</textarea></label>`}
 function debtModal(type,m){
