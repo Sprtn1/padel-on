@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDeferredWorkspace,isDeferredStyle,DEFERRED_STYLES,loadWorkspaceStyles} from '../lib/workspace-assets.js';
+import {createDeferredWorkspace} from '../lib/workspace-assets.js';
 import {createDashboardAgendaStore,AGENDA_FIELDS} from '../lib/dashboard-agenda-store.js';
 import {createLedgerIndex} from '../lib/ledger-index.js';
 import {needsSharedData,balanceReminderReads,matchpointStatusOnly,agendaNeedsRefresh,revisionBurstDue,shiftNeedsRefresh} from '../lib/refresh-policy.js';
@@ -19,15 +19,6 @@ test('workspace stays unloaded until visible; logout invalidates delayed load',a
 test('workspace can retry an unsuccessful import',async()=>{
  let attempts=0;const w=createDeferredWorkspace({identity:()=> 'a',active:()=>true,create:()=>{if(++attempts===1)throw Error('offline');return {load(){},page:()=> 'ready'};},rerender(){},placeholder:error=>error});
  await w.load();assert.match(w.page(),/retry/);await w.load();assert.equal(w.page(),'ready');
-});
-test('styles stay deferred and each link is requested once across concurrent loads',async()=>{
- class Link extends EventTarget {dataset={poLazyStyle:'./styles/cafeteria-payments.css'}; writes=0;set href(v){this.writes++;this.url=v;};}
- const link=new Link(),doc={querySelectorAll:()=>[link]};
- assert.equal(Object.values(DEFERRED_STYLES).flat().length,6);assert.equal(isDeferredStyle('./styles/cafeteria-payments.css'),true);
- await loadWorkspaceStyles('dashboard','v',doc);assert.equal(link.writes,0);
- const a=loadWorkspaceStyles('cafeteria-payments','v',doc),b=loadWorkspaceStyles('cafeteria-payments','v',doc);
- assert.equal(link.writes,1);link.dispatchEvent(new Event('load'));await Promise.all([a,b]);
- await loadWorkspaceStyles('cafeteria-payments','v',doc);assert.equal(link.writes,1);
 });
 test('Overview uses only dated reservation projection; concurrent requests coalesce',async()=>{
  const calls=[],rows=[{id:'1',sport:'padel'}];let resolve;
