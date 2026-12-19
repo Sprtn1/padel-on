@@ -81,5 +81,5 @@ test('Targeted post-save refresh waits for a pre-save read and is not followed b
  const run=build({getSession:()=>({user:{id:'staff'}})},state,{getElementById:()=>null},()=>{},()=>{},async()=>calls.push('global'),async opts=>calls.push(opts.tables),async()=>calls.push('debt'),{load:async()=>calls.push('balance')},()=>calls.push('paint'),true,oldRead,null,false);
  const task=run(async()=>{},'saved',accountMutationRefresh('save-private-client','private-clients'));
  await Promise.resolve();assert.deepEqual(calls,[]);finish();await task;
- assert.deepEqual(calls,[['private_clients'],'balance','paint']);
+ assert.deepEqual(calls,[['private_clients'],'paint']);
 });
