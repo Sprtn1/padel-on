@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -45,7 +45,8 @@ const [
  import(`./lib/whatsapp-extension.js?v=${assetVersion}`),
  import(`./lib/workspace-assets.js?v=${assetVersion}`),
  import(`./lib/ledger-index.js?v=${assetVersion}`),
- import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`)
+ import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
+ import(`./lib/financial-integrity.js?v=20261219-phase4b`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1987,11 +1988,15 @@ function debtModal(type,m){
     ${isCharge?'':selectField('payment_channel','Payment method',[['cash','Cash'],['whish','Whish']],'cash')}
     ${textareaField('notes',isCharge?'Items purchased / notes':'Payment notes (optional)')}
     <div class="notice">${isCharge?'Adds to the existing amount owed. Previous payments remain recorded.':`Current account: ${debtBalanceLabel(due)}. You can pay less than you owe or add extra prepaid credit for future purchases.`}</div>
+    <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the amount to preview the resulting balance.</div>
     ${formActions(isCharge?'Add Debt':'Record Payment')}</form>`;
   return {title:isCharge?'Add Cafeteria Debt':'Record Payment / Add Credit',subtitle:person?.name||'',content};
  }
  const entry=state.debtEntries.find(e=>e.id===m.id);
- const content=`<div class="notice warn">Voiding this entry updates the balance. The original entry will still appear in history as voided.</div>
+ const impacted=state.debtPeople.find(p=>p.id===entry?.person_id);
+ const effect=entry&&impacted?(debtOutstanding(impacted.id)+(entry.entry_type==='charge'?-1:1)*Number(entry.amount_cents)) : null;
+ const detail=entry?`<div class="notice"><strong>${esc(impacted?.name||'Cafeteria account')}</strong> · ${esc(entry.entry_date)} · ${amount(Number(entry.amount_cents))}${entry.payment_channel?' · '+esc(entry.payment_channel):''}${effect!==null?' · Result: '+esc(debtBalanceLabel(effect)):''}</div>`:'';
+ const content=`${detail}<div class="notice warn">Voiding this entry updates the balance. The original entry will still appear in history as voided.</div>
  <form id="modal-form" data-save="void-debt-entry">${textareaField('reason','Reason for correction')}${formActions('Void Entry',true)}</form>`;
  return {title:'Correct Cafeteria Entry',subtitle:entry?.entry_type==='charge'?'Void a debt charge':'Void a recorded payment',content,danger:true};
 }
@@ -2071,6 +2076,7 @@ function privateClientModal(type,m){
   ${privateBundleSelect(client,'session')}
   ${textareaField('notes','Session notes (optional)')}
   <div class="notice">The session price is deducted from the client balance; money paid now is credited. Any difference changes the credit or amount owed.</div>
+  <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the fee and payment to preview the resulting balance.</div>
   ${formActions('Record Session')}</form>`;
   return {title:'Record Private Session',subtitle:client?.name||'',content};
  }
@@ -2098,6 +2104,7 @@ function privateClientModal(type,m){
   ${privateBundleSelect(client,'payment')}
   ${textareaField('notes','Payment reference / notes (optional)')}
   <div class="notice">Adds credit to this client’s account. It is not recorded as a coaching session.</div>
+  <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the amount to preview the resulting balance.</div>
   ${formActions('Add Balance')}</form>`;
   return {title:'Add Client Balance',subtitle:client?.name||'',content};
  }
@@ -2112,7 +2119,10 @@ function privateClientModal(type,m){
   return {title:'Close Client Balance',subtitle:(client.name||'')+' · '+amount(credit),content,danger:true};
  }
  const entry=state.privateEntries.find(e=>e.id===m.id);
- const content=`<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
+ const impacted=state.privateClients.find(c=>c.id===entry?.client_id);
+ const effect=entry&&impacted?privateClientBalance(impacted)-privateEntryDelta(entry):null;
+ const detail=entry?`<div class="notice"><strong>${esc(impacted?.name||'Private client')}</strong> · ${esc(entry.entry_date)} · ${esc(entry.entry_type)} · Balance change: ${amount(-privateEntryDelta(entry))}${effect!==null?' · Result: '+esc(privateBalanceLabel(effect)):''}</div>`:'';
+ const content=`${detail}<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
  <form id="modal-form" data-save="void-private-entry">${textareaField('reason','Correction reason')}${formActions('Void Entry',true)}</form>`;
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
 }
@@ -2223,6 +2233,10 @@ function openModal(type,id=null,more={}){
  if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
  state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal({force=false,restoreFocus=true}={}){
+ if(!force&&!working&&state.modal?.financialAttempt){
+  if(!window.confirm('The last transaction has not been confirmed. Check the account history before starting another payment. Close anyway?'))return false;
+  force=true;
+ }
  if(!force&&!formMotionModule.shouldDismiss({working,dirty:formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
  state.modal=null;formMotion.reset();
  const root=document.getElementById('modal-root');if(root)root.innerHTML='';
@@ -2542,6 +2556,36 @@ async function runQuickDebtSettlement(form){
  }catch(err){toast((err?.message||'Unable to record payment.')+(m.attempted?' Check Cafeteria Debts before recording another payment.':''),true);}
  finally{working=false;if(button?.isConnected){button.disabled=false;button.textContent='Record Cafeteria Payment';}}
 }
+function updateFinancialBalancePreview(target){
+ const form=target.closest?.('#modal-form'),node=form?.querySelector('[data-financial-balance-preview]'),m=state.modal;
+ if(!node||!m)return false;
+ const value=name=>form.querySelector('[name="'+name+'"]')?.value||'';
+ try{
+  const kind=form.dataset.save?.replace(/^save-/,'');
+  const debt=kind==='debt-charge'||kind==='debt-payment';
+  const client=debt?null:state.privateClients.find(c=>c.id===m.clientId);
+  if(!debt&&!client)return false;
+  const current=debt?debtOutstanding(m.personId):privateClientBalance(client);
+  const values=kind==='private-session'?{fee:parseUSD(value('session_fee')),paid:parseUSD(value('paid'))}:
+   {amount:parseUSD(value(debt?'amount':'deposit'))};
+  const next=financialIntegrityModule.projectedFinancialBalance(kind,current,values);
+  node.textContent='After saving: '+(debt?debtBalanceLabel(next):privateBalanceLabel(next))+(next===0?' · Balance settled':'');
+ }catch{node.textContent='Enter valid amounts to preview the resulting balance.';}
+ return true;
+}
+async function recordAccountFinancialIntent(modal,name,payload,duplicate,description){
+ const fingerprint=JSON.stringify([name,payload]),retrying=Boolean(modal.financialAttempt);
+ if(modal.financialAttempt&&modal.financialAttempt!==fingerprint)
+  throw Error('The previous save was not confirmed. Retry the original details or review the account history before starting another transaction.');
+ if(!modal.financialAttempt&&!financialIntegrityModule.confirmFinancialDuplicate(duplicate,description,globalThis.confirm))
+  throw Error('Recording cancelled. Review the existing account transaction.');
+ modal.financialAttempt=fingerprint;
+ try{const result=await api.rpc(name,payload);delete modal.financialAttempt;return result;}
+ catch(error){
+  if(!retrying&&!financialIntegrityModule.uncertainFinancialFailure(error)){delete modal.financialAttempt;throw error;}
+  throw Error((error?.message||'Save not confirmed.')+' Retry the same details or check the account history before entering another transaction.');
+ }
+}
 function mutationSuccessMessage(form){
  const messages={
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
@@ -2599,7 +2643,9 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   const cents=parseUSD(data.amount);
   if(cents<=0)throw Error('Enter an amount greater than zero.');
   if(!isCharge&&!['cash','whish'].includes(data.payment_channel))throw Error('Select a payment method.');
-  await api.rpc('cafeteria_record_entry_with_channel',{p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim(),p_payment_channel:isCharge?null:data.payment_channel});
+  const payload={p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim(),p_payment_channel:isCharge?null:data.payment_channel};
+  const duplicate=financialIntegrityModule.recentFinancialDuplicate(debtPersonTransactions(person.id),{entry_date:payload.p_entry_date,entry_type:payload.p_entry_type,amount_cents:cents,payment_channel:payload.p_payment_channel},{excludeId:m.requestId});
+  await recordAccountFinancialIntent(m,'cafeteria_record_entry_with_channel',payload,duplicate,person.name+' · '+amount(cents));
   state.debtSelected=person.id;
   if(!isCharge)state.debtFilter='all'; // Keep prepaid-credit and settled accounts visible.
   else state.debtFilter='open';
@@ -2608,6 +2654,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
  case 'void-debt-entry':{
   if(state.staff?.role!=='admin')throw Error('Only an administrator can correct a debt transaction.');
   if((data.reason||'').trim().length<4)throw Error('Provide a reason for the correction.');
+  if(!state.debtEntries.some(e=>e.id===m.id&&!e.voided_at))throw Error('Transaction is already voided or unavailable. Refresh the account.');
   await api.rpc('cafeteria_void_entry',{p_entry_id:m.id,p_reason:data.reason.trim()});
   state.debtFilter='all';
   break;
@@ -2659,7 +2706,9 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    if(!session&&deposit===0)throw Error('Enter a positive top-up amount.');
    const client=state.privateClients.find(c=>c.id===m.clientId&&c.active);
    const bundle=privateBundleRequest(client,session?'session':'payment',data.bundle_choice,m.requestId);
-   await api.rpc('private_log_bundle_entry',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle});
+   const payload={p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle};
+   const duplicate=financialIntegrityModule.recentFinancialDuplicate(privateClientEntries(client.id),{entry_date:payload.p_entry_date,entry_type:payload.p_entry_type,coach_id:payload.p_coach_id,session_fee_cents:charge,paid_cents:paid,deposit_cents:deposit},{excludeId:m.requestId});
+   await recordAccountFinancialIntent(m,'private_log_bundle_entry',payload,duplicate,client.name+' · '+(session?'session '+amount(charge)+', paid '+amount(paid):'top-up '+amount(deposit)));
    break;
  }
  case 'save-private-freeze':{
@@ -2690,6 +2739,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   case 'void-private-entry':{
    if(state.staff?.role!=='admin')throw Error('Only admins can correct ledger entries.');
    if((data.reason||'').trim().length<4)throw Error('Include a correction reason.');
+   if(!state.privateEntries.some(e=>e.id===m.id&&!e.voided_at))throw Error('Transaction is already voided or unavailable. Refresh the account.');
    await api.rpc('private_void_entry',{p_entry_id:m.id,p_reason:data.reason.trim()});
    break;
  }
@@ -3222,7 +3272,7 @@ document.addEventListener('click',async e=>{
  }
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
-for(const type of ['input','change'])document.addEventListener(type,e=>{if(state.tab==='reminders')remindersPage.input(e.target);});
+for(const type of ['input','change'])document.addEventListener(type,e=>{if(state.tab==='reminders')remindersPage.input(e.target);updateFinancialBalancePreview(e.target);});
 // Keep separate debt settlement from replacing an unsaved court/payment form.
 for(const type of ['input','change'])document.addEventListener(type,event=>{
  const form=event.target.closest?.('form[data-cafe-save="schedule-reservation"],form[data-cafe-save="court-payment"]');
