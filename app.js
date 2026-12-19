@@ -47,7 +47,7 @@ const [
  import(`./lib/ledger-index.js?v=${assetVersion}`),
  import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
  import(`./lib/financial-integrity.js?v=20261219-phase4b`),
- import(`./lib/reminder-templates.js?v=20261219-phase4d`)
+ import(`./lib/reminder-templates.js?v=20261219-reminder-format`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
