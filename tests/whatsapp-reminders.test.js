@@ -119,11 +119,11 @@ test('Desktop PDF and reminders reuse a tab until closed',()=>{
 test('Updated six-hour reservation policy is preserved exactly in both languages',()=>{
  const data={name:'Abeer',arabicName:'عبير',businessDate:'2026-12-19',start:'18:30',today:'2026-12-18'};
  const en="Hi Abeer,\n\nJust a friendly reminder of your reservation tomorrow, 19 December 2026, at 6:30 PM.\n\nPlease make sure to confirm your booking at least 6 hours before the scheduled session.\n\nKindly note that once confirmed, the full court fee will be charged if you fail to show up or cancel your reservation less than 6 hours before the session.\n\nThank you for your understanding and cooperation!\n\n— The Padel On Team 🎾";
- const ar="مرحبًا عبير،\n\nنود تذكيرك بموعد حجزك غدًا، 19 كانون الأول 2026، الساعة 6:30 مساءً.\n\nيرجى التأكد من تأكيد الحجز قبل 6 ساعات على الأقل من موعد الجلسة.\n\nيرجى العلم أنه بعد تأكيد الحجز، سيتم استيفاء رسوم الملعب كاملةً في حال عدم الحضور أو إلغاء الحجز قبل أقل من 6 ساعات من موعد الجلسة.\n\nشكرًا لتفهمك وتعاونك!\n\n— فريق Padel On 🎾";
- assert.equal(buildWhatsAppReminder(data),en+'\n\n---\n\n'+ar);
+ const ar="مرحبًا عبير،\n\nنود تذكيرك بموعد حجزك غدًا، 19 كانون الأول 2026، الساعة 6:30 مساءً.\n\nيرجى التأكد من تأكيد الحجز قبل 6 ساعات على الأقل من موعد الجلسة.\n\nيرجى العلم أنه بعد تأكيد الحجز، سيتم استيفاء رسوم الملعب كاملةً في حال عدم الحضور أو إلغاء الحجز قبل أقل من 6 ساعات من موعد الحجز.\n\nشكرًا لتفهمك وتعاونك!\n\n— فريق Padel On 🎾";
+ assert.equal(buildWhatsAppReminder(data),en+'\n\n'+ar);
  assert.equal(buildWhatsAppReminder({...data,language:'en'}),en);
  assert.equal(buildWhatsAppReminder({...data,language:'ar'}),ar);
- assert.equal(buildWhatsAppReminder({...data,arabicName:'أبير'}),en+'\n\n---\n\n'+ar.replace('عبير','أبير'));
+ assert.equal(buildWhatsAppReminder({...data,arabicName:'أبير'}),en+'\n\n'+ar.replace('عبير','أبير'));
  assert.equal(buildWhatsAppReminder({...data,today:'2026-12-19',language:'en'}),en.replace('tomorrow','today'));
  assert.equal(buildWhatsAppReminder({...data,today:'2026-12-19',language:'ar'}),ar.replace('غدًا','اليوم'));
 });
@@ -176,4 +176,11 @@ test('Staff without a grant cannot see or invoke reservation reminders, includin
  assert.equal(scheduler.previewEnd({name:'wa_type',value:'private',closest:selector=>selector==='[data-whatsapp-reminder]'?{}:null}),false);
  await assert.rejects(scheduler.action({dataset:{action:'cafe-schedule-reminder-send'}}),/Reminders access required/);
  assert.deepEqual(calls,baseline);
+});
+
+
+test('reservation bilingual reminder matches the 18 December example exactly',()=>{
+ const data={type:'reservation',language:'both',name:'Ahmad',arabicName:'أحمد',businessDate:'2026-12-18',start:'18:00',today:'2026-12-18'};
+ const expected="Hi Ahmad,\n\nJust a friendly reminder of your reservation today, 18 December 2026, at 6:00 PM.\n\nPlease make sure to confirm your booking at least 6 hours before the scheduled session.\n\nKindly note that once confirmed, the full court fee will be charged if you fail to show up or cancel your reservation less than 6 hours before the session.\n\nThank you for your understanding and cooperation!\n\n— The Padel On Team 🎾\n\nمرحبًا أحمد،\n\nنود تذكيرك بموعد حجزك اليوم، 18 كانون الأول 2026، الساعة 6:00 مساءً.\n\nيرجى التأكد من تأكيد الحجز قبل 6 ساعات على الأقل من موعد الجلسة.\n\nيرجى العلم أنه بعد تأكيد الحجز، سيتم استيفاء رسوم الملعب كاملةً في حال عدم الحضور أو إلغاء الحجز قبل أقل من 6 ساعات من موعد الحجز.\n\nشكرًا لتفهمك وتعاونك!\n\n— فريق Padel On 🎾";
+ assert.equal(buildWhatsAppReminder(data),expected);
 });
