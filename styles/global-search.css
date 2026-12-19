@@ -25,3 +25,10 @@ html[data-theme] .smart-search-filters button[aria-pressed=true],html[data-theme
 @media(prefers-reduced-motion:reduce){html[data-theme] .global-search-dialog,html[data-theme] .global-search-backdrop,.smart-search-content .global-search-result{animation:none!important;transition:none!important}}
 
 .global-search-result mark{background:#c9eb97;color:#162c21;border-radius:3px;padding:0 1px}.smart-search-target{animation:smart-search-target 1.2s ease-out 1}@keyframes smart-search-target{0%,35%{outline:3px solid #159b6d;outline-offset:3px}100%{outline:3px solid transparent;outline-offset:3px}}@media(prefers-reduced-motion:reduce){.smart-search-target{animation:none;outline:2px solid #159b6d}}
+
+
+/* Explicit date filters: wrap rather than hide controls on a small screen. */
+html[data-theme] .smart-search-date-range{position:static;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:end;overflow:visible;gap:8px;padding:8px 12px;border-bottom:1px solid var(--search-line)}
+.smart-search-date-range label{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--search-muted)}
+html[data-theme] .smart-search-date-range input{width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px;color:var(--search-fg);background:var(--search-bg);border:1px solid var(--search-line);border-radius:6px;padding:6px}
+@media(max-width:560px){html[data-theme] .smart-search-date-range{grid-template-columns:repeat(2,minmax(0,1fr))}}
