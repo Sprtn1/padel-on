@@ -8,7 +8,7 @@ const cashbook=readFileSync(new URL('../lib/cafeteria-finances.js',import.meta.u
 const tournament=readFileSync(new URL('../lib/tournament-management.js',import.meta.url),'utf8');
 
 function renderSettings(role){
- const start=app.indexOf('function settingsPage(){');
+ const start=app.indexOf('function reminderTemplatesCard(){');
  const end=app.indexOf('function renderPage(){',start);
  assert.ok(start>=0&&end>start);
  const isolated=app.slice(start,end);
@@ -17,10 +17,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule','reminderEditor','reminderEditorBusy',
   isolated+'\nreturn settingsPage();');
  return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule);
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule,null,false);
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
@@ -35,6 +35,7 @@ test('Staff Settings only show tools staff can use, not disabled administrator c
  assert.doesNotMatch(html,/ADMIN COMMISSION DATA/);
  assert.doesNotMatch(html,/ADMIN CUSTOMER ACCOUNTS/);
  assert.doesNotMatch(html,/ADMIN SYNC DIAGNOSTICS/);
+ assert.doesNotMatch(html,/Shared WhatsApp reminder templates/);
  assert.doesNotMatch(html,/migration required/i);
 });
 test('Administrator Settings preserve the member, reset and account controls',()=>{
@@ -46,6 +47,7 @@ test('Administrator Settings preserve the member, reset and account controls',()
  assert.match(html,/ADMIN SYNC DIAGNOSTICS/);
  assert.match(html,/Order Lists/);
  assert.match(html,/WhatsApp Web extension/);
+ assert.match(html,/Shared WhatsApp reminder templates/);
 });
 test('Reports and account help text avoid backend and migration jargon',()=>{
  assert.doesNotMatch(app,/Loading client data or migration required/);
@@ -91,3 +93,4 @@ test('Saving court notes always intercepts the form instead of reloading the pag
  }
  assert.deepEqual(saved,['court-notes','court-amount','entry','closing','whish']);
 });
+
