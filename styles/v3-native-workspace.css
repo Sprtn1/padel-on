@@ -144,3 +144,9 @@ html[data-theme] .po-v3-bottom-shell .po-mobile-dock-item[data-tab="reminders"] 
 /* Staff do not have the admin-only Reminders shortcut. Keep the active indicator aligned. */
 html[data-theme] .po-v3-bottom-shell .po-mobile-dock[data-dock-count="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}
 html[data-theme] .po-v3-bottom-shell .po-mobile-dock[data-dock-count="6"] .po-mobile-dock-indicator{width:calc(100% / 6 - 8px)}
+
+/* Reminders review counters and new manual-copy action. */
+html[data-theme] .reminders-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-theme] .reminders-actions,html[data-theme] .ck-whatsapp-reminder-actions,html[data-theme] .reminders-filters{flex-wrap:wrap}
+#po-reminder-templates textarea{display:block;width:100%;max-width:100%;min-width:0;resize:vertical}
+@media(max-width:760px){html[data-theme] .reminders-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

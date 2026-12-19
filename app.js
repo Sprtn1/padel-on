@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -45,7 +45,9 @@ const [
  import(`./lib/whatsapp-extension.js?v=${assetVersion}`),
  import(`./lib/workspace-assets.js?v=${assetVersion}`),
  import(`./lib/ledger-index.js?v=${assetVersion}`),
- import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`)
+ import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
+ import(`./lib/financial-integrity.js?v=20261219-phase4b`),
+ import(`./lib/reminder-templates.js?v=20261219-phase4d`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -241,6 +243,14 @@ const shiftHandover=lazyWorkspace('cafeteria-finances','Shift Handover & Cash Ch
  staff:()=>state.staff,isAdmin:()=>state.staff?.role==='admin',
  rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
 }));
+const reminderTemplateStore=reminderTemplatesModule.createReminderTemplateStore(api);
+let reminderEditor=null,reminderEditorBusy=false;
+const loadSharedReminderTemplates=()=>reminderTemplateStore.load();
+const loadSharedReminderStatus=async row=>{
+ if(!staffPermission('reminders_view'))throw Error('Reminders access required.');
+ const rows=await api.listAll('manual_whatsapp_reminder_confirmations','reservation_id=eq.'+encodeURIComponent(row.id),{select:'booking_revision,confirmed_at',cache:false});
+ return rows[0]||null;
+};
 const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  api,heading,icon,amount,today,addDays,
  rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
@@ -254,7 +264,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  isFinancePage:()=>state.tab==='cafeteria-finances',
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
- reminderAllowed:()=>staffPermission('reminders_view'),
+ reminderAllowed:()=>staffPermission('reminders_view'),loadReminderTemplates:loadSharedReminderTemplates,loadReminderStatus:loadSharedReminderStatus,
  reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  openBookingInCourts:async(id,sport,day)=>{
   if(!canAccessTab('court-timetable',state.staff?.role))throw Error('Courts page access required to review other reservation dates.');
@@ -264,7 +274,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
 });
 const remindersPage=lazyWorkspace('reminders','WhatsApp Reminders',()=>import(`./lib/reminders-page.js?v=${assetVersion}`),m=>m.createRemindersPage({
  api,today,addDays,heading,icon,toast,
- allowed:()=>canAccessTab('reminders',state.staff?.role),privateAllowed:privateBalanceAllowed,
+ allowed:()=>canAccessTab('reminders',state.staff?.role),privateAllowed:privateBalanceAllowed,loadTemplates:loadSharedReminderTemplates,
  cachedContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  rerender:()=>{if(state.tab==='reminders'&&api.getSession()?.access_token)render();}
 }));
@@ -316,7 +326,7 @@ async function autoSignOut(){
  idleLogoutStarted=true;
  clearStaffActivity();
  state.staff=null;
- remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
  state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';routeInitialized=false;
  // api.signOut clears the local authentication token before contacting Supabase.
  const remoteLogout=api.signOut();
@@ -535,7 +545,9 @@ function toggleDesktopSidebar(){
  control.setAttribute('aria-expanded',String(!sidebarCollapsed));
  control.innerHTML=icon(sidebarCollapsed?'chevronRight':'chevronLeft');
 }
-let searchCategory='all',searchRecent=[],searchOpened=[],searchRemote=[],searchRemoteBusy=false,searchRemoteKey='',searchRemoteError='',searchGeneration=0,searchCursor=-1,searchOwner='',searchTimer=null,searchOffset=0,searchHasMore=false,searchEverywhere=false,searchMoreTables=[];
+let searchCategory='all',searchRecent=[],searchOpened=[],searchRemote=[],searchRemoteBusy=false,searchRemoteKey='',searchRemoteError='',searchGeneration=0,searchCursor=-1,searchOwner='',searchTimer=null,searchOffset=0,searchHasMore=false,searchEverywhere=false,searchMoreTables=[],searchRange={from:'',to:''};
+const searchKindAllowed=kind=>!smartSearch.SEARCH_TABS[kind]||canAccessTab(smartSearch.SEARCH_TABS[kind],state.staff?.role);
+const searchAllowedKinds=()=>Object.keys(smartSearch.SEARCH_TABS).filter(searchKindAllowed);
 const SEARCH_ACTIONS=[['court-timetable','Open reservations','calendar','court booking reservation'],['private-clients','Add private client','plus','new client', 'private-add-client'],['debts','Add cafeteria account','plus','new debt customer','debt-new-person'],['reports','Open daily report','download','daily report'],['cafeteria-finances','Open daily finances','coins','transaction cash whish']];
 function clearHistoricalSearch({cache=false}={}){
  clearTimeout(searchTimer);searchTimer=null;searchGeneration++;searchRemote=[];searchRemoteKey='';searchRemoteBusy=false;searchRemoteError='';searchOffset=0;searchHasMore=false;searchMoreTables=[];
@@ -544,21 +556,21 @@ function clearHistoricalSearch({cache=false}={}){
 function historyCandidate(source,r){
  if(source.kind==='transaction'){
   const whish=source.table==='whish_ledger_entries',category=String(r.category||r.entry_type||'').replace(/_/g,' ');
-  return {kind:'transaction',id:r.id,title:r.name||category||'Transaction',sub:[r.entry_date,whish?'Whish':category,amount(Number(r.amount_cents))].filter(Boolean).join(' · '),date:r.entry_date,keywords:category,source:whish?'whish':'cashbook'};
+  return {kind:'transaction',id:r.id,title:r.name||category||'Transaction',sub:[r.entry_date,whish?'Whish':category,amount(Number(r.amount_cents))].filter(Boolean).join(' · '),date:r.entry_date,keywords:category,amountCents:Number(r.amount_cents),source:whish?'whish':'cashbook'};
  }
- if(source.kind==='reservation')return {kind:'reservation',id:r.id,title:r.customer_name||'Reservation',sub:[r.business_date,r.sport||'padel','Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date:r.business_date,sport:r.sport||'padel'};
+ if(source.kind==='reservation')return {kind:'reservation',id:r.id,title:r.customer_name||'Reservation',sub:[r.business_date,r.sport||'padel','Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date:r.business_date,phone:r.external_phone,sport:r.sport||'padel'};
  if(source.kind==='matchmaking'){
   const settlement=source.table==='nazih_settlements',person=state.matchmakers.find(p=>p.id===r.matchmaker_id)?.name||'Matchmaker';
-  return {kind:'matchmaking',id:r.id,title:settlement?person+' · Commission settlement':r.players||person+' · Matchmaking game',sub:[settlement?(r.paid_on||r.month_key):r.played_on,person,settlement?r.status:'Court revenue',amount(Number(settlement?r.amount_paid_cents:r.amount_cents))].filter(Boolean).join(' · '),date:settlement?(r.paid_on||r.month_key):r.played_on,period:settlement?r.month_key:r.played_on,matchmakerId:r.matchmaker_id,keywords:'matchmaking commission',source:source.table};
+  return {kind:'matchmaking',id:r.id,title:settlement?person+' · Commission settlement':r.players||person+' · Matchmaking game',sub:[settlement?(r.paid_on||r.month_key):r.played_on,person,settlement?r.status:'Court revenue',amount(Number(settlement?r.amount_paid_cents:r.amount_cents))].filter(Boolean).join(' · '),date:settlement?(r.paid_on||r.month_key):r.played_on,amountCents:Number(settlement?r.amount_paid_cents:r.amount_cents),period:settlement?r.month_key:r.played_on,matchmakerId:r.matchmaker_id,keywords:'matchmaking commission',source:source.table};
  }
- if(source.kind==='payable')return {kind:'payable',id:r.id,title:r.title,sub:[r.payee,'Payment obligation',amount(Number(r.total_cents))].join(' · '),date:String(r.created_at||'').slice(0,10)};
- return {kind:source.kind,id:r.id,title:r.name,sub:(source.kind==='private'?'Private Sessions'+(r.client_code?' · ID '+r.client_code:''):'Cafeteria Debts')+(r.active?'':' · Inactive'),phone:r.contact,keywords:r.arabic_name};
+ if(source.kind==='payable')return {kind:'payable',id:r.id,title:r.title,sub:[r.payee,'Payment obligation',amount(Number(r.total_cents))].join(' · '),amountCents:Number(r.total_cents),date:String(r.created_at||'').slice(0,10)};
+ return {kind:source.kind,id:r.id,title:r.name,sub:(source.kind==='private'?'Private Sessions'+(r.client_code?' · ID '+r.client_code:''):'Cafeteria Debts')+(r.active?'':' · Inactive'),phone:r.contact,clientId:r.client_code,keywords:r.arabic_name};
 }
 function queueHistoricalSearch({everywhere=false}={}){
  searchEverywhere=everywhere;
  clearHistoricalSearch();
  const q=state.globalSearchQuery.trim(),kind=searchCategory;
- if(!state.globalSearchOpen||!smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff?.role,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded,everywhere:searchEverywhere,matchmakers:state.matchmakers}).length){updateGlobalSearchResults();return;}
+ if(!state.globalSearchOpen||!smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff?.role,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded,everywhere:searchEverywhere,matchmakers:state.matchmakers,allowedKinds:searchAllowedKinds(),range:searchRange}).length){updateGlobalSearchResults();return;}
  searchRemoteBusy=true;updateGlobalSearchResults();
  searchTimer=setTimeout(()=>{searchTimer=null;void runHistoricalSearch();},smartSearch.HISTORY_DEBOUNCE_MS);
 }
@@ -566,7 +578,7 @@ async function runHistoricalSearch(more=false){
  if(!state.globalSearchOpen||!state.staff||!api.getSession()?.access_token)return;
  const q=state.globalSearchQuery.trim(),kind=searchCategory,owner=api.getSession()?.user?.id,generation=++searchGeneration;
  const offset=more?searchOffset+smartSearch.HISTORY_PAGE_SIZE:0;
- const sources=smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff.role,offset,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded,everywhere:searchEverywhere,onlyTables:more?searchMoreTables:null,matchmakers:state.matchmakers});
+ const sources=smartSearch.historicalSearchRequests(q,kind,today(),addDays,{role:state.staff.role,offset,privateLoaded:state.privateLoaded,debtLoaded:state.debtLoaded,everywhere:searchEverywhere,onlyTables:more?searchMoreTables:null,matchmakers:state.matchmakers,allowedKinds:searchAllowedKinds(),range:searchRange});
  if(!sources.length){searchRemoteBusy=false;updateGlobalSearchResults();return;}
  searchRemoteBusy=true;searchRemoteError='';updateGlobalSearchResults();
  try{
@@ -599,7 +611,7 @@ function globalSearchCandidates(){
  if(state.privateLoaded&&!state.privateError){
   for(const c of state.privateClients.filter(c=>!c.deleted_at)){
    const balance=privateClientBalance(c);
-   out.push({kind:'private',id:c.id,title:c.name,sub:'Private Sessions'+(c.client_code?' · ID '+c.client_code:'')+' · '+searchBalance(-balance)+(c.active?'':' · Inactive'),keywords:[c.arabic_name,c.name_ar,'client private session'].join(' '),phone:c.contact||c.phone});
+   out.push({kind:'private',id:c.id,title:c.name,sub:'Private Sessions'+(c.client_code?' · ID '+c.client_code:'')+' · '+searchBalance(-balance)+(c.active?'':' · Inactive'),keywords:[c.arabic_name,c.name_ar,'client private session'].join(' '),phone:c.contact||c.phone,clientId:c.client_code});
   }
  }
  if(state.debtLoaded&&!state.debtError){
@@ -612,12 +624,13 @@ function globalSearchCandidates(){
  for(const r of reservations.values()){
   const client=state.privateLoaded?state.privateClients.find(c=>c.id===r.private_client_id):null;
   const title=r.customer_name||client?.name||'Reservation',sport=r.sport||'padel',date=r.business_date;
-  out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
+  out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,phone:r.external_phone,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
  }
  for(const r of (Array.isArray(cached.transactions)?cached.transactions:[]).filter(r=>r.id&&!r.voided_at)){
   out.push(historyCandidate({kind:'transaction',table:'cafeteria_finance_entries'},{...r,entry_date:r.entry_date||cached.date}));
  }
- const unique=new Map(searchRemote.map(c=>[c.kind+':'+c.id,c]));for(const c of out)unique.set(c.kind+':'+c.id,c);return [...unique.values()];
+ for(const r of (cached.whish||[]).filter(r=>r.id&&!r.voided_at&&!r.source_cafeteria_debt_entry_id))out.push(historyCandidate({kind:'transaction',table:'whish_ledger_entries'},r));
+ const unique=new Map(searchRemote.map(c=>[c.kind+':'+c.id,c]));for(const c of out)unique.set(c.kind+':'+c.id,c);return [...unique.values()].filter(c=>searchKindAllowed(c.kind));
 }
 function searchHighlight(value){
  const raw=String(value??''),terms=state.globalSearchQuery.trim().split(/\s+/).filter(t=>t.length>=2).slice(0,8);
@@ -632,10 +645,10 @@ function searchResultHTML(c,index=0){
 }
 function globalSearchResultsHTML(){
  const q=state.globalSearchQuery.trim(),candidates=globalSearchCandidates();
- const filters='<div class="smart-search-filters" role="group" aria-label="Search categories">'+smartSearch.SEARCH_GROUPS.filter(([id])=>id!=='payable'||state.staff?.role==='admin').map(([id,label])=>'<button type="button" data-action="global-search-filter" data-kind="'+id+'" aria-pressed="'+(searchCategory===id)+'">'+esc(label)+'</button>').join('')+'</div>';
+ const filters='<div class="smart-search-filters" role="group" aria-label="Search categories">'+smartSearch.SEARCH_GROUPS.filter(([id])=>searchKindAllowed(id)).map(([id,label])=>'<button type="button" data-action="global-search-filter" data-kind="'+id+'" aria-pressed="'+(searchCategory===id)+'">'+esc(label)+'</button>').join('')+'</div>';
  const title=t=>'<div class="smart-search-label">'+esc(t)+'</div>';
  let content='',index=0;
- if(!q&&searchCategory==='all'){
+ if(!q&&searchCategory==='all'&&!searchRange.from&&!searchRange.to){
   content+=title('Quick actions')+'<div class="smart-search-quick">'+candidates.filter(c=>c.kind==='action').map(c=>searchResultHTML(c,index++)).join('')+'</div>';
   const pinned=searchPinned().map(id=>candidates.find(c=>c.kind==='page'&&c.id===id)).filter(Boolean);
   if(pinned.length)content+=title('Pinned pages')+pinned.map(c=>searchResultHTML(c,index++)).join('');
@@ -644,21 +657,23 @@ function globalSearchResultsHTML(){
   content+=title('Browse pages')+candidates.filter(c=>c.kind==='page').map(c=>searchResultHTML(c,index++)).join('');
  }else{
   const query=smartSearch.expandSearch(q,today(),addDays);
-  const local=smartSearch.rankSearch(candidates,query,searchCategory);
-  const historical=searchRemote.filter(c=>searchCategory==='all'||searchCategory===c.kind||(searchCategory==='transaction'&&c.kind==='payable'));
+  const filtered=candidates.filter(c=>smartSearch.matchesSearchFilters(c,q,searchRange));
+  const local=smartSearch.rankSearch(filtered,Object.keys(smartSearch.searchIntent(q)).length?'':query,searchCategory);
+  const historical=searchRemote.filter(c=>searchKindAllowed(c.kind)&&smartSearch.matchesSearchFilters(c,q,searchRange)).filter(c=>searchCategory==='all'||searchCategory===c.kind||(searchCategory==='transaction'&&c.kind==='payable'));
   const results=[...new Map([...local,...historical].map(c=>[c.kind+':'+c.id,c])).values()].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||a.title.localeCompare(b.title));
   const kinds=[...new Set(results.map(c=>c.kind))];
   content+=results.length?kinds.map(k=>title(smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k)+results.filter(c=>c.kind===k).map(c=>searchResultHTML(c,index++)).join('')) .join(''):'<div class="global-search-hint">No matches in the searched categories. Try another name or Search Everywhere.</div>';
  }
  const missing=!state.privateLoaded||!state.debtLoaded;
- if((!q||/\b(unpaid|owing|credit|settled|balance|balances)\b/i.test(q))&&(missing||state.privateLoading||state.debtLoading))content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'Balance and status filters require account balances. <button type="button" class="smart-search-link" data-action="global-search-load">Load account balances</button>')+'</div>';
- if(q){
+ if((!q||/\b(unpaid|owing|credit|settled|balance|balances)\b/i.test(q))&&(searchKindAllowed('private')||searchKindAllowed('debt'))&&(missing||state.privateLoading||state.debtLoading))content+='<div class="global-search-hint">'+(state.privateLoading||state.debtLoading?'Loading client directories…':'Balance and status filters require account balances. <button type="button" class="smart-search-link" data-action="global-search-load">Load account balances</button>')+'</div>';
+ if(!q&&(searchRange.from||searchRange.to)&&searchCategory==='all')content+='<div class="global-search-hint">Select a category or enter a search term to search the selected dates.</div>';
+ if(q||searchRange.from||searchRange.to){
   const scopes=smartSearch.historicalSearchScope(q,searchCategory,searchEverywhere);
   if(!scopes.includes('all'))content+='<div class="global-search-hint">Searching '+esc(scopes.map(k=>smartSearch.SEARCH_GROUPS.find(g=>g[0]===k)?.[1]||k).join(', '))+' first. <button type="button" class="smart-search-link" data-action="global-search-everywhere">Search Everywhere</button></div>';
   if(searchRemoteBusy)content+='<div class="global-search-hint" role="status">Searching historical records…</div>';
   else if(searchRemoteError)content+='<div class="global-search-hint">'+esc(searchRemoteError)+' <button class="smart-search-link" data-action="global-search-retry">Retry historical search</button></div>';
-  else if(searchRemoteKey===q)content+='<div class="global-search-hint" role="status">Historical search complete'+(searchHasMore?' · More results available':'')+'</div>';
-  else if(q.length<3)content+='<div class="global-search-hint">Type at least 3 characters to search historical records.</div>';
+  else if(searchRemoteKey===q&&(q||searchCategory!=='all'))content+='<div class="global-search-hint" role="status">Historical search complete'+(searchHasMore?' · More results available':'')+'</div>';
+  else if(q.length<3&&!searchRange.from&&!searchRange.to)content+='<div class="global-search-hint">Type at least 3 characters to search historical records.</div>';
   if(searchHasMore&&!searchRemoteBusy&&!searchRemoteError)content+='<button class="smart-search-link" data-action="global-search-more">Load more historical results</button>';
  }
  return filters+'<div class="smart-search-content">'+content+'</div>';
@@ -671,7 +686,7 @@ function updateGlobalSearchResults(){
 }
 function globalSearchOverlay(){
  if(!state.globalSearchOpen)return '';
- return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Search historical records, people, expenses…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
+ return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Name, phone, ID:130, $25, expenses…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div class="smart-search-filters smart-search-date-range" role="group" aria-label="Date range"><label>From <input id="search-from" type="date" value="${esc(searchRange.from)}"></label><label>To <input id="search-to" type="date" value="${esc(searchRange.to)}"></label><button type="button" class="btn btn-light" data-action="global-search-dates">Apply dates</button><button type="button" class="btn btn-light" data-action="global-search-clear-dates">Clear</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
 }
 function syncIndicatorMarkup(){
  const info=staffRealtimeModule.syncStatusInfo(api.getNetworkDiagnostics?.().status,navigator.onLine!==false);
@@ -1754,6 +1769,12 @@ function syncDiagnosticsCard(){
  ${d.topRoutes.map(r=>`<div class="toolbar"><span>${esc(r.route)}</span><small>${r.requests} · ${esc(size(r.bytes))}</small></div>`).join('')}
  ${btn('Update counters','sync-diagnostics-refresh','btn-light')}</article>`;
 }
+function reminderTemplatesCard(){
+ if(state.staff?.role!=='admin')return '';
+ const fields=reminderEditor?Object.entries({en:'English reservation',ar:'Arabic reservation',private:'Private session'}).map(([key,label])=>'<label>'+label+'<textarea name="reminder-template-'+key+'" rows="7" maxlength="2000" dir="auto">'+esc((reminderEditor.draft||reminderEditor.templates)[key])+'</textarea></label>').join(''):'';
+ return '<article class="panel settings-box" id="po-reminder-templates"><h3>Shared WhatsApp reminder templates</h3><p>Administrators can edit the club’s messages. Keep the name or coach, date and time placeholders. Staff see updated templates when preparing their next reminder (cached up to five minutes).</p>'+
+ (reminderEditor?'<div class="reminders-fields">'+fields+'</div>'+btn('Save templates','wa-templates-save','btn-primary',reminderEditorBusy?'disabled':'')+btn('Restore default text','wa-templates-default','btn-light',reminderEditorBusy?'disabled':'')+btn('Close editor','wa-templates-close','btn-light',reminderEditorBusy?'disabled':'') : btn(reminderEditorBusy?'Loading…':'Edit shared templates','wa-templates-load','btn-light',reminderEditorBusy?'disabled':''))+'</article>';
+}
 function settingsPage(){
  const admin=state.staff?.role==='admin';
  const listsEnabled=canUseOrderLists();
@@ -1762,7 +1783,7 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings());
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard());
  return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
@@ -1987,11 +2008,15 @@ function debtModal(type,m){
     ${isCharge?'':selectField('payment_channel','Payment method',[['cash','Cash'],['whish','Whish']],'cash')}
     ${textareaField('notes',isCharge?'Items purchased / notes':'Payment notes (optional)')}
     <div class="notice">${isCharge?'Adds to the existing amount owed. Previous payments remain recorded.':`Current account: ${debtBalanceLabel(due)}. You can pay less than you owe or add extra prepaid credit for future purchases.`}</div>
+    <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the amount to preview the resulting balance.</div>
     ${formActions(isCharge?'Add Debt':'Record Payment')}</form>`;
   return {title:isCharge?'Add Cafeteria Debt':'Record Payment / Add Credit',subtitle:person?.name||'',content};
  }
  const entry=state.debtEntries.find(e=>e.id===m.id);
- const content=`<div class="notice warn">Voiding this entry updates the balance. The original entry will still appear in history as voided.</div>
+ const impacted=state.debtPeople.find(p=>p.id===entry?.person_id);
+ const effect=entry&&impacted?(debtOutstanding(impacted.id)+(entry.entry_type==='charge'?-1:1)*Number(entry.amount_cents)) : null;
+ const detail=entry?`<div class="notice"><strong>${esc(impacted?.name||'Cafeteria account')}</strong> · ${esc(entry.entry_date)} · ${amount(Number(entry.amount_cents))}${entry.payment_channel?' · '+esc(entry.payment_channel):''}${effect!==null?' · Result: '+esc(debtBalanceLabel(effect)):''}</div>`:'';
+ const content=`${detail}<div class="notice warn">Voiding this entry updates the balance. The original entry will still appear in history as voided.</div>
  <form id="modal-form" data-save="void-debt-entry">${textareaField('reason','Reason for correction')}${formActions('Void Entry',true)}</form>`;
  return {title:'Correct Cafeteria Entry',subtitle:entry?.entry_type==='charge'?'Void a debt charge':'Void a recorded payment',content,danger:true};
 }
@@ -2071,6 +2096,7 @@ function privateClientModal(type,m){
   ${privateBundleSelect(client,'session')}
   ${textareaField('notes','Session notes (optional)')}
   <div class="notice">The session price is deducted from the client balance; money paid now is credited. Any difference changes the credit or amount owed.</div>
+  <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the fee and payment to preview the resulting balance.</div>
   ${formActions('Record Session')}</form>`;
   return {title:'Record Private Session',subtitle:client?.name||'',content};
  }
@@ -2098,6 +2124,7 @@ function privateClientModal(type,m){
   ${privateBundleSelect(client,'payment')}
   ${textareaField('notes','Payment reference / notes (optional)')}
   <div class="notice">Adds credit to this client’s account. It is not recorded as a coaching session.</div>
+  <div class="notice" data-financial-balance-preview role="status" aria-live="polite">Enter the amount to preview the resulting balance.</div>
   ${formActions('Add Balance')}</form>`;
   return {title:'Add Client Balance',subtitle:client?.name||'',content};
  }
@@ -2112,7 +2139,10 @@ function privateClientModal(type,m){
   return {title:'Close Client Balance',subtitle:(client.name||'')+' · '+amount(credit),content,danger:true};
  }
  const entry=state.privateEntries.find(e=>e.id===m.id);
- const content=`<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
+ const impacted=state.privateClients.find(c=>c.id===entry?.client_id);
+ const effect=entry&&impacted?privateClientBalance(impacted)-privateEntryDelta(entry):null;
+ const detail=entry?`<div class="notice"><strong>${esc(impacted?.name||'Private client')}</strong> · ${esc(entry.entry_date)} · ${esc(entry.entry_type)} · Balance change: ${amount(-privateEntryDelta(entry))}${effect!==null?' · Result: '+esc(privateBalanceLabel(effect)):''}</div>`:'';
+ const content=`${detail}<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
  <form id="modal-form" data-save="void-private-entry">${textareaField('reason','Correction reason')}${formActions('Void Entry',true)}</form>`;
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
 }
@@ -2223,6 +2253,10 @@ function openModal(type,id=null,more={}){
  if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
  state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal({force=false,restoreFocus=true}={}){
+ if(!force&&!working&&state.modal?.financialAttempt){
+  if(!window.confirm('The last transaction has not been confirmed. Check the account history before starting another payment. Close anyway?'))return false;
+  force=true;
+ }
  if(!force&&!formMotionModule.shouldDismiss({working,dirty:formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
  state.modal=null;formMotion.reset();
  const root=document.getElementById('modal-root');if(root)root.innerHTML='';
@@ -2389,7 +2423,7 @@ function loadMatchmakingHistory({background=false,tables=null}={}){
 function denyStaffAccess(message){
  clearStaffActivity();state.staff=null;routeInitialized=false;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  initialSharedDataReady=false;initialSharedDataError='';
- remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
  pauseStaffSync();
  // Clear local credentials immediately; a slow logout request must not delay the alert.
  void api.signOut();
@@ -2542,6 +2576,36 @@ async function runQuickDebtSettlement(form){
  }catch(err){toast((err?.message||'Unable to record payment.')+(m.attempted?' Check Cafeteria Debts before recording another payment.':''),true);}
  finally{working=false;if(button?.isConnected){button.disabled=false;button.textContent='Record Cafeteria Payment';}}
 }
+function updateFinancialBalancePreview(target){
+ const form=target.closest?.('#modal-form'),node=form?.querySelector('[data-financial-balance-preview]'),m=state.modal;
+ if(!node||!m)return false;
+ const value=name=>form.querySelector('[name="'+name+'"]')?.value||'';
+ try{
+  const kind=form.dataset.save?.replace(/^save-/,'');
+  const debt=kind==='debt-charge'||kind==='debt-payment';
+  const client=debt?null:state.privateClients.find(c=>c.id===m.clientId);
+  if(!debt&&!client)return false;
+  const current=debt?debtOutstanding(m.personId):privateClientBalance(client);
+  const values=kind==='private-session'?{fee:parseUSD(value('session_fee')),paid:parseUSD(value('paid'))}:
+   {amount:parseUSD(value(debt?'amount':'deposit'))};
+  const next=financialIntegrityModule.projectedFinancialBalance(kind,current,values);
+  node.textContent='After saving: '+(debt?debtBalanceLabel(next):privateBalanceLabel(next))+(next===0?' · Balance settled':'');
+ }catch{node.textContent='Enter valid amounts to preview the resulting balance.';}
+ return true;
+}
+async function recordAccountFinancialIntent(modal,name,payload,duplicate,description){
+ const fingerprint=JSON.stringify([name,payload]),retrying=Boolean(modal.financialAttempt);
+ if(modal.financialAttempt&&modal.financialAttempt!==fingerprint)
+  throw Error('The previous save was not confirmed. Retry the original details or review the account history before starting another transaction.');
+ if(!modal.financialAttempt&&!financialIntegrityModule.confirmFinancialDuplicate(duplicate,description,globalThis.confirm))
+  throw Error('Recording cancelled. Review the existing account transaction.');
+ modal.financialAttempt=fingerprint;
+ try{const result=await api.rpc(name,payload);delete modal.financialAttempt;return result;}
+ catch(error){
+  if(!retrying&&!financialIntegrityModule.uncertainFinancialFailure(error)){delete modal.financialAttempt;throw error;}
+  throw Error((error?.message||'Save not confirmed.')+' Retry the same details or check the account history before entering another transaction.');
+ }
+}
 function mutationSuccessMessage(form){
  const messages={
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
@@ -2599,7 +2663,9 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   const cents=parseUSD(data.amount);
   if(cents<=0)throw Error('Enter an amount greater than zero.');
   if(!isCharge&&!['cash','whish'].includes(data.payment_channel))throw Error('Select a payment method.');
-  await api.rpc('cafeteria_record_entry_with_channel',{p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim(),p_payment_channel:isCharge?null:data.payment_channel});
+  const payload={p_entry_id:m.requestId,p_person_id:person.id,p_entry_type:isCharge?'charge':'payment',p_amount_cents:cents,p_entry_date:data.entry_date,p_notes:(data.notes||'').trim(),p_payment_channel:isCharge?null:data.payment_channel};
+  const duplicate=financialIntegrityModule.recentFinancialDuplicate(debtPersonTransactions(person.id),{entry_date:payload.p_entry_date,entry_type:payload.p_entry_type,amount_cents:cents,payment_channel:payload.p_payment_channel},{excludeId:m.requestId});
+  await recordAccountFinancialIntent(m,'cafeteria_record_entry_with_channel',payload,duplicate,person.name+' · '+amount(cents));
   state.debtSelected=person.id;
   if(!isCharge)state.debtFilter='all'; // Keep prepaid-credit and settled accounts visible.
   else state.debtFilter='open';
@@ -2608,6 +2674,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
  case 'void-debt-entry':{
   if(state.staff?.role!=='admin')throw Error('Only an administrator can correct a debt transaction.');
   if((data.reason||'').trim().length<4)throw Error('Provide a reason for the correction.');
+  if(!state.debtEntries.some(e=>e.id===m.id&&!e.voided_at))throw Error('Transaction is already voided or unavailable. Refresh the account.');
   await api.rpc('cafeteria_void_entry',{p_entry_id:m.id,p_reason:data.reason.trim()});
   state.debtFilter='all';
   break;
@@ -2659,7 +2726,9 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    if(!session&&deposit===0)throw Error('Enter a positive top-up amount.');
    const client=state.privateClients.find(c=>c.id===m.clientId&&c.active);
    const bundle=privateBundleRequest(client,session?'session':'payment',data.bundle_choice,m.requestId);
-   await api.rpc('private_log_bundle_entry',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle});
+   const payload={p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_type:session?'session':'deposit',p_entry_date:data.entry_date,p_coach_id:session?data.coach_id:null,p_session_fee_cents:charge,p_paid_cents:paid,p_deposit_cents:deposit,p_notes:data.notes?.trim()||'',...bundle};
+   const duplicate=financialIntegrityModule.recentFinancialDuplicate(privateClientEntries(client.id),{entry_date:payload.p_entry_date,entry_type:payload.p_entry_type,coach_id:payload.p_coach_id,session_fee_cents:charge,paid_cents:paid,deposit_cents:deposit},{excludeId:m.requestId});
+   await recordAccountFinancialIntent(m,'private_log_bundle_entry',payload,duplicate,client.name+' · '+(session?'session '+amount(charge)+', paid '+amount(paid):'top-up '+amount(deposit)));
    break;
  }
  case 'save-private-freeze':{
@@ -2690,6 +2759,7 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   case 'void-private-entry':{
    if(state.staff?.role!=='admin')throw Error('Only admins can correct ledger entries.');
    if((data.reason||'').trim().length<4)throw Error('Include a correction reason.');
+   if(!state.privateEntries.some(e=>e.id===m.id&&!e.voided_at))throw Error('Transaction is already voided or unavailable. Refresh the account.');
    await api.rpc('private_void_entry',{p_entry_id:m.id,p_reason:data.reason.trim()});
    break;
  }
@@ -2764,6 +2834,23 @@ function exportFinance(){
  downloadCSV(rows,`padel-on-matchmaking-${slug}-${state.month}.csv`);
 }
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
+ if(act?.startsWith('wa-templates-')){
+  if(state.tab!=='settings'||state.staff?.role!=='admin')throw Error('Administrator access required.');
+  if(reminderEditorBusy)return;
+  const owner=api.getSession()?.user?.id;
+  if(act==='wa-templates-close'){reminderEditor=null;render();return;}
+  if(act==='wa-templates-default'){if(!reminderEditor)return;reminderEditor={...reminderEditor,draft:{...reminderTemplatesModule.DEFAULT_REMINDER_TEMPLATES}};render();return;}
+  if(act==='wa-templates-save'){
+   if(!reminderEditor)throw Error('Open the template editor first.');
+   const value=Object.fromEntries(['en','ar','private'].map(k=>[k,document.querySelector('[name="reminder-template-'+k+'"]')?.value||'']));
+   const templates=reminderTemplatesModule.validateReminderTemplates(value);
+   if(JSON.stringify(templates)===JSON.stringify(reminderEditor.templates)){toast('Templates unchanged.');return;}
+   const revision=reminderEditor.revision;reminderEditorBusy=true;target.disabled=true;
+   try{const result=await reminderTemplateStore.save(templates,revision);if(api.getSession()?.user?.id===owner&&state.staff?.role==='admin'){reminderEditor=result;toast('Shared reminder templates saved.');render();}}
+   finally{reminderEditorBusy=false;if(target.isConnected)target.disabled=false;}return;
+  }
+  if(act==='wa-templates-load'){reminderEditorBusy=true;target.disabled=true;try{const loaded=await reminderTemplateStore.load(true);if(api.getSession()?.user?.id===owner&&state.staff?.role==='admin'){reminderEditor=loaded;}}finally{reminderEditorBusy=false;if(state.tab==='settings')render();}return;}
+ }
  if(act==='whatsapp-extension-test'){
   if(state.tab!=='settings'||!canAccessTab('settings',state.staff?.role))throw Error('Settings access required.');
   const opening=whatsappExtensionModule.openWithWhatsAppExtension('https://web.whatsapp.com/',globalThis.window,{probe:true});
@@ -2878,21 +2965,25 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'global-search-open':
   if(!state.staff||!api.getSession()?.access_token)throw Error('Sign in before searching.');
-  resetSearchSession();clearHistoricalSearch();searchCategory='all';searchEverywhere=false;searchCursor=-1;
+  resetSearchSession();clearHistoricalSearch();searchCategory='all';searchEverywhere=false;searchCursor=-1;searchRange={from:'',to:''};
   if(state.modal)throw Error('Close the current dialog before searching.');
   state.globalSearchOpen=true;state.globalSearchQuery='';
   render();
   document.getElementById('global-search-input')?.focus();
   if(!initialSharedDataReady)void loadData(false,{background:true,forceShared:true}).then(()=>{if(state.globalSearchOpen)updateGlobalSearchResults();});
   break;
+ case 'global-search-dates':
+  searchRange=smartSearch.searchDateRange(document.getElementById('search-from')?.value,document.getElementById('search-to')?.value);queueHistoricalSearch({everywhere:searchEverywhere});break;
+ case 'global-search-clear-dates':
+  searchRange={from:'',to:''};document.getElementById('search-from').value='';document.getElementById('search-to').value='';queueHistoricalSearch({everywhere:searchEverywhere});break;
  case 'global-search-filter':
-  searchCategory=smartSearch.SEARCH_GROUPS.some(g=>g[0]===target.dataset.kind)?target.dataset.kind:'all';searchCursor=-1;queueHistoricalSearch();document.getElementById('global-search-input')?.focus();break;
+  searchCategory=smartSearch.SEARCH_GROUPS.some(g=>g[0]===target.dataset.kind)&&searchKindAllowed(target.dataset.kind)?target.dataset.kind:'all';searchCursor=-1;queueHistoricalSearch();document.getElementById('global-search-input')?.focus();break;
  case 'global-search-recent':
   state.globalSearchQuery=target.dataset.query||'';searchCategory='all';document.getElementById('global-search-input').value=state.globalSearchQuery;queueHistoricalSearch();document.getElementById('global-search-input')?.focus();break;
  case 'global-search-pin':toggleSearchPin();render();break;
  case 'global-search-load':
   if(!state.staff||!api.getSession()?.access_token)break;
-  await Promise.all([!state.privateLoaded?loadPrivateClients():null,!state.debtLoaded?loadDebtData():null]);updateGlobalSearchResults();break;
+  await Promise.all([searchKindAllowed('private')&&!state.privateLoaded?loadPrivateClients():null,searchKindAllowed('debt')&&!state.debtLoaded?loadDebtData():null]);updateGlobalSearchResults();break;
  case 'global-search-everywhere':searchCategory='all';queueHistoricalSearch({everywhere:true});break;
  case 'global-search-retry':queueHistoricalSearch({everywhere:searchEverywhere});break;
  case 'global-search-more':if(!searchRemoteBusy&&searchHasMore)await runHistoricalSearch(true);break;
@@ -2900,7 +2991,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'global-search-open-result':{
   const kind=target.dataset.kind;
   const candidate=globalSearchCandidates().find(x=>x.kind===kind&&x.id===id);
-  if(!candidate)throw Error('Search result is no longer available.');
+  if(!candidate||!searchKindAllowed(kind))throw Error('Search result is no longer available.');
   searchRecent=smartSearch.rememberSearch(searchRecent,state.globalSearchQuery);
   searchOpened=smartSearch.rememberSearch(searchOpened,kind+':'+id);
   if(kind==='page'||kind==='action'){
@@ -2913,7 +3004,9 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(kind==='matchmaking'){
    if(candidate.matchmakerId)state.matchmakerId=candidate.matchmakerId;
    if(candidate.period)state.month=monthKey(candidate.period);
-   await navigateToTab('finance');break;
+   await navigateToTab('finance');
+   if(candidate.source==='nazih_games'&&state.tab==='finance'){const target=[...document.querySelectorAll('[data-action="edit-nazih"]')].find(el=>el.dataset.id===id)?.closest('tr');target?.classList.add('smart-search-target');target?.scrollIntoView({block:'center',behavior:'instant'});}
+   break;
   }
   if(kind==='payable'){
    if(state.staff?.role!=='admin')throw Error('Administrator access required.');
@@ -3207,7 +3300,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'prev-month':state.month=shiftMonth(state.month,-1);render();break;
  case 'next-month':if(state.month<monthKey(today())){state.month=shiftMonth(state.month,1);render()}break;
  case 'export-finance':exportFinance();break;
- case 'signout':{mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
+ case 'signout':{mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;reminderTemplateStore.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
@@ -3222,7 +3315,7 @@ document.addEventListener('click',async e=>{
  }
  const action=e.target.closest('[data-action]');if(action){try{await handleAction(action,e)}catch(err){toast(err.message,true)}}
 });
-for(const type of ['input','change'])document.addEventListener(type,e=>{if(state.tab==='reminders')remindersPage.input(e.target);});
+for(const type of ['input','change'])document.addEventListener(type,e=>{if(state.tab==='reminders')remindersPage.input(e.target);updateFinancialBalancePreview(e.target);});
 // Keep separate debt settlement from replacing an unsaved court/payment form.
 for(const type of ['input','change'])document.addEventListener(type,event=>{
  const form=event.target.closest?.('form[data-cafe-save="schedule-reservation"],form[data-cafe-save="court-payment"]');
@@ -3495,6 +3588,9 @@ document.addEventListener('input',e=>{
    input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);
   }
   return;
+ }
+ if(state.tab==='settings'&&state.staff?.role==='admin'&&reminderEditor&&/^reminder-template-(en|ar|private)$/.test(e.target.name||'')){
+  reminderEditor.draft={...(reminderEditor.draft||reminderEditor.templates),[e.target.name.slice('reminder-template-'.length)]:e.target.value};return;
  }
  if(e.target.id==='global-search-input'){
   state.globalSearchQuery=e.target.value;searchCursor=-1;
