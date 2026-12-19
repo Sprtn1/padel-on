@@ -218,7 +218,7 @@ async function loadDebtReminders({background=false,tables=null}={}){
 function lazyWorkspace(tab,title,importer,factory){
  const active=()=>state.tab===tab&&Boolean(api.getSession()?.access_token)&&canAccessTab(tab,state.staff?.role);
  return workspaceAssetsModule.createDeferredWorkspace({
-  create:async()=>{const [module]=await Promise.all([importer(),workspaceAssetsModule.loadWorkspaceStyles(tab,assetVersion)]);return factory(module);},
+  create:async()=>factory(await importer()),
   identity:()=>api.getSession()?.user?.id,active,
   rerender:()=>{if(active()&&!autoRefreshRunning)render();},
   placeholder:error=>'<section class="panel" role="status" style="padding:20px"><h2>'+esc(title)+'</h2><p>'+esc(error||'Loading workspace…')+'</p></section>'
