@@ -58,13 +58,27 @@ try{
     await page.evaluate(({key,theme})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;location.hash='#'+key;},{key,theme});
     try{await page.locator('.workspace[data-page="'+key+'"]').waitFor({timeout:4000});}
     catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
-    const views={'private-clients':['clients','history','schedule'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['summary','finances','operations','accounts','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[key]||[''];
+    const views={'private-clients':['clients','history','schedule'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['summary','finances','operations','accounts','analytics','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[key]||[''];
     for(const view of views){
     if(view){
      const nav=page.locator('.workspace .po-workspace-tabs');
      await nav.waitFor({state:'visible',timeout:15000});
      await nav.locator('button[data-view="'+view+'"]').click();
      assert.equal(await nav.locator('button[aria-pressed="true"]').getAttribute('data-view'),view);
+    }
+    if(key==='reports'&&view==='analytics'){
+     await page.getByRole('heading',{name:'Coach performance',exact:true}).waitFor({state:'visible',timeout:10000});
+     await page.getByRole('heading',{name:'Recorded products and rentals',exact:true}).waitFor({state:'visible',timeout:10000});
+     assert.match(await page.locator('[data-report-view="analytics"]').innerText(),/Example Coach/);
+     if(width===390||width===1366){
+      await page.locator('[data-action="occupancy-open"]').click();
+      await page.locator('[data-action="occupancy-load"]').click();
+      await page.getByRole('heading',{name:'By sport',exact:true}).waitFor({state:'visible',timeout:10000});
+      assert.match(await page.locator('.workspace').innerText(),/Booked occupancy/);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+3),false,'Occupancy must fit the viewport');
+      await page.locator('[data-action="occupancy-close"]').click();
+      await page.getByRole('heading',{name:'Coach performance',exact:true}).waitFor({state:'visible',timeout:10000});
+     }
     }
     if(key==='logs'){
      const event=page.locator('.logs-event').first();await event.waitFor({state:'visible',timeout:10000});
