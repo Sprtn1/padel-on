@@ -8,7 +8,7 @@ import {chromium} from '@playwright/test';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const bootstrap=readFileSync(join(root,'bootstrap.js'),'utf8');
-const list=bootstrap.match(/for\s*\(const path of \[([\s\S]*?)\]\)/);
+const list=bootstrap.match(/const APP_STYLESHEETS=\[([\s\S]*?)\];/);
 assert.ok(list,'Dynamic stylesheet declaration not found');
 const cssPaths=[...list[1].matchAll(/'(\.\/[^']+\.css)'/g)].map(match=>match[1]);
 assert.ok(cssPaths.includes('./styles/theme-contrast-fixes.css'),'Contrast overrides must be loaded');
