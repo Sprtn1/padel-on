@@ -210,3 +210,17 @@ html[data-theme] .po-v3-editorial[data-page="cluba-usage"] .cluba-form-grid-pair
  html[data-theme] .po-v3-editorial[data-page="reminders"] .reminders-stats .ck-detail-box{background:var(--v3-surface);border:1px solid var(--v3-edge);border-radius:18px;padding:18px;color:var(--v3-ink)}
  html[data-theme] .po-v3-editorial[data-page="reminders"] .reminders-row{padding:16px 22px;border-color:var(--v3-edge)}
 }
+/* Top 10 days report: mobile first, four cards from tablet up, table scrolls inside its panel. */
+html[data-theme] .po-v3-editorial[data-page="top-days"] .finance-grid.four-up{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-toolbar .form-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-loaded{font-size:.82rem;opacity:.75}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .data-table-wrap{min-width:0;max-width:100%;overflow-x:auto}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-table td.num,html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-table th:nth-child(n+4):nth-child(-n+8){text-align:right;white-space:nowrap}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-rank{font-weight:700}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-missing{color:#b45309;font-weight:600}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .heading-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media screen and (min-width:900px){html[data-theme] .po-v3-editorial[data-page="top-days"] .finance-grid.four-up{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-table td:nth-child(2){white-space:nowrap}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-note,html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-warn{padding:0 20px}
+html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-actions.toolbar{background:none}
