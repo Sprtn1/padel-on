@@ -224,3 +224,32 @@ html[data-theme] .po-v3-editorial[data-page="top-days"] .heading-actions{display
 html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-table td:nth-child(2){white-space:nowrap}
 html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-note,html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-warn{padding:0 20px}
 html[data-theme] .po-v3-editorial[data-page="top-days"] .top-days-actions.toolbar{background:none}
+/* Court heatmap: one green ramp from the surface to the accent, so light and dark themes each get their own steps. */
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .finance-grid.four-up{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-toolbar .form-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;background:none}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-loaded{font-size:.82rem;opacity:.75}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-wrap{min-width:0;max-width:100%;overflow-x:auto;padding:0 12px 4px}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid{width:100%;border-collapse:separate;border-spacing:2px;font-variant-numeric:tabular-nums;font-size:.8rem;table-layout:fixed;min-width:300px}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid th{font-weight:600;color:var(--v3-muted);background:none;padding:4px 2px;text-align:center;white-space:nowrap}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media screen and (max-width:599px){html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-pct{display:none}html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-wrap{padding:0 6px 4px}}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid tbody th,html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid tfoot th{text-align:left;width:3.6em}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-cell{background:color-mix(in oklab,var(--v3-accent) var(--heat,0%),var(--v3-surface));color:var(--v3-ink);text-align:center;padding:7px 0;border-radius:4px;transition:transform .15s ease,box-shadow .15s ease}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-cell.heatmap-hot{color:var(--v3-onaccent);font-weight:600}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-cell:hover{transform:scale(1.08);box-shadow:0 0 0 2px var(--v3-surface),0 0 0 3px var(--v3-accent);position:relative;z-index:1}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-none{background:transparent;color:var(--v3-muted)}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-total{text-align:center;color:var(--v3-ink);font-weight:600;padding:7px 0}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-legend{display:flex;align-items:center;gap:8px;padding:10px 20px 0;font-size:.78rem;color:var(--v3-muted)}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-legend i{flex:0 1 180px;height:10px;border-radius:4px;background:linear-gradient(90deg,var(--v3-surface),var(--v3-accent));border:1px solid var(--v3-edge)}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .panel>.club-insight-note{padding:0 20px}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-slots{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list{list-style:none;margin:0;padding:0 20px 16px;counter-reset:slot}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--v3-edge);counter-increment:slot}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list li span::before{content:counter(slot) ". ";color:var(--v3-muted)}
+@media screen and (min-width:900px){
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .finance-grid.four-up{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid{font-size:.86rem}
+}
+@media (prefers-reduced-motion:reduce){html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-cell{transition:none}}
