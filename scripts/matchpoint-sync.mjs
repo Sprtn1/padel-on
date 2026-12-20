@@ -46,6 +46,10 @@ export function matchpointNeedsManualCancellation(row,hasMoney=false){
   row.private_client_id||row.private_session_entry_id||row.private_coach_id||
   (row.checkmarks||[]).some(Boolean)||String(row.notes||'').trim());
 }
+export function matchpointPaidMoveNeedsReview(row,item,hasMoney=false){
+ if(!hasMoney&&!(row.checkmarks||[]).some(Boolean))return false;
+ return row.business_date!==item.business_date||(row.sport||'padel')!==(item.sport||'padel');
+}
 // MatchPoint queries calendar dates, while local business dates use a 1 AM rollover.
 // Check only dates certainly inside the requested range and do not infer a deletion
 // for sessions already started. The upper boundary is deliberately excluded.
@@ -280,6 +284,12 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
      if(!sameValue(field,value,old[field]))changes[field]=value;
     }
     if(!Object.keys(changes).length)continue;
+    // Recorded money stays tied to its booking day and sport. Follow time,
+    // court and name changes, but send a date/sport move to staff review.
+    if(matchpointPaidMoveNeedsReview(old,item,withMoney.has(old.id))){
+     await review(old,metadata,'MatchPoint moved this paid booking to another day or sport. Review it before the payment follows.');
+     continue;
+    }
     const occupant=findConflict(item,old.id);
     if(occupant){
      await review(old,metadata,'MatchPoint changed the booking, but its new time overlaps another Padel On reservation.');
