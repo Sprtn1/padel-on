@@ -26,7 +26,7 @@
 .cpay-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 15px}
 .cpay-payment-form{background:#f8fbf9;margin-bottom:0}
 .cpay-history{margin-top:16px}
-.cpay-empty{padding:25px;text-align:center;color:#7b9284;font-size:12px}
+.cpay-empty{padding:25px;text-align:center;color:#61786a;font-size:12px}
 .cpay-error{padding:12px;background:#fff1ef;border:1px solid #ffcfc6;border-radius:9px;color:#a12a24}
 @media(max-width:900px){.cpay-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){

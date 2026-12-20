@@ -318,7 +318,7 @@
   .po-frost-auth #login-form .btn-primary:hover svg {transform:translateX(4px)}
  }
  @media(max-width:830px) {
-  html[data-theme] .auth-wrap.po-frost-auth {grid-template-columns:1fr;display:flex;justify-content:center;align-items:center;padding:max(24px,env(safe-area-inset-top)) 18px max(30px,env(safe-area-inset-bottom));gap:24px}
+  html[data-theme] .auth-wrap.po-frost-auth {grid-template-columns:1fr;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:max(24px,env(safe-area-inset-top)) 18px max(30px,env(safe-area-inset-bottom));gap:24px}
   .po-frost-auth .auth-lead {text-align:center;width:100%;max-width:440px}
   .po-frost-auth .auth-lead img {width:136px;margin:0 auto 16px}
   .po-frost-auth .auth-lead h1 {font-size:clamp(25px,6vw,36px);margin-bottom:4px}

@@ -10,7 +10,7 @@
 .cafe-scheduler-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
 .cafe-scheduler-stats>div{display:grid;gap:4px;min-width:0;background:#f6faf7;border:1px solid #dfebe2;border-radius:10px;padding:11px 12px}
 .cafe-scheduler-stats b{font-size:18px;color:#22573e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cafe-scheduler-stats span{font-size:10px;color:#6a8a75}
+.cafe-scheduler-stats span{font-size:10px;color:#526b5c}
 .cafe-single-court .cafe-timeboard{grid-template-columns:72px minmax(300px,1fr);min-width:440px}
 .cafe-single-court .cafe-timeboard-scroll::after{content:''!important;display:none}
 .cafe-scheduler .cafe-timeboard-booking.schedule-block{background:#e3e7e9;border-color:#8c9ba3;color:#44505b}
