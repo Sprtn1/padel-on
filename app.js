@@ -255,7 +255,7 @@ let reminderEditor=null,reminderEditorBusy=false;
 const loadSharedReminderTemplates=()=>reminderTemplateStore.load();
 const loadSharedReminderStatus=async row=>{
  if(!staffPermission('reminders_view'))throw Error('Reminders access required.');
- const rows=await api.listAll('manual_whatsapp_reminder_confirmations','reservation_id=eq.'+encodeURIComponent(row.id),{select:'booking_revision,confirmed_at',cache:false});
+ const rows=await api.listAll('manual_whatsapp_reminder_confirmations','reservation_id=eq.'+encodeURIComponent(row.id),{select:'booking_revision,confirmed_at,confirmed_business_date,confirmed_start_time,confirmed_sport,confirmed_customer_name',cache:false});
  return rows[0]||null;
 };
 const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({

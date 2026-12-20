@@ -117,3 +117,23 @@ test('Losing delegated access hides cached reminders and denies every action',as
  for(const action of ['refresh','open','send','confirm','filter','close'])await assert.rejects(page.action({dataset:{action:'reminders-'+action}}),/Reminders access required/);
  await page.load();assert.equal(reads,1);assert.equal(opens,0);
 });
+
+import {reminderConfirmationCurrent} from '../lib/whatsapp-reminders.js';
+test('local edits that do not change the message keep a reminder marked as sent',()=>{
+ const snap={confirmed_at:'2026-12-18T10:00:00Z',booking_revision:4,confirmed_business_date:day,confirmed_start_time:'18:00:00',confirmed_sport:'padel',confirmed_customer_name:'Jad Example'};
+ const edited={...booking,revision:9,court_number:'C3',booking_end_time:'20:00'};
+ assert.equal(reminderSent({...edited,manual_whatsapp_reminder_confirmations:snap}),true);
+ assert.equal(reminderSent({...edited,customer_name:'  jad   EXAMPLE ',manual_whatsapp_reminder_confirmations:snap}),true);
+ assert.equal(reminderSent({...edited,manual_whatsapp_reminder_confirmations:[snap]}),true);
+});
+test('date, time, sport or name changes mark a sent reminder as changed',()=>{
+ const snap={confirmed_at:'2026-12-18T10:00:00Z',booking_revision:4,confirmed_business_date:day,confirmed_start_time:'18:00:00',confirmed_sport:'padel',confirmed_customer_name:'Jad Example'};
+ for(const change of [{business_date:tomorrow},{booking_start_time:'19:00'},{sport:'pickleball'},{customer_name:'Someone Else'}])
+  assert.equal(reminderSent({...booking,...change,manual_whatsapp_reminder_confirmations:snap}),false,JSON.stringify(change));
+ assert.equal(reminderRows([{...booking,customer_name:'Someone Else',manual_whatsapp_reminder_confirmations:snap}],day,'changed').length,1);
+});
+test('confirmations without a snapshot keep the revision comparison',()=>{
+ assert.equal(reminderConfirmationCurrent({confirmed_at:'x',booking_revision:4},{...booking,revision:4}),true);
+ assert.equal(reminderConfirmationCurrent({confirmed_at:'x',booking_revision:4},{...booking,revision:5}),false);
+ assert.equal(reminderConfirmationCurrent(null,booking),false);
+});
