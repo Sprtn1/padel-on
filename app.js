@@ -274,6 +274,7 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  isFinancePage:()=>state.tab==='cafeteria-finances',
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
+ canSyncMatchpoint:()=>staffPermission('court-timetable_manage'),
  reminderAllowed:()=>staffPermission('reminders_view'),loadReminderTemplates:loadSharedReminderTemplates,loadReminderStatus:loadSharedReminderStatus,reminderNameMemory,
  reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  openBookingInCourts:async(id,sport,day)=>{
