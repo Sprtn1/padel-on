@@ -90,3 +90,10 @@ test('matchmaking streak crosses Monday, resets after a missed day, and restarts
  assert.deepEqual(getMatchmakingCurrentStreak(games.slice(0,2),'2026-11-07'),{currentStreak:0,currentCommissionBps:1500,lastActiveDay:'2026-11-05',continuesToday:false});
  assert.deepEqual(getMatchmakingCurrentStreak(games.slice(0,7),'2026-11-11'),{currentStreak:0,currentCommissionBps:1500,lastActiveDay:'2026-11-10',continuesToday:false});
 });
+
+test('reset comparison uses real timestamps, not string order',()=>{
+ const m={id:'m1',weekly_allowance:3};
+ const g=[{member_id:'m1',played_on:'2026-10-14',created_at:'2026-10-14T10:00:00.5Z',voided_at:null}];
+ const r=[{member_id:'m1',week_start:'2026-10-12',effective_at:'2026-10-14T10:00:00Z'}];
+ assert.equal(getWeeklyStatus(m,'2026-10-15',[],g,r).used,1);
+});
