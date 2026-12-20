@@ -2,9 +2,9 @@
 .shift-section{padding:19px 22px;margin:18px 0;border:1px solid #d4e5da}
 .shift-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
 .shift-head h3{font-size:17px;font-weight:800;color:#204832;margin:0 0 6px}
-.shift-head p{font-size:12px;line-height:1.6;color:#658272;margin:0}
-.shift-disclaimer{margin:12px 0 16px;font-size:11px;line-height:1.6;color:#769081}
-.shift-message{font-size:12px;color:#6b8475;margin:12px 0}
+.shift-head p{font-size:12px;line-height:1.6;color:#4f6c5c;margin:0}
+.shift-disclaimer{margin:12px 0 16px;font-size:11px;line-height:1.6;color:#526c5d}
+.shift-message{font-size:12px;color:#536c5d;margin:12px 0}
 .shift-error{background:#fff4ed;color:#b04b30;border:1px solid #f1cec0;padding:10px 12px;border-radius:9px;font-size:12px}
 .shift-handover-form{margin:15px 0;padding:18px;background:#f8fbf9;border:1px solid #d9e8de}
 .shift-handover-form h3{font-size:15px;font-weight:800;color:#1e4b35;margin:0 0 8px}

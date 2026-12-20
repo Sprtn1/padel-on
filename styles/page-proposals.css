@@ -237,7 +237,7 @@ html[data-theme="dark"] .auth-foot{border-top-color:#34464d}
   .workspace[data-page="court-timetable"] .cafe-scheduler-toolbar{padding:12px}
   .workspace[data-page="court-timetable"] .cafe-scheduler-date-controls{width:100%}
   .workspace[data-page="court-timetable"] .cafe-scheduler-date-controls>input{flex:1;min-width:132px}
-  .workspace[data-page="court-timetable"] .cafe-scheduler-stats{grid-template-columns:repeat(3,minmax(92px,1fr));overflow-x:auto}
+  .workspace[data-page="court-timetable"] .cafe-scheduler-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 
   .workspace[data-page="cafeteria-payments"] .cpay-amounts{grid-template-columns:repeat(3,minmax(92px,1fr));overflow-x:auto}
   .workspace[data-page="cafeteria-payments"] .ctodo-heading{align-items:flex-start}

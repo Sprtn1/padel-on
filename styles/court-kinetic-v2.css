@@ -2,11 +2,11 @@
    Presentation only: no financial, booking, navigation, or authorization rules. */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 :root {
-  --green:#006948;--darkgreen:#005438;--ink:#152b35;--muted:#667785;
+  --green:#006948;--darkgreen:#005438;--ink:#152b35;--muted:#60717f;
   --stroke:#dfe7e8;--card:#fff;--soft:#f6f8fb;--sidebar:#fff;
   --po-border:#dfe7e8;--po-ui-border:#dfe7e8;--po-panel-radius:14px;
   --ck-accent:#006948;--ck-green-soft:#e9f6ef;--ck-surface:#f8f9fc;
-  --ck-border:#dee7e8;--ck-ink:#152b35;--ck-muted:#687a85;
+  --ck-border:#dee7e8;--ck-ink:#152b35;--ck-muted:#60727d;
   color:var(--ck-ink);background:var(--ck-surface);
   font-family:Inter,system-ui,-apple-system,sans-serif;
 }
@@ -85,7 +85,7 @@ button,input,select,textarea{font-family:Inter,system-ui,-apple-system,sans-seri
 /* Cafeteria finance: hybrid summary + dense operational cards; retain all inputs/actions. */
 .cafe-summary{gap:11px;margin-bottom:15px}
 .cafe-summary article{background:#fff;border:1px solid var(--ck-border);border-radius:13px;box-shadow:0 2px 10px rgba(25,49,60,.025)}
-.cafe-summary article span{color:#74838c;font-size:11px}
+.cafe-summary article span{color:#5a6972;font-size:11px}
 .cafe-summary article strong{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.55px;color:#16343a}
 .cafe-fold{background:#fff;border:1px solid var(--ck-border);border-radius:13px;box-shadow:0 2px 12px rgba(23,48,58,.026);margin-bottom:13px;overflow:hidden}
 .cafe-fold>summary{padding:15px 18px;font-family:'Space Grotesk',Inter,sans-serif;font-weight:700;font-size:15px;color:#1b3940;background:#fff;cursor:pointer;min-height:53px;display:flex;align-items:center}

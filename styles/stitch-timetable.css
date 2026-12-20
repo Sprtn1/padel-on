@@ -23,7 +23,7 @@
 .cafe-scheduler .cafe-timeboard-court-head[data-court="C1"] .ck-court-token{background:#e2f5e9;border-color:#a5dac0;color:#086e4c}
 .cafe-scheduler .cafe-timeboard-court-head .ck-court-heading{display:flex;flex-direction:column;min-width:0;gap:3px}
 .cafe-scheduler .cafe-timeboard-court-head strong{font-size:12px;color:#203a50;font-weight:800;white-space:nowrap}
-.cafe-scheduler .cafe-timeboard-court-head small{color:#708398;font-size:10px;white-space:nowrap}
+.cafe-scheduler .cafe-timeboard-court-head small{color:#5a6d82;font-size:10px;white-space:nowrap}
 .cafe-scheduler .cafe-timeboard-axis{background-color:#f9fbfd;border-color:#e4eaf1;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#edf1f6 31px,#edf1f6 32px,transparent 32px,transparent 63px,#dde5ee 63px,#dde5ee 64px)}
 .cafe-scheduler .cafe-timeboard-hour{color:#617388;font-size:10px;font-weight:700;padding-left:8px;background:#f9fbfd}
 .cafe-scheduler .cafe-timeboard-court{border-top:1px solid #e2e9f1;border-right:1px solid #e2e9f1;background-color:#fff;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#f1f4f7 31px,#f1f4f7 32px,transparent 32px,transparent 63px,#dfe7ee 63px,#dfe7ee 64px)}
@@ -48,7 +48,7 @@
 .cafe-scheduler .cafe-timeboard{position:relative}
 .cafe-scheduler .cafe-timeboard .ck-schedule-now{position:absolute;left:0;right:0;transform:translateY(56px);z-index:7;height:0;min-width:0;border-top:2px solid #ef333f;pointer-events:none;isolation:isolate}
 .cafe-scheduler .cafe-timeboard .ck-schedule-now[hidden]{display:none!important}
-.cafe-scheduler .cafe-timeboard .ck-schedule-now>span{position:absolute;left:5px;top:-11px;background:#e82f3d;color:#fff;border-radius:4px;padding:3px 5px;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.35}
+.cafe-scheduler .cafe-timeboard .ck-schedule-now>span{position:absolute;left:5px;top:-11px;background:#df2634;color:#fff;border-radius:4px;padding:3px 5px;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.35}
 .cafe-scheduler .cafe-timeboard .ck-schedule-now:after{content:"";position:absolute;top:-5px;left:70px;width:8px;height:8px;background:#e82f3d;border:2px solid #fff;border-radius:50%}
 @media(max-width:830px){
  .cafe-scheduler-sports{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%}

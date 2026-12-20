@@ -788,3 +788,12 @@ html[data-theme="dark"] #debt-day-date:focus-visible {
  outline:2px solid var(--dm-accent);
  outline-offset:2px;
 }
+
+/* Contrast: base rules above were tuned for light surfaces; give dark mode its own accessible values. */
+html[data-theme="dark"] .link{color:#22aa70}
+html[data-theme="dark"] .order-removed summary{color:#82a38f}
+html[data-theme="dark"] .cpay-empty{color:#859c8e}
+html[data-theme="dark"] .money-note{color:#889b91}
+html[data-theme="dark"] .panel-empty{color:#97a69b}
+html[data-theme="dark"] .settings-box p{color:#84978b}
+html[data-theme="dark"] .settlement small{color:#91a296}

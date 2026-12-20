@@ -1,7 +1,7 @@
 /* V3.4: native fluid workspace, shared bottom navigation.
    Screen only. All business controls and semantic payment/booking colors remain unchanged. */
 @media screen{
- html[data-theme="light"]{--v3-page:#e5eae2;--v3-surface:#f8f9f4;--v3-glass:#f8faf0ed;--v3-ink:#182b24;--v3-muted:#62756b;--v3-edge:#d8dfd5;--v3-accent:#215d46;--v3-onaccent:#fff;--v3-chart:#78a78b;--v3-shadow:0 10px 32px #233c2410}
+ html[data-theme="light"]{--v3-page:#e5eae2;--v3-surface:#f8f9f4;--v3-glass:#f8faf0ed;--v3-ink:#182b24;--v3-muted:#56695f;--v3-edge:#d8dfd5;--v3-accent:#215d46;--v3-onaccent:#fff;--v3-chart:#78a78b;--v3-shadow:0 10px 32px #233c2410}
  html[data-theme="dark"]{--v3-page:#151e1b;--v3-surface:#232e29;--v3-glass:#28332ded;--v3-ink:#edf2e9;--v3-muted:#a1b2a8;--v3-edge:#3d4c43;--v3-accent:#b8e39d;--v3-onaccent:#203624;--v3-chart:#81b994;--v3-shadow:0 10px 32px #0003}
  html[data-theme] .po-v3-bottom-shell{display:block;min-height:100dvh;--v3-dock-clearance:calc(94px + env(safe-area-inset-bottom,0px));--po-dock-clearance:var(--v3-dock-clearance)}
  html[data-theme] .po-v3-bottom-shell>.sidebar{display:none!important}

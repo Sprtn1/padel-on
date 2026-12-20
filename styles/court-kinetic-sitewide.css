@@ -2,7 +2,7 @@
    Works with existing vanilla-JS modules; visual layout only, no business logic.
    Stitch-inspired categorized navigation and unified admin dashboard treatment. */
 :root{
- --ck-page:#f8f9fc;--ck-panel:#fff;--ck-text:#132b37;--ck-subtext:#657682;
+ --ck-page:#f8f9fc;--ck-panel:#fff;--ck-text:#132b37;--ck-subtext:#61727e;
  --ck-line:#e0e8e9;--ck-highlight:#e7f4ec;--ck-brand:#006948;
  --ck-shadow:0 3px 16px rgba(22,45,58,.042);
  --ck-shadow-hover:0 10px 26px rgba(14,51,42,.074);
@@ -42,7 +42,7 @@ body{background:var(--ck-page)}
 .workspace[data-page] :where(.notice){border-radius:12px}
 .workspace[data-page] .data-table-wrap{border-radius:10px}
 .workspace[data-page] .data-table th{
- background:#f6f8fa;color:#637681;font-size:10px;
+ background:#f6f8fa;color:#5b6e79;font-size:10px;
  font-family:'JetBrains Mono',monospace;font-weight:600;letter-spacing:.45px;
  border-bottom:1px solid #e4ebee
 }
