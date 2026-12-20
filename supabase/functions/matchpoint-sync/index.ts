@@ -13,7 +13,8 @@ const syncLogger={log:(...args:unknown[])=>console.log(...args),warn:()=>console
 // Staff "Sync now": the signed-in user's own JWT reserves one of today's
 // 10 manual syncs in the database (permission and limit enforced there).
 async function manualSync(req:Request,jwt:string,service:string,headers:Record<string,string>){
- const anon=Deno.env.get("SUPABASE_ANON_KEY")||req.headers.get("apikey")||"";
+ // Prefer the key the app itself uses; fall back to the runtime anon key.
+ const anon=req.headers.get("apikey")||Deno.env.get("SUPABASE_ANON_KEY")||"";
  if(!anon)return json({message:"Sync service unavailable"},503);
  const reserve=await fetch(root+"/rest/v1/rpc/matchpoint_request_manual_sync",{
   method:"POST",headers:{apikey:anon,Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:"{}",redirect:"error"
