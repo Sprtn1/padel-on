@@ -26,7 +26,9 @@ test('Returning tab applies warm-start policy before dynamic styles and the appl
  const boot=read('bootstrap.js');
  const parallel=boot.indexOf('Promise.all([');
  const warm=boot.indexOf("classList.add('po-startup-warm')");
- const cssStart=boot.indexOf('for (const path of [');
+ // Styles are only preloaded (fetched, not applied) before the warm-start class is set.
+ const cssStart=boot.indexOf('for (const path of APP_STYLESHEETS) {');
+ assert.match(boot,/for\(const path of APP_STYLESHEETS\)addLink\('preload',`\$\{path\}\?v=\$\{v\}`,'style'\);/);
  const app=boot.indexOf("await import(`./app.js?v=");
  assert.ok(parallel>=0&&warm>parallel&&cssStart>warm&&app>cssStart);
  assert.match(boot,/import\(`\.\/lib\/theme-preference\.js\?v=/);
