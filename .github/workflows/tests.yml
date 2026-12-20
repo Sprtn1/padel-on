@@ -18,7 +18,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "$(git diff --name-only "$BASE_SHA" HEAD -- app.js bootstrap.js styles.css lib/ styles/ assets/)" ]; then
+          if [ -n "$(git diff --name-only "$BASE_SHA" HEAD -- app.js bootstrap.js config.js sw.js styles.css lib/ styles/ assets/ vendor/)" ]; then
             previous=$(git show "$BASE_SHA:index.html" | grep -oE 'bootstrap\.js\?v=[A-Za-z0-9._-]+' || true)
             next=$(grep -oE 'bootstrap\.js\?v=[A-Za-z0-9._-]+' index.html || true)
             if [ -z "$next" ] || [ "$previous" = "$next" ]; then

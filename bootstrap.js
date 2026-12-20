@@ -46,6 +46,10 @@ document.querySelector('meta[name="theme-color"]')?.setAttribute('content',initi
     }
     try {
       await import(`./app.js?v=${v}`);
+      // Keep this release's files on the device so later visits open from the
+      // phone instead of re-checking every file (see sw.js). Release loads only.
+      if (new URL(import.meta.url).searchParams.has('v') && 'serviceWorker' in navigator)
+        navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
     } catch (error) {
       console.error('PADEL ON could not load:', error);
       document.getElementById('app').textContent = 'Unable to load PADEL ON. Check your connection and try reloading.';
