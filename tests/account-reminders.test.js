@@ -120,7 +120,7 @@ test('Reminders page only shows Debts/Bundles tabs to staff with those permissio
 });
 
 test('migration enforces permissions server-side and stores no message text',()=>{
- const sql=readFileSync(new URL('../supabase/migrations/20261220230000_account_whatsapp_reminders.sql',import.meta.url),'utf8');
+ const sql=readFileSync(new URL('../supabase/migrations/20261220231000_account_whatsapp_reminders.sql',import.meta.url),'utf8');
  assert.match(sql,/staff_has_permission\('reminders_view'\)/);
  assert.match(sql,/staff_has_permission\('debts_view'\)/);
  assert.match(sql,/staff_has_permission\('private-clients_view'\)/);
