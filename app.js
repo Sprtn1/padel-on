@@ -47,7 +47,7 @@ const [
  import(`./lib/ledger-index.js?v=${assetVersion}`),
  import(`./lib/dashboard-agenda-store.js?v=${assetVersion}`),
  import(`./lib/financial-integrity.js?v=20261219-phase4b`),
- import(`./lib/reminder-templates.js?v=20261219-reminder-format2`),
+ import('./lib/reminder-templates.js'),
  import(`./lib/reminder-name-memory.js?v=${assetVersion}`),
  import('./lib/report-analytics.js'),
  import(`./lib/court-occupancy.js?v=${assetVersion}`),
@@ -288,6 +288,10 @@ const remindersPage=lazyWorkspace('reminders','WhatsApp Reminders',()=>import(`.
  api,today,addDays,heading,icon,toast,
  allowed:()=>canAccessTab('reminders',state.staff?.role),privateAllowed:privateBalanceAllowed,loadTemplates:loadSharedReminderTemplates,reminderNameMemory,
  cachedContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
+ // Debt and bundle reminders reuse the shared debt/private datasets (no extra queries when already loaded).
+ accountAllowed:kind=>kind==='debt'?staffPermission('debts_view'):kind==='bundle'?privateBalanceAllowed():false,
+ accountSource:kind=>kind==='debt'?(staffPermission('debts_view')&&state.debtLoaded&&!state.debtError?{people:state.debtPeople,entries:state.debtEntries}:null):kind==='bundle'?(privateBalanceAllowed()&&state.privateLoaded&&!state.privateError?{clients:state.privateClients,entries:state.privateEntries}:null):null,
+ accountEnsure:async(kind,force=false)=>{if(kind==='debt'&&(force||!state.debtLoaded))await loadDebtData();if(kind==='bundle'&&(force||!state.privateLoaded))await loadPrivateClients();},
  rerender:()=>{if(state.tab==='reminders'&&api.getSession()?.access_token)render();}
 }));
 const cafeteriaTodo=lazyWorkspace('cafeteria-payments','To Do List',()=>import(`./lib/cafeteria-todo.js?v=${assetVersion}`),m=>m.createCafeteriaTodo({
@@ -1895,8 +1899,8 @@ function syncDiagnosticsCard(){
 }
 function reminderTemplatesCard(){
  if(state.staff?.role!=='admin')return '';
- const fields=reminderEditor?Object.entries({en:'English reservation',ar:'Arabic reservation',private:'Private session'}).map(([key,label])=>'<label>'+label+'<textarea name="reminder-template-'+key+'" rows="7" maxlength="2000" dir="auto">'+esc((reminderEditor.draft||reminderEditor.templates)[key])+'</textarea></label>').join(''):'';
- return '<article class="panel settings-box" id="po-reminder-templates"><h3>Shared WhatsApp reminder templates</h3><p>Administrators can edit the club’s messages. Keep the name or coach, date and time placeholders. Staff see updated templates when preparing their next reminder (cached up to five minutes).</p>'+
+ const fields=reminderEditor?Object.entries({en:'English reservation',ar:'Arabic reservation',private:'Private session',debt_en:'English unpaid balance',debt_ar:'Arabic unpaid balance',bundle_en:'English coaching bundle',bundle_ar:'Arabic coaching bundle'}).map(([key,label])=>'<label>'+label+'<textarea name="reminder-template-'+key+'" rows="7" maxlength="2000" dir="auto">'+esc((reminderEditor.draft||reminderEditor.templates)[key])+'</textarea></label>').join(''):'';
+ return '<article class="panel settings-box" id="po-reminder-templates"><h3>Shared WhatsApp reminder templates</h3><p>Administrators can edit the club’s messages. Keep each message’s placeholders: name or coach, date and time for bookings, {{amount}} for unpaid balances and {{details}} for coaching bundles. Staff see updated templates when preparing their next reminder (cached up to five minutes).</p>'+
  (reminderEditor?'<div class="reminders-fields">'+fields+'</div>'+btn('Save templates','wa-templates-save','btn-primary',reminderEditorBusy?'disabled':'')+btn('Restore default text','wa-templates-default','btn-light',reminderEditorBusy?'disabled':'')+btn('Close editor','wa-templates-close','btn-light',reminderEditorBusy?'disabled':'') : btn(reminderEditorBusy?'Loading…':'Edit shared templates','wa-templates-load','btn-light',reminderEditorBusy?'disabled':''))+'</article>';
 }
 function settingsPage(){
@@ -2980,7 +2984,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   if(act==='wa-templates-default'){if(!reminderEditor)return;reminderEditor={...reminderEditor,draft:{...reminderTemplatesModule.DEFAULT_REMINDER_TEMPLATES}};render();return;}
   if(act==='wa-templates-save'){
    if(!reminderEditor)throw Error('Open the template editor first.');
-   const value=Object.fromEntries(['en','ar','private'].map(k=>[k,document.querySelector('[name="reminder-template-'+k+'"]')?.value||'']));
+   const value=Object.fromEntries(Object.keys(reminderTemplatesModule.REMINDER_TEMPLATE_FIELDS).map(k=>[k,document.querySelector('[name="reminder-template-'+k+'"]')?.value||'']));
    const templates=reminderTemplatesModule.validateReminderTemplates(value);
    if(JSON.stringify(templates)===JSON.stringify(reminderEditor.templates)){toast('Templates unchanged.');return;}
    const revision=reminderEditor.revision;reminderEditorBusy=true;target.disabled=true;
@@ -3727,7 +3731,7 @@ document.addEventListener('input',e=>{
   }
   return;
  }
- if(state.tab==='settings'&&state.staff?.role==='admin'&&reminderEditor&&/^reminder-template-(en|ar|private)$/.test(e.target.name||'')){
+ if(state.tab==='settings'&&state.staff?.role==='admin'&&reminderEditor&&/^reminder-template-(en|ar|private|debt_en|debt_ar|bundle_en|bundle_ar)$/.test(e.target.name||'')){
   reminderEditor.draft={...(reminderEditor.draft||reminderEditor.templates),[e.target.name.slice('reminder-template-'.length)]:e.target.value};return;
  }
  if(e.target.id==='global-search-input'){
