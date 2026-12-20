@@ -66,6 +66,8 @@
 .cafe-scheduler-hint{margin:6px 0 13px;color:#52755f;font-size:11px;line-height:1.5}
 .cafe-scheduler-notice{border:1px solid #e0e8e1;background:#f8fbf9;border-radius:10px;
  font-size:12px;color:#718474;padding:16px}
+.cafe-matchpoint-sync-now{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:10px}
+.cafe-matchpoint-sync-now .btn{min-height:40px}
 .cafe-scheduler-legend{display:flex;gap:8px 17px;flex-wrap:wrap;margin:13px 0 9px}
 .cafe-scheduler-legend span{display:inline-flex;align-items:center;gap:6px;
  font-size:10px;color:#55705c;line-height:1.4;font-weight:650}

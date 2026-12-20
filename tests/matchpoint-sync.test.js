@@ -87,32 +87,44 @@ test('cooldown avoids a second API pass in the same local half-hour',async()=>{
  assert.equal(result.reason,'hourly_cooldown');
  assert.equal(matchpointRequests,0);
 });
-test('native Supabase cron covers Lebanese DST hours and retires GitHub scheduling',async()=>{
+test('native Supabase cron covers Lebanese DST hours through midnight and retires GitHub scheduling',async()=>{
  const {readFile}=await import('node:fs/promises');
  const yaml=await readFile(new URL('../.github/workflows/matchpoint-reservations-sync.yml',import.meta.url),'utf8');
- const sql=await readFile(new URL('../supabase/migrations/20261117153200_matchpoint_activate_cron.sql',import.meta.url),'utf8');
+ const sql=await readFile(new URL('../supabase/migrations/20261220210000_matchpoint_late_hours_and_manual_sync.sql',import.meta.url),'utf8');
  assert.doesNotMatch(yaml,/\n\s+schedule:/);
  assert.doesNotMatch(yaml,/run: node scripts\/matchpoint-sync\.mjs/);
  assert.match(sql,/cron\.schedule\(/);
- assert.match(sql,/'0,11,30,41 6-19 \* \* \*'/);
+ // UTC 06-22 covers Beirut 09:00..00:29 in winter (UTC+2) and summer (UTC+3).
+ assert.match(sql,/'0,11,30,41 6-22 \* \* \*'/);
  assert.match(sql,/club_internal\.dispatch_matchpoint_sync\(\)/);
+ for(const offset of [2,3]){
+  for(const local of [9*60,23*60+30,24*60]){
+   const utcHour=Math.floor((local-offset*60+1440)%1440/60);
+   assert.ok(utcHour>=6&&utcHour<=22,'local '+local+' offset '+offset);
+  }
+ }
 });
 
-test('25 Lebanese half-hour windows accept winter and summer clocks and exclude off-hours',()=>{
+test('31 Lebanese half-hour windows from 09:00 through midnight accept winter and summer clocks',()=>{
  for(const offset of ['+02:00','+03:00']){
-  for(let i=0;i<25;i++){
+  for(let i=0;i<30;i++){
    const hour=9+Math.floor(i/2),minute=i%2*30;
    const dt=new Date('2026-'+(offset==='+02:00'?'11-15':'06-15')+'T'+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+':00'+offset);
    const slot=matchpointLebanonSlot(dt);
    assert.equal(slot?.hour,hour);assert.equal(slot?.minute,minute);
   }
+  const midnight=matchpointLebanonSlot(new Date('2026-'+(offset==='+02:00'?'11-16':'06-16')+'T00:11:00'+offset));
+  assert.deepEqual(midnight,{day:offset==='+02:00'?'2026-11-16':'2026-06-16',hour:0,minute:0});
  }
- for(const local of ['08:17','08:59','21:30','22:59','23:55','00:17']){
+ for(const local of ['08:17','08:59','00:30','00:59','03:00']){
   assert.equal(matchpointLebanonSlot(new Date('2026-11-15T'+local+':00+02:00')),null,local);
+ }
+ for(const local of ['21:30','22:59','23:55']){
+  assert.ok(matchpointLebanonSlot(new Date('2026-11-15T'+local+':00+02:00')),local);
  }
 });
 test('off-hours and manually retriggered sync produce zero MatchPoint HTTP requests',async()=>{
- const now=new Date('2026-11-15T21:55:00+02:00');
+ const now=new Date('2026-11-15T00:55:00+02:00');
  let calls=0;
  const env={
   MATCHPOINT_HOST:'https://matchpoint.example.com',MATCHPOINT_API_TOKEN:'test',
@@ -496,7 +508,7 @@ test('previous delayed sync does not suppress the next half-hour slot',async()=>
 test('backup scheduler triggers share the original half-hour slot in both seasons',()=>{
  for(const offset of ['+02:00','+03:00']){
   const day=offset==='+02:00'?'2026-11-17':'2026-06-15';
-  for(let i=0;i<25;i++){
+  for(let i=0;i<30;i++){
    const h=String(9+Math.floor(i/2)).padStart(2,'0');
    const m=i%2*30;
    const time=n=>new Date(day+'T'+h+':'+String(n).padStart(2,'0')+':00'+offset);

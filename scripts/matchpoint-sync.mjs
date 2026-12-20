@@ -14,9 +14,15 @@ export function matchpointLebanonSlot(now=new Date()){
  }).formatToParts(now);
  const hour=Number(parts.find(p=>p.type==='hour')?.value);
  const minute=Number(parts.find(p=>p.type==='minute')?.value);
- // 25 half-hour slots, 09:00 through 21:00 inclusive (Beirut local time).
- if(hour<9||hour>21||(hour===21&&minute>=30))return null;
+ // 31 half-hour slots, 09:00 through 23:30 plus 00:00 midnight (Beirut local time).
+ if(!(hour>=9||(hour===0&&minute<30)))return null;
  return {day:beirutToday(now),hour,minute:minute<30?0:30};
+}
+// A staff "Sync now" may run at any hour; the database limits it to 10 per day.
+function beirutClockSlot(now){
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
+ const minute=Number(parts.find(p=>p.type==='minute')?.value);
+ return {day:beirutToday(now),hour:Number(parts.find(p=>p.type==='hour')?.value),minute:minute<30?0:30};
 }
 const keyOf=item=>[item.external_kind,item.external_id].join(':');
 // Only venue/schedule fields belong in the remote snapshot. Contact and note
@@ -85,7 +91,7 @@ export function matchpointProtectedPatch(existing,item,now){
  };
 }
 const errorText=x=>typeof x==='string'?x:JSON.stringify(x);
-export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new Date(),logger=console}={}){
+export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new Date(),logger=console,manualRequestId=null}={}){
  const required=['MATCHPOINT_HOST','MATCHPOINT_API_TOKEN','MATCHPOINT_COURT_MAP_JSON','SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'];
  for(const name of required)if(!env[name])throw Error(name+' is required before MatchPoint synchronization can run');
  const map=loadCourtMap(env.MATCHPOINT_COURT_MAP_JSON);
@@ -93,9 +99,10 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  if(host.protocol!=='https:')throw Error('MatchPoint host must use HTTPS');
  const supabase=new URL(env.SUPABASE_URL);
  if(supabase.protocol!=='https:'||!supabase.hostname.endsWith('.supabase.co'))throw Error('Invalid Supabase project URL');
- const slot=matchpointLebanonSlot(now);
+ const manual=typeof manualRequestId==='string'&&manualRequestId.length>0;
+ const slot=manual?beirutClockSlot(now):matchpointLebanonSlot(now);
  if(!slot){
-  logger.log('MatchPoint sync skipped: outside the 09:00–21:29 Beirut allowed slots.');
+  logger.log('MatchPoint sync skipped: outside the 09:00–00:29 Beirut allowed slots.');
   return {skipped:true,reason:'outside_venue_hours'};
  }
  const from=slot.day;
@@ -131,7 +138,10 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  const query=async(kind)=>{
   // Reserve this one HTTP request atomically in Supabase *before* touching MatchPoint.
   // A failed request still consumes the quota; retries/manual actions cannot bypass it.
-  const claimed=await api('POST','rpc/matchpoint_claim_query_request',{}, {p_feed:kind});
+  // A manual "Sync now" spends its own single-use request, never a scheduled slot.
+  const claimed=manual
+   ?await api('POST','rpc/matchpoint_claim_manual_query_request',{},{p_request_id:manualRequestId,p_feed:kind})
+   :await api('POST','rpc/matchpoint_claim_query_request',{}, {p_feed:kind});
   if(claimed!==true)throw Error('MatchPoint '+kind+' skipped: daily quota or local time-slot already used.');
   const url=new URL('/api/query/'+kind,host);
   url.searchParams.set('dateFrom',from);url.searchParams.set('dateTo',to);
@@ -158,11 +168,11 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  // The database independently claims each feed once per slot, including failed attempts.
  const previousRun=Date.parse(last.last_run_at||'');
  const previousSlot=Number.isFinite(previousRun)?matchpointLebanonSlot(new Date(previousRun)):null;
- if(previousSlot?.day===slot.day&&previousSlot?.hour===slot.hour&&previousSlot?.minute===slot.minute&&previousRun<=now.getTime()){
+ if(!manual&&previousSlot?.day===slot.day&&previousSlot?.hour===slot.hour&&previousSlot?.minute===slot.minute&&previousRun<=now.getTime()){
   logger.log('MatchPoint sync skipped: this local half-hour slot already completed.');
   return {skipped:true,reason:'hourly_cooldown',last_run_at:last.last_run_at};
  }
- // Production bookings-only: 25 half-hour passes/day; hard ceiling is 25.
+ // Production bookings-only: 31 half-hour passes/day (hard ceiling 31) plus up to 10 manual syncs.
  // The database claim RPC enforces the hard ceiling even after manual runs,
  // failed requests, overlapping jobs, or webhook retries.
  const allowed=['bookings','matches','activities'];
