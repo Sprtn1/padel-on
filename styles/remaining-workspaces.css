@@ -23,7 +23,7 @@
  html[data-theme] .workspace[data-page="settings"] .settings-box {padding:18px;min-width:0}
  html[data-theme] .workspace[data-page="settings"] .order-list-options {gap:12px}
  html[data-theme] .workspace[data-page="settings"] .order-list-option {padding:14px;border:1px solid var(--frost-line);border-radius:14px}
- html[data-theme] .workspace[data-page="consignment"] .inv-toolbar {padding:14px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-surface)}
+ html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar {padding:14px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-surface)}
  html[data-theme] .workspace[data-page="cafeteria-payments"] #po-task-workspace {margin-top:24px}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar {padding:14px;border:1px solid var(--frost-line);border-radius:16px;background:var(--frost-surface)}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-card {border-radius:16px}
@@ -64,9 +64,9 @@
  html[data-theme] .workspace[data-page="reports"] .period-buttons .btn {min-height:44px;min-width:44px}
  html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tabs {display:flex;overflow-x:auto;scroll-snap-type:x proximity}
  html[data-theme] .workspace[data-page="tournament"] .tm-workspace-tab {flex:none;scroll-snap-align:start}
- html[data-theme] .workspace[data-page="consignment"] .inv-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- html[data-theme] .workspace[data-page="consignment"] .inv-toolbar>label:first-child {grid-column:1/-1}
- html[data-theme] .workspace[data-page="consignment"] .inv-toolbar .form-input {width:100%;min-height:44px}
+ html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar>label:first-child {grid-column:1/-1}
+ html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar .form-input {width:100%;min-height:44px}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-toolbar .form-input {min-height:44px;width:100%}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-card-actions .btn {min-height:44px;white-space:normal}

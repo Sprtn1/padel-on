@@ -55,7 +55,7 @@
    .workspace[data-page] .heading-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
    .workspace[data-page] .heading-actions>.btn {min-width:0}
    .workspace[data-page="team"] .heading-actions {grid-template-columns:minmax(0,1fr)}
-   .workspace[data-page="consignment"] .inv-toolbar {grid-template-columns:minmax(0,1fr)}
+   .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar {grid-template-columns:minmax(0,1fr)}
  }
  @media(max-width:560px) {
    .workspace[data-page] :is(.panel-head,.heading-row,.cafe-day-status) {align-items:flex-start}

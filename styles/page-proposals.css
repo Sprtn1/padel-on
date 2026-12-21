@@ -107,14 +107,14 @@
 .workspace[data-page="debts"] .debt-transactions :where(td,th):nth-child(n+3){font-variant-numeric:tabular-nums}
 
 /* Consignment: prioritize item, variant and stock while keeping filters together. */
-.workspace[data-page="consignment"] .inv-toolbar{
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar{
   padding:14px;
   border:1px solid var(--po-line);
   border-radius:12px;
   background:var(--po-soft);
 }
-.workspace[data-page="consignment"] .inv-table td:first-child{font-size:13px}
-.workspace[data-page="consignment"] .inv-quantity{min-width:58px;justify-content:center}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table td:first-child{font-size:13px}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-quantity{min-width:58px;justify-content:center}
 
 /* Private sessions: connect selected day, session ledger and account balance. */
 .workspace[data-page="private-clients"] .private-day-summary{border-left:3px solid #087c57}
@@ -248,9 +248,9 @@ html[data-theme="dark"] .auth-foot{border-top-color:#34464d}
   .workspace[data-page="debts"] .debt-directory,
   .workspace[data-page="private-clients"] .private-directory{max-height:48vh}
 
-  .workspace[data-page="consignment"] .inv-toolbar{grid-template-columns:1fr}
-  .workspace[data-page="consignment"] .inv-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(6)){display:none}
-  .workspace[data-page="consignment"] .inv-table td:first-child{min-width:145px}
+  .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar{grid-template-columns:1fr}
+  .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(6)){display:none}
+  .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table td:first-child{min-width:145px}
 
   .workspace[data-page="team"] .heading-actions{grid-template-columns:1fr}
   .workspace[data-page="team"] .heading-actions .btn-primary{grid-column:auto}

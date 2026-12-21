@@ -29,7 +29,7 @@
  html[data-theme] .po-v3-bottom-shell .mobile-drawer-panel{width:min(100%,940px);padding:16px 24px 22px}
  html[data-theme] .po-v3-bottom-shell .mobile-drawer-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
  html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial{width:100%;max-width:1480px;padding:28px clamp(22px,3.2vw,48px) calc(var(--v3-dock-clearance) + 30px);background:transparent;margin-inline:auto;min-width:0}
- html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial:is([data-page="court-timetable"],[data-page="cafeteria-finances"],[data-page="private-clients"],[data-page="debts"],[data-page="tournament"],[data-page="consignment"]){max-width:1650px}
+ html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial:is([data-page="court-timetable"],[data-page="cafeteria-finances"],[data-page="private-clients"],[data-page="debts"],[data-page="tournament"],[data-page="consignment"],[data-page="cafeteria-products"]){max-width:1650px}
  html[data-theme] .po-v3-bottom-shell>.main>.po-v3-editorial[data-page="cafeteria-finances"]{padding-bottom:calc(var(--v3-dock-clearance) + 160px)}
  html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;min-height:0;margin:0 0 28px;padding:0 2px 5px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
  html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row::before,html[data-theme] .po-v3-bottom-shell .workspace.po-v3-editorial[data-page]>.heading-row::after{content:none}
@@ -109,7 +109,7 @@
  html[data-theme] .po-v3-editorial[data-page="settings"] .settings-grid{gap:16px}
  html[data-theme] .po-v3-editorial[data-page="settings"] .settings-followup-grid{gap:16px}
  html[data-theme] .po-v3-editorial[data-page="settings"] .settings-box{padding:22px}
- html[data-theme] .po-v3-editorial[data-page="consignment"] .inv-summary{gap:14px}
+ html[data-theme] .po-v3-editorial:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-summary{gap:14px}
  html[data-theme] .po-v3-editorial[data-page="cafeteria-payments"] .po-section-shortcuts{max-width:520px}
  html[data-theme] .po-v3-editorial[data-page="cafeteria-payments"] :is(.cpay-card,.cpay-form,.ctodo-section){border-radius:22px}
  html[data-theme] .po-v3-editorial[data-page="tournament"] .tm-workspace-tabs{background:var(--v3-surface);border:0;border-radius:18px;gap:6px}

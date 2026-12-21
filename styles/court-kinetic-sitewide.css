@@ -149,10 +149,10 @@ body{background:var(--ck-page)}
 .workspace[data-page="debts"] .debt-person-item:hover{background:#eff8f4}
 .workspace[data-page="debts"] :where(.debt-daily-summary>div,.debt-total){background:#f5f9f7;border-color:#dfeae4;border-radius:10px}
 .workspace[data-page="debts"] .debt-daily-heading h2{font-family:'Space Grotesk',Inter,sans-serif}
-.workspace[data-page="consignment"] :where(.inv-editor,.inv-table-panel){border-radius:14px;background:#fff;border-color:#e0e8e9}
-.workspace[data-page="consignment"] .inv-summary .summary-card{background:#fff}
-.workspace[data-page="consignment"] .inv-quantity.in-stock{background:#e5f5ed;color:#006948}
-.workspace[data-page="consignment"] .inv-table th{background:#f7f9fa}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :where(.inv-editor,.inv-table-panel){border-radius:14px;background:#fff;border-color:#e0e8e9}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-summary .summary-card{background:#fff}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-quantity.in-stock{background:#e5f5ed;color:#006948}
+.workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table th{background:#f7f9fa}
 /* Members and coaching workflows. */
 .workspace[data-page="private-clients"] :where(.private-directory,.private-detail,.private-daily-panel){
  border-radius:14px;border-color:#e0e8e9;background:#fff;box-shadow:var(--ck-shadow)

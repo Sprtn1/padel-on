@@ -49,3 +49,32 @@
  .inv-form-actions .btn{flex:1 1 auto}
  .inv-summary .metric{font-size:22px}
 }
+/* Cafeteria Products (barcode selling price list). Theme-neutral tints so light and dark both read well. */
+.pos-editor{padding:18px;margin:0 0 18px}
+.pos-editor-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
+.pos-editor-grid .form-field{display:grid;gap:6px}
+.pos-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;min-height:44px;grid-column:1/-1}
+.pos-check input{width:18px;height:18px}
+.pos-hint{font-size:12px;color:var(--muted);font-weight:600}
+.pos-label{font-size:12px;font-weight:700;color:var(--muted)}
+.pos-barcodes{display:grid;gap:8px;margin-top:14px}
+.pos-chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px;align-items:center}
+.pos-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;background:color-mix(in srgb,var(--green) 12%,transparent);border:1px solid color-mix(in srgb,var(--green) 35%,transparent)}
+.pos-chip code,.pos-code{font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pos-code{display:inline-block;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,currentColor 8%,transparent);margin:2px 0}
+.pos-chip-remove{border:0;background:transparent;color:inherit;font-size:18px;line-height:1;width:28px;height:28px;border-radius:50%}
+.pos-chip-remove:hover,.pos-chip-remove:focus-visible{background:color-mix(in srgb,currentColor 12%,transparent)}
+.pos-barcode-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.pos-editor-actions{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+.pos-badge{display:inline-block;font-size:11px;font-weight:750;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--green) 14%,transparent);color:inherit;margin-left:4px}
+.pos-badge-muted{background:color-mix(in srgb,currentColor 10%,transparent)}
+.pos-archived{opacity:.62}
+.pos-table td small{color:var(--muted);font-weight:600}
+.pos-rate-card small{display:block;margin-top:6px;color:var(--muted)}
+.btn-link{border:0;background:none;padding:0;color:var(--green);font-weight:750;text-decoration:underline;cursor:pointer}
+.workspace .inv-summary:has(.pos-rate-card){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:720px){
+ .pos-editor-grid{grid-template-columns:1fr}
+ .workspace .inv-summary:has(.pos-rate-card){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pos-editor{padding:14px}
+}

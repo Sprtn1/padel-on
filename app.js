@@ -249,6 +249,12 @@ const consignmentInventory=lazyWorkspace('consignment','Consignment Inventory',(
  isAdmin:()=>state.staff?.role==='admin',
  rerender:()=>{if(state.tab==='consignment'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
 }));
+// Admin-only price list for barcode selling. One catalog RPC on entry; no background reads.
+const cafeteriaProducts=lazyWorkspace('cafeteria-products','Cafeteria Products',()=>import(`./lib/cafeteria-products.js?v=${assetVersion}`),m=>m.createCafeteriaProducts({
+ api,heading,icon,toast,
+ isAdmin:()=>state.staff?.role==='admin',owner:()=>api.getSession()?.user?.id,
+ rerender:()=>{if(state.tab==='cafeteria-products'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
+}));
 const shiftHandover=lazyWorkspace('cafeteria-finances','Shift Handover & Cash Check',()=>import(`./lib/cafeteria-shift-handover.js?v=${assetVersion}`),m=>m.createCafeteriaShiftHandover({
  api,amount,today,toast,
  staff:()=>state.staff,isAdmin:()=>state.staff?.role==='admin',
@@ -343,7 +349,7 @@ async function autoSignOut(){
  idleLogoutStarted=true;
  clearStaffActivity();
  state.staff=null;
- reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
  state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';routeInitialized=false;
  // api.signOut clears the local authentication token before contacting Supabase.
  const remoteLogout=api.signOut();
@@ -473,6 +479,7 @@ async function navigateToTab(tab){
  if(tab==='team'){await refreshHistoricalWeekInBackground();if(state.tab===tab&&canAutoRender())render();}
  if(tab==='debts')await loadDebtData();
  if(tab==='consignment')await consignmentInventory.load();
+ if(tab==='cafeteria-products')await cafeteriaProducts.load();
  if(tab==='private-clients')await loadPrivateClients();
  if(tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);
  if(tab==='court-timetable')await cafeteriaFinances.schedulerLoad(true);
@@ -1955,11 +1962,11 @@ function renderPage(){
  if(!initialSharedDataReady&&refreshPolicy.needsSharedData(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
- switch(state.tab){case'top-days':return topDaysPage();case'court-heatmap':return courtHeatmapPage();case'reminders':return remindersPage.page();case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.page(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.page(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
+ switch(state.tab){case'top-days':return topDaysPage();case'court-heatmap':return courtHeatmapPage();case'reminders':return remindersPage.page();case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'cafeteria-products':return cafeteriaProducts.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.page(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.page(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
 let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
- const selectors='.private-daily-table,.debt-daily-table,.debt-transactions,.private-ledger-table,.report-comparison-table,.po-overview-sessions,.workspace[data-page="activity"] .data-table,.workspace[data-page="finance"] .data-table,.workspace[data-page="cluba-usage"] .data-table,.workspace[data-page="reports"] .data-table,.inv-table,.ctodo-table,.cpay-history .data-table';
+ const selectors='.private-daily-table,.debt-daily-table,.debt-transactions,.private-ledger-table,.report-comparison-table,.po-overview-sessions,.workspace[data-page="activity"] .data-table,.workspace[data-page="finance"] .data-table,.workspace[data-page="cluba-usage"] .data-table,.workspace[data-page="cafeteria-products"] .pos-table,.workspace[data-page="reports"] .data-table,.inv-table,.ctodo-table,.cpay-history .data-table';
  for(const table of root.querySelectorAll(selectors)){
   if(!table.classList.contains('data-table')||table.querySelector('thead th[colspan],thead th[rowspan],tbody td[rowspan],tbody tr:has(> td[colspan]:not(:only-child))'))continue;
   table.classList.add('po-mobile-card-table');
@@ -2580,7 +2587,7 @@ function loadMatchmakingHistory({background=false,tables=null}={}){
 function denyStaffAccess(message){
  clearStaffActivity();state.staff=null;routeInitialized=false;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  initialSharedDataReady=false;initialSharedDataError='';
- reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
  pauseStaffSync();
  // Clear local credentials immediately; a slow logout request must not delay the alert.
  void api.signOut();
@@ -3037,6 +3044,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(state.tab!=='cafeteria-finances'||!state.staff)throw Error('Authorized staff only.');
    if(await shiftHandover.action({dataset:{shiftAction:act.slice(6),id},closest:selector=>target.closest(selector)}))return;
   }
+  if(act?.startsWith('products-')){
+   if(state.tab!=='cafeteria-products'||state.staff?.role!=='admin')throw Error('Administrator access required.');
+   if(await cafeteriaProducts.action({dataset:{productsAction:act.slice(9),id,code:target.dataset.code},closest:selector=>target.closest(selector)}))return;
+  }
   if(act?.startsWith('consign-')){
    if(state.tab!=='consignment'||!state.staff)throw Error('Authorized staff only.');
    if(await consignmentInventory.action({dataset:{consignAction:act.slice(8),id}}))return;
@@ -3399,7 +3410,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    break;
   }
   } // Other workspaces retain their existing explicit-refresh path.
-  if(state.tab==='top-days'){await topDays.load(true);break;}if(state.tab==='court-heatmap'){await courtHeatmap.load(true);break;}if(state.tab==='reminders'){await remindersPage.load();break;}if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
+  if(state.tab==='top-days'){await topDays.load(true);break;}if(state.tab==='court-heatmap'){await courtHeatmap.load(true);break;}if(state.tab==='reminders'){await remindersPage.load();break;}if(state.tab==='cluba-usage'){await loadClubAUsage();break;}api.invalidateReadCache();if(debtReminderPage(state.tab))void loadDebtReminders();if(state.tab==='logs'){logsWorkspace.offset=0;await loadLogsWorkspace();break;}if(state.tab==='users'){await loadUsersWorkspace();break;}if(state.tab==='court-timetable'){await cafeteriaFinances.schedulerLoad(true);toast('Timetable refreshed');break;}if(state.tab==='consignment'){await consignmentInventory.load();toast('Inventory refreshed');break;}if(state.tab==='cafeteria-products'){await cafeteriaProducts.load(true);toast('Products refreshed');break;}if(state.tab==='cafeteria-payments'){if(state.staff?.role!=='admin')throw Error('Administrator access required.');await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);toast('Payments and tasks refreshed');break;}if(state.tab==='tournament'){await tournamentManagement.load(true);toast('Tournament refreshed');break;}await loadData();if(state.tab==='debts')await loadDebtData();else if(state.tab==='private-clients')await loadPrivateClients();else if(state.tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);else if(state.tab==='reports')await loadReport();else if(state.tab==='team'&&state.historyWeek!==weekStart(today()))await loadHistoryWeek(state.historyWeek);toast('Data refreshed');break;
  case 'quick-team':openModal('quick-team',id);break;
  case 'team-prev-week':await loadHistoryWeek(addDays(state.historyWeek,-7));break;
  case 'team-next-week':await loadHistoryWeek(addDays(state.historyWeek,7));break;
@@ -3486,7 +3497,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'prev-month':state.month=shiftMonth(state.month,-1);render();break;
  case 'next-month':if(state.month<monthKey(today())){state.month=shiftMonth(state.month,1);render()}break;
  case 'export-finance':exportFinance();break;
- case 'signout':{topDays.reset();courtHeatmap.reset();mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
+ case 'signout':{topDays.reset();courtHeatmap.reset();mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
@@ -3530,6 +3541,12 @@ document.addEventListener('submit',async e=>{
    e.preventDefault();
    if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
    try{await shiftHandover.submit(e.target)}catch(err){toast(err.message||'Could not record handover.',true)}
+   return;
+  }
+  if(e.target.dataset?.productsSave){
+   e.preventDefault();
+   if(state.tab!=='cafeteria-products'||state.staff?.role!=='admin'){toast('Administrator access required.',true);return;}
+   try{await cafeteriaProducts.submit(e.target)}catch(err){toast(err.message||'Unable to save the product.',true)}
    return;
   }
   if(e.target.dataset?.consignSave){
@@ -3721,6 +3738,14 @@ document.addEventListener('input',e=>{
   if(caret!==null)input?.setSelectionRange(caret,caret);
   return;
  }
+  if(e.target.id==='products-search'&&state.tab==='cafeteria-products'&&state.staff){
+   const cursor=e.target.selectionStart;
+   cafeteriaProducts.setSearch(e.target.value);
+   render();
+   const field=document.getElementById('products-search');
+   field?.focus();if(cursor!==null)field?.setSelectionRange(cursor,cursor);
+   return;
+  }
   if(e.target.id==='consign-search'&&state.tab==='consignment'&&state.staff){
    const cursor=e.target.selectionStart;
    consignmentInventory.setSearch(e.target.value);
@@ -3885,6 +3910,7 @@ document.addEventListener('change',e=>{
  }
  if(e.target.dataset?.reemInput==='quantity' && state.tab==='reem-items' && canUseOrderLists()){reemItems.commitReemQuantity(e.target);return;}
  if(e.target.dataset?.orderInput==='quantity' && state.tab==='order-counter' && canUseOrderLists()){orderCounter.commitOrderQuantity(e.target);return;}
+ if(e.target.id==='products-show-archived'&&state.tab==='cafeteria-products'&&state.staff){cafeteriaProducts.setShowArchived(e.target.checked);return;}
  if(e.target.id==='consign-category'&&state.tab==='consignment'&&state.staff){consignmentInventory.setCategory(e.target.value);return;}
   if(e.target.id==='consign-filter'&&state.tab==='consignment'&&state.staff){consignmentInventory.setFilter(e.target.value);return;}
   if(e.target.id==='ctodo-filter'&&state.tab==='cafeteria-payments'&&state.staff?.role==='admin'){cafeteriaTodo.setFilter(e.target.value);return;}
@@ -3940,6 +3966,12 @@ document.addEventListener('change',e=>{
  }
 if(e.target.id==='debt-filter'){state.debtFilter=e.target.value;render()}if(e.target.id==='private-show-archived'){state.privateShowArchived=e.target.checked;render()}if(e.target.classList?.contains('quick-seat')||(e.target.name==='played_on'&&state.modal?.type==='quick-team'))updateQuickPreview();if(e.target.name==='played_on'&&state.modal?.type==='other-game')updateOtherGamePreview();if(e.target.id==='team-sort'){state.teamSort=e.target.value;render()}if(e.target.id==='team-filter'){state.teamFilter=e.target.value;render()}if(e.target.id==='team-category'){state.teamCategoryFilter=e.target.value;render()}});
 document.addEventListener('keydown',e=>{
+ // A barcode scanner types the code and presses Enter: add the barcode instead of saving the form.
+ if(e.key==='Enter'&&e.target.id==='products-barcode-input'&&state.tab==='cafeteria-products'){
+  e.preventDefault();
+  try{cafeteriaProducts.addBarcodeFrom(e.target)}catch(err){toast(err.message,true)}
+  return;
+ }
  if(e.key==='Tab'){
   const overlay=activeNavigationOverlay();
   if(overlay){
