@@ -99,3 +99,41 @@ test('reports page: new views first, summary views skip the ledger download, SQL
  assert.doesNotMatch(sql,/\b(insert|update|delete)\s+(into\s+)?public\./i);
  assert.match(sql,/revoke all on function public\.report_period_breakdown\(date,date\) from public,anon,authenticated/);
 });
+
+test('report file opens with the same structure as the tabs, then the supporting detail',async()=>{
+ const {breakdownSections}=await import('../lib/report-breakdown.js');
+ const ex=await import('../lib/report-export.js');
+ const d=summarizeBreakdown(rows,D1,D2);
+ const secs=breakdownSections(d,ex);
+ assert.deepEqual(secs.map(s=>s.id),['glance','business','padel','club-a','cafeteria','other-income','expense-breakdown','daily-net']);
+ assert.ok(secs.every(s=>s.group==='Overview'));
+ assert.equal(secs[0].kind,'kpis');
+ assert.deepEqual(secs[0].rows.slice(0,3).map(r=>r[0]),['Total income','Total expenses','Net (income − expenses)']);
+ const padel=secs.find(s=>s.id==='padel');
+ assert.deepEqual(padel.rows.at(-1),['Total',380,90,470]);
+ assert.ok(padel.totalRow);
+ assert.deepEqual(secs.find(s=>s.id==='other-income').rows[0],['Basketball court · Court bookings',8,0,8]);
+ assert.match(secs.find(s=>s.id==='expense-breakdown').note,/\$20\.00 moved from Whish to the cash box is a transfer/);
+ assert.deepEqual(secs.find(s=>s.id==='daily-net').rows.map(r=>r[4]),['Counted','Missing','1 counted']);
+ // Readable values: percent shares, negative money with a minus sign, no "Not available" for a missing share.
+ assert.equal(ex.displayValue(52.3,ex.col('Share','percent')),'52.3%');
+ assert.equal(ex.displayValue(null,ex.col('Share','percent')),'—');
+ assert.equal(ex.displayValue(-4.5,ex.col('Net','usd')),'−$4.50');
+ const csv=ex.reportCSV({start:D1,end:D2,generated:'now',mode:'monthly',sections:secs});
+ assert.match(csv,/"Income by business"/);assert.match(csv,/"Padel courts"/);
+ const app=read('app.js');
+ assert.match(app,/\.\.\.reportBreakdownModule\.breakdownSections\(breakdown,reportExportModule\)/);
+ assert.match(app,/group:x\.group\|\|'Supporting details'/);
+ assert.match(app,/\(s\.rows\.length\?'checked':''\)/,'empty sections start unticked');
+});
+
+test('export loads a comparison period without changing the page',async()=>{
+ const calls=[];
+ const c=createReportBreakdown({api:{rpc:async(n,a)=>{calls.push(a);return rows;}},canRead:()=>true,owner:()=>'u',render:()=>{}});
+ await c.load(D1,D2);
+ const other=await c.fetchSummary('2026-11-01','2026-11-30');
+ assert.equal(other.income.total,999999,'only the November row counts');
+ assert.equal(c.snapshot(D1,D2).data.line('padel').total,47000);
+ assert.ok(c.summary('2026-11-01','2026-11-30'));
+ await c.fetchSummary(D1,D2);assert.equal(calls.length,2,'cached periods are not fetched again');
+});
