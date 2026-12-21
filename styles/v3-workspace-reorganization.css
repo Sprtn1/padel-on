@@ -209,3 +209,88 @@
 }
 .po-report-view:is([data-report-view="overview"],[data-report-view="padel"],[data-report-view="club-a"],[data-report-view="cafeteria"]) .management-note{padding:0 14px 12px;margin:0}
 .po-report-view .finance-grid.po-padel-split{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+
+/* Layout pass on the newer pages: Reports, Top 10 days, Court heatmap,
+   Reminders and Cafeteria Finances. Spacing and alignment only. */
+@media screen{
+ /* Reports: one gap between panels, and lists lined up with their headings. */
+ .po-report-view:is([data-report-view="overview"],[data-report-view="padel"],[data-report-view="club-a"],[data-report-view="cafeteria"]):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ html[data-theme] .po-report-view:is([data-report-view="overview"],[data-report-view="padel"],[data-report-view="club-a"],[data-report-view="cafeteria"])>:is(.panel,.finance-grid,.po-breakdown-warn,.po-breakdown-pair,.panel-empty,.notice){margin:0}
+ .po-breakdown-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+ html[data-theme] .po-breakdown-pair>.panel{margin:0;min-width:0}
+ .po-breakdown-list{padding:0 22px 16px}
+ .po-report-view .po-report-trend-list{padding:0 22px 16px}
+ .po-report-view .panel>.management-note{padding:0 22px 16px}
+ .po-report-view .po-report-trend-row{grid-template-columns:96px minmax(0,var(--first,1fr)) minmax(0,var(--second,1fr));gap:12px}
+ .po-report-trend.single .po-report-trend-row{grid-template-columns:96px minmax(0,1fr)}
+ html[data-theme] .po-report-view .finance-grid.po-padel-split{gap:14px}
+ html[data-theme] .po-report-view .finance-grid.po-padel-split>.summary-card{grid-column:auto}
+
+ /* Top 10 days and Court heatmap: compact filter bar with the refresh button on the same row. */
+ html[data-theme] .po-v3-editorial[data-page] .panel:is(.top-days-toolbar,.heatmap-toolbar){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;padding:18px 22px;margin:0 0 14px}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-toolbar,.heatmap-toolbar) .form-cols :is(.form-field,.form-input){margin:0}
+ html[data-theme] .po-v3-editorial[data-page] .toolbar:is(.top-days-actions,.heatmap-actions){display:contents}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-actions,.heatmap-actions)>.btn{min-height:44px;margin:0}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-loaded,.heatmap-loaded){grid-column:1/-1}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-loaded,.heatmap-loaded):empty{display:none}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-cards,.heatmap-cards){margin:0 0 14px}
+ html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-warn{margin:14px 22px 0;padding:10px 12px}
+ html[data-theme] .po-v3-editorial[data-page]:is([data-page="top-days"],[data-page="court-heatmap"]) .panel>.club-insight-note{padding:0 22px 16px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-pair{align-items:stretch;margin:0 0 14px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-slots>.panel{margin:0}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] :is(.heatmap-list,.heatmap-legend){padding-inline:22px}
+
+ /* Reminders: three counters fill the row. */
+ html[data-theme] .reminders-stats.reminders-stats-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+ html[data-theme] .po-v3-editorial[data-page="reminders"] .reminders-stats-three .ck-detail-box{background:var(--v3-surface);border:1px solid var(--v3-edge);align-content:space-between}
+
+ /* Cafeteria Finances: even card heights and no half-empty last row. */
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-view:not([data-ledger-view="sell"]) .cafe-fold-body>.cafe-category-grid{align-items:stretch}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-view:not([data-ledger-view="sell"]) .cafe-fold-body>.cafe-category-grid>:last-child:nth-child(odd){grid-column:1/-1}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-note{margin-bottom:14px}
+ .cafe-attention-actions small{margin:0}
+ /* No solid block showing between the rounded summary cards. */
+ html[data-theme] .po-v3-editorial:is([data-page="reports"],[data-page="top-days"],[data-page="court-heatmap"]) .finance-grid{background:none}
+}
+@media screen and (min-width:1100px){
+ .po-breakdown-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (min-width:641px) and (max-width:830px){
+ html[data-theme] .workspace[data-page="reports"] .po-workspace-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (min-width:831px) and (max-width:1100px){
+ /* Three columns here: the wide first total makes the five totals two full rows. */
+ html[data-theme] .po-v3-editorial[data-page="cafeteria-finances"] .cafe-summary>article:first-child{grid-column:span 2}
+}
+@media screen and (max-width:640px){
+ .po-breakdown-list,.po-report-view .po-report-trend-list,.po-report-view .panel>.management-note{padding-inline:16px}
+ .po-report-view .po-report-trend-row{grid-template-columns:76px minmax(0,var(--first,1fr)) minmax(0,var(--second,1fr));gap:8px}
+ .po-report-trend.single .po-report-trend-row{grid-template-columns:76px minmax(0,1fr)}
+ html[data-theme] .po-report-view .finance-grid.po-padel-split{gap:10px}
+ /* Section tabs wrap into full rows: nine report tabs as 3 x 3, five finance tabs as 3 + 2. */
+ html[data-theme] .workspace[data-page="reports"] .po-workspace-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-workspace-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-workspace-tabs>button{grid-column:span 2}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .po-workspace-tabs>button:nth-of-type(n+4):nth-last-of-type(-n+2){grid-column:span 3}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-quick-fab{white-space:nowrap;width:max-content;max-width:none;padding-inline:16px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions>input{grid-column:span 2}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions>button[data-action="cafe-today"]{grid-column:1/span 2}
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-date-actions>button[data-action="cafe-reload"]{grid-column:3/span 2}
+
+ html[data-theme] .po-v3-editorial[data-page] .panel:is(.top-days-toolbar,.heatmap-toolbar){grid-template-columns:auto minmax(0,1fr);align-items:center;padding:16px}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-toolbar,.heatmap-toolbar) .form-cols{grid-column:1/-1}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-toolbar,.heatmap-toolbar) .form-cols>:last-child:nth-child(odd){grid-column:1/-1}
+ html[data-theme] .po-v3-editorial[data-page] :is(.top-days-loaded,.heatmap-loaded){grid-column:auto}
+ html[data-theme] .workspace.po-v3-editorial[data-page="top-days"]>.heading-row .heading-actions{display:grid;grid-template-columns:2fr 1fr 1fr}
+ html[data-theme] .workspace.po-v3-editorial[data-page="top-days"]>.heading-row .heading-actions .btn{grid-column:auto;grid-row:auto}
+ html[data-theme] .po-v3-editorial[data-page="top-days"] .panel>.club-insight-warn{margin-inline:16px}
+ html[data-theme] .po-v3-editorial[data-page]:is([data-page="top-days"],[data-page="court-heatmap"]) .panel>.club-insight-note{padding-inline:16px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] :is(.heatmap-list,.heatmap-legend){padding-inline:16px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-wrap{padding:0 12px 4px}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid{font-size:.74rem}
+ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid :is(tbody,tfoot,thead) tr>:first-child{width:3.4em}
+
+ html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-scheduler-date-controls>:is(.cafe-scheduler-fixed-date,[data-action="cafe-schedule-reload"]){grid-column:span 3;white-space:nowrap;align-self:center}
+ html[data-theme] .reminders-filters.reminders-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}

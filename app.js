@@ -2551,11 +2551,16 @@ function loadVisiblePageFeeds(){
  if(state.tab==='logs')void loadLogsWorkspace();
  void refreshVisibleOrderCatalog();
  if(state.tab==='reports'){void loadReport();loadClubSources();}
+ // Opened directly or reloaded: start the page's report instead of showing it as locked.
+ if(state.tab==='top-days'&&topDaysAccess()){topDays.open();void topDays.load();}
+ if(state.tab==='court-heatmap'&&courtOccupancyAccess()){courtHeatmap.open();void courtHeatmap.load();}
  if(state.tab==='team')void refreshHistoricalWeekInBackground().then(()=>{if(state.tab==='team'&&canAutoRender())render();});
  if(state.tab==='private-clients')void loadPrivateClients();
  if(state.tab==='debts')void loadDebtData();
  if(state.tab==='consignment')void consignmentInventory.load();
+ if(state.tab==='cafeteria-products'&&state.staff?.role==='admin')void cafeteriaProducts.load();
  if(state.tab==='cafeteria-finances'){
+  void cafeteriaPos.load();
   void cafeteriaFinances.load(true);
   void shiftHandover.load(cafeteriaFinances.getDate());
  }
