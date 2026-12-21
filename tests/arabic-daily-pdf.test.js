@@ -699,3 +699,21 @@ test('Whish accounting marks match the reference on totals, every row and balanc
   }
  }finally{globalThis.document=previous;}
 });
+
+test('scanned cafeteria sales land on the Arabic Goods Sold lines (cash, Whish part, family debt)',()=>{
+ const base=sample();
+ const plain=prepareArabicDailySheet(base);
+ // What the barcode checkout writes: a Whish deposit named "Goods Sold" linked to the sale,
+ // and a Family debt finance entry. The cash part is only in the cash count (closing cash).
+ const withScans=prepareArabicDailySheet({...base,
+  whishRows:[...base.whishRows,{entry_date:DAY,entry_type:'deposit',name:'Goods Sold',amount_cents:350,source_pos_sale_id:'s1'}],
+  rows:[...base.rows,{entry_date:DAY,category:'family_debt',name:'Sale #3 (Staff, cost price): 2× Water',amount_cents:120}],
+  closingCash:base.closingCash==null?null:base.closingCash});
+ const goodsIn=s=>s.whishIn.find(r=>r.name==='مبيع متفرقات')?.amount_cents||0;
+ assert.equal(goodsIn(withScans)-goodsIn(plain),350,'Whish part of a scanned sale prints as مبيع متفرقات');
+ assert.ok(!withScans.whishIn.some(r=>/Goods Sold|Sale #/.test(r.name)),'no English sale names in the Whish box');
+ const family=s=>s.expenseRows.find(r=>r[0]==='دين عائلة')?.[1]||0;
+ assert.equal(family(withScans)-family(plain),120,'family-debt sales print on the دين عائلة line');
+ if(plain.goodsSold!=null)assert.equal(withScans.goodsSold-plain.goodsSold,120,'cash Goods Sold (مبيع متفرقات) still comes from the cash count');
+ assert.ok(withScans.amountRows.some(r=>r[0]==='مبيع متفرقات'));
+});
