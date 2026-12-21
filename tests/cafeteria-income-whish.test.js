@@ -8,7 +8,6 @@ const cat=id=>CAFE_CATEGORIES.find(c=>c.id===id);
 test('product sold by Whish becomes a Whish deposit named after the category',()=>{
  assert.deepEqual(cafeIncomeWhishEntry('balls',{quantity:'3',unit_price:'5'}),{entry_type:'deposit',name:'Balls',amount_cents:1500});
  assert.deepEqual(cafeIncomeWhishEntry('racket_rental',{quantity:'2'}),{entry_type:'deposit',name:'Racket Rental',amount_cents:400});
- assert.deepEqual(cafeIncomeWhishEntry('pt_gym',{amount:'40',name:'Ali'}),{entry_type:'deposit',name:'PT Gym',amount_cents:4000});
  assert.deepEqual(cafeIncomeWhishEntry('other_income',{amount:'7',name:'Locker'}),{entry_type:'deposit',name:'Locker',amount_cents:700});
 });
 
@@ -18,6 +17,10 @@ test('expenses and courts cannot be recorded as Whish income here',()=>{
  assert.equal(cafeAcceptsWhish(cat('padel_courts')),false);
  assert.equal(cafeAcceptsWhish(cat('cafeteria_stock')),false);
  assert.equal(cafeAcceptsWhish(cat('grips')),true);
+ for(const id of ['pt_gym','gymnastics','classes']){
+  assert.equal(cafeAcceptsWhish(cat(id)),false,id);
+  assert.throws(()=>cafeIncomeWhishEntry(id,{amount:'10'}),/Only sales/);
+ }
 });
 
 test('Whish product sales do not lower Goods Sold at the cash count',()=>{
@@ -46,4 +49,16 @@ test('entry form offers Cash or Whish and routes Whish to the wallet RPC',()=>{
  assert.match(src,/name="paid_by" value="whish"/);
  assert.match(src,/paidByWhish\?cafeIncomeWhishEntry\(form\.dataset\.category,data\)/);
  assert.match(src,/whish_record_entry/);
+});
+
+test('Whish sales show the same Arabic names as the cash rows in the PDF',async()=>{
+ const {prepareArabicDailySheet}=await import('../lib/arabic-daily-pdf.js');
+ const day='2026-12-21';
+ const names=['Balls','Grips','Racket Rental','Clothes','Racket Sold','Shoes','Summer Camp','Padel Academy'];
+ const sheet=prepareArabicDailySheet({date:day,rows:[],privatePayments:[],privateSessions:[],closingCash:0,courtMovements:[],
+  whishRows:names.map((name,i)=>({entry_date:day,entry_type:'deposit',name:cafeIncomeWhishEntry(CAFE_CATEGORIES.find(c=>c.label===name).id,
+   CAFE_CATEGORIES.find(c=>c.label===name).kind==='goods'?{quantity:'1',unit_price:String(i+1)}:CAFE_CATEGORIES.find(c=>c.label===name).kind==='rental'?{quantity:'1'}:{amount:String(i+1)}).name,amount_cents:100*(i+1)})),whishOpening:0});
+ const shown=[...sheet.whishIn.map(r=>r.name),...sheet.whishDetails.map(r=>r.name)];
+ for(const arabic of ['طابات','جربات','إيجار راكات','ملابس','بيع راكات','أحذية','دورة الصيف','اكاديمية بادل'])assert.ok(shown.includes(arabic),arabic);
+ assert.ok(!shown.some(n=>/[A-Za-z]/.test(n)),shown.join(','));
 });
