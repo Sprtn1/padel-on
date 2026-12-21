@@ -3076,7 +3076,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   }
   if(act?.startsWith('products-')){
    if(state.tab!=='cafeteria-products'||state.staff?.role!=='admin')throw Error('Administrator access required.');
-   if(await cafeteriaProducts.action({dataset:{productsAction:act.slice(9),id,code:target.dataset.code},closest:selector=>target.closest(selector)}))return;
+   if(await cafeteriaProducts.action({dataset:{productsAction:act.slice(9),id,code:target.dataset.code,view:target.dataset.view,kind:target.dataset.kind},closest:selector=>target.closest(selector)}))return;
   }
   if(act?.startsWith('consign-')){
    if(state.tab!=='consignment'||!state.staff)throw Error('Authorized staff only.');
