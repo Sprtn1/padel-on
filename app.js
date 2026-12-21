@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -53,7 +53,8 @@ const [
  import(`./lib/court-occupancy.js?v=${assetVersion}`),
  import(`./lib/mobile-form-viewport.js?v=${assetVersion}`),
  import('./lib/top-days-report.js'),
- import(`./lib/court-heatmap.js?v=${assetVersion}`)
+ import(`./lib/court-heatmap.js?v=${assetVersion}`),
+ import(`./lib/report-breakdown.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -103,7 +104,7 @@ const formMotion=formMotionModule.createFormMotionState();
 let modalReturnTarget=null;
 const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
-const pageViews={'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'};
+const pageViews={'private-clients':'clients',debts:'accounts',reports:'overview',settings:'club'};
 function pageWorkspaceTabs(page){return operationalLayoutModule.workspaceTabs(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
 function workspaceMode(page){return operationalLayoutModule.workspaceMode(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
 function focusWorkspaceView(){window.scrollTo({top:0,behavior:'instant'});const section=app.querySelector('.po-workspace-content:not([hidden])');if(section)playMotion(section,[{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],220);}
@@ -447,6 +448,7 @@ async function navigateToTab(tab){
  if(state.tab==='cafeteria-finances'&&tab!==state.tab)cafeteriaFinances.cancelPdfShare();
  if(tab!==state.tab&&(tab==='reminders'||state.tab==='reminders'))remindersPage.reset();
  if(tab!==state.tab&&state.tab==='reports')courtOccupancy.reset();
+ if(tab!==state.tab&&state.tab==='reports')reportLedgerWanted=false;
  state.tab=tab;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  render();window.scrollTo({top:0,behavior:'instant'});
  if(fromOverlay)focusPageHeading();
@@ -999,6 +1001,29 @@ function courtHeatmapPage(){
  if(!snapshot)return heading('Reports & Analytics','Court heatmap','Access to Reports, Court Timetable and Cafeteria Finances is required.');
  return courtHeatmapModule.courtHeatmapPageHTML(snapshot,{heading,today,summaryCard});
 }
+// Income vs Expenses, Padel, Club A and Cafeteria: one small server-side
+// summary per period (RPC report_period_breakdown) instead of ledger rows.
+const REPORT_BREAKDOWN_VIEWS=new Set(['overview','padel','club-a','cafeteria']);
+// The detailed ledger download is only needed by these views and by exports.
+const REPORT_LEDGER_VIEWS=new Set(['finances','analytics','compare']);
+let reportLedgerWanted=false;
+const reportBreakdown=reportBreakdownModule.createReportBreakdown({
+ api,canRead:()=>state.tab==='reports'&&completeReportAccess(),
+ owner:()=>api.getSession()?.user?.id,render
+});
+function reportNeedsLedger(){return reportLedgerWanted||state.reportCompare||REPORT_LEDGER_VIEWS.has(workspaceMode('reports'));}
+function reportNeedsBreakdown(){return REPORT_BREAKDOWN_VIEWS.has(workspaceMode('reports'));}
+// Load only what the visible report view needs; already-loaded periods are reused.
+function ensureReportViewData(){
+ if(state.tab!=='reports'||!completeReportAccess()||courtOccupancy.snapshot())return;
+ const [start,end]=reportRange();
+ if(reportNeedsBreakdown())void reportBreakdown.load(start,end);
+ if(reportNeedsLedger()&&!reportLedgerWanted){
+  reportLedgerWanted=true;
+  void clubInsights.loadReport(start,end);
+  if(state.reportCompare){const [cs,ce]=reportRange(true);void compareClubInsights.loadReport(cs,ce);}
+ }
+}
 const courtOccupancy=courtOccupancyModule.createCourtOccupancy({
  api,today,canRead:()=>state.tab==='reports'&&courtOccupancyAccess(),
  owner:()=>api.getSession()?.user?.id,render
@@ -1053,8 +1078,10 @@ async function loadReport({background=false}={}){
  const [start,end]=reportRange(),mode=state.reportMode;
  const compareRange=state.reportCompare?reportRange(true):null;
  const request=++reportSeq;
- const insightFetch=clubInsights.loadReport(start,end,true);
- const compareInsightFetch=compareRange?compareClubInsights.loadReport(compareRange[0],compareRange[1],true):Promise.resolve();
+ const ledger=reportNeedsLedger();if(ledger)reportLedgerWanted=true;
+ const insightFetch=ledger?clubInsights.loadReport(start,end,true):Promise.resolve();
+ const compareInsightFetch=ledger&&compareRange?compareClubInsights.loadReport(compareRange[0],compareRange[1],true):Promise.resolve();
+ const breakdownFetch=reportNeedsBreakdown()?reportBreakdown.load(start,end,background):Promise.resolve();
  state.reportLoading=true;
  if(!background){state.reportData=null;state.reportCompareData=null}
  state.reportKey=`${mode}:${start}`;
@@ -1071,7 +1098,7 @@ async function loadReport({background=false}={}){
  }
  // Let the background finance reports finish before ending auto-refresh, even
  // when a match report fails. This avoids a delayed repaint over a form.
- if(background)await Promise.allSettled([insightFetch,compareInsightFetch]);
+ if(background)await Promise.allSettled([insightFetch,compareInsightFetch,breakdownFetch]);
  if(request===reportSeq){state.reportLoading=false;if(!background)render()}
 }
 function buildReportMetrics(data,mode,period){
@@ -1202,11 +1229,6 @@ function reportAccountSnapshot(){
  return '<section class="panel"><div class="panel-head"><div><h2>Current account balances</h2><p>Live balances today, not the selected period end.</p></div></div><div class="panel-body finance-grid four-up">'+
  [['Private coaching owed',b.privateOwed],['Cafeteria outstanding',b.cafeteriaOwed],['Private prepaid credit',b.privateCredit],['Cafeteria prepaid credit',b.cafeteriaCredit]].map(([label,v])=>summaryCard(label,v===null?'—':amount(v),'Current snapshot','wallet')).join('')+'</div></section>';
 }
-function reportTrendMarkup(t){
- const days=t.days||[];if(!days.length)return '';
- const max=Math.max(1,...days.flatMap(d=>[Math.abs(d.income),Math.abs(d.expenses)]));
- return '<section class="panel po-report-trend"><div class="panel-head"><div><h2>Income & expenses</h2><p>Recorded daily amounts, not profit.</p></div></div><div class="po-report-trend-list">'+days.map(d=>'<div class="po-report-trend-row"><span>'+esc(d.date)+'</span><div><i style="--bar:'+Math.max(0,d.income/max*100)+'%"></i><small>'+amount(d.income)+'</small></div><div class="expense"><i style="--bar:'+Math.max(0,d.expenses/max*100)+'%"></i><small>'+amount(d.expenses)+'</small></div></div>').join('')+'</div><p class="management-note">Green: income · Amber: expenses</p></section>';
-}
 function reportsPage(){
  const occupancy=courtOccupancy.snapshot();if(occupancy)return occupancyReportPage(occupancy);
  const occupancyButton=(courtOccupancyAccess()?btn('Court occupancy','occupancy-open','btn-light')+'<button class="btn btn-light" data-tab="court-heatmap">Court heatmap</button>':'')+(topDaysAccess()?'<button class="btn btn-light" data-tab="top-days">Top 10 days</button>':'');
@@ -1215,19 +1237,21 @@ function reportsPage(){
  const weekly=state.reportMode==='week',daily=state.reportMode==='day',m=reportMetrics(),cm=reportCompareMetrics();
  const title=reportPeriodTitle(false),comparisonTitle=reportPeriodTitle(true);
  const view=workspaceMode('reports'),financial=clubInsights.reportTotals(start,end);
- const exportDisabled=!reportExportReady()||!staffPermission('reports_export');
+ // Exporting from a summary view loads the detailed ledger on demand.
+ const exportDisabled=!staffPermission('reports_export')||(reportNeedsLedger()&&!reportExportReady());
+ const breakdownOptions={amount,summaryCard,title};
+ const breakdownHTML=REPORT_BREAKDOWN_VIEWS.has(view)?'<section class="po-workspace-content po-report-view" data-report-view="'+view+'">'+(view==='overview'?reportBreakdownModule.incomeExpenseHTML(reportBreakdown.snapshot(start,end),breakdownOptions):reportBreakdownModule.lineViewHTML(view,reportBreakdown.snapshot(start,end),breakdownOptions))+'</section>':'';
  const compareInputType=state.reportMode==='month'?'month':'date';
  const compareMax=state.reportMode==='month'?monthKey(today()):today();
  return `${heading('Operations overview','Reports & Analytics','',btn(`${icon('download')} Generate report`,'report-export-open','btn-primary',exportDisabled?'disabled':'')+btn('Compare & export','report-compare-open','btn-light')+occupancyButton)}
 <div class="report-mode"><button class="btn ${daily?'btn-primary':'btn-light'}" data-action="report-mode-day">Daily report</button><button class="btn ${weekly?'btn-primary':'btn-light'}" data-action="report-mode-week">Weekly report</button><button class="btn ${!weekly&&!daily?'btn-primary':'btn-light'}" data-action="report-mode-month">Monthly report</button></div>
 <div class="period-control"><div><strong>${icon('calendar')} ${title}</strong><small>${daily?'Daily activity and cash count':weekly?'Weekly benefits and records':'Monthly games and matchmaking revenue'} · Asia/Beirut dates</small></div><div class="period-buttons"><button class="btn btn-light" data-action="report-prev" aria-label="Previous ${daily?'day':weekly?'week':'month'}">${icon('chevronLeft')}</button><input id="report-primary-period" type="${compareInputType}" value="${esc(reportPeriodValue(false))}" max="${compareMax}" aria-label="Select reporting period"/><button class="btn btn-light" data-action="report-next" ${(daily?state.reportDay>=today():weekly?state.reportWeek>=weekStart(today()):state.reportMonth>=monthKey(today()))?'disabled':''} aria-label="Next ${daily?'day':weekly?'week':'month'}">${icon('chevronRight')}</button></div></div>
 ${pageWorkspaceTabs('reports')}
-${view==='analytics'?reportAnalyticsHTML(start,end,financial):''}
+${breakdownHTML}${view==='analytics'?reportAnalyticsHTML(start,end,financial):''}
 <section class="po-workspace-content po-report-view" data-report-view="compare" data-comparison-enabled="${state.reportCompare}" ${view==='compare'?'':'hidden'}><div class="report-compare-toolbar"><button class="btn btn-primary" data-action="report-comparison-export" ${comparisonExportReady()?'':'disabled'}>Export comparison</button><button class="btn ${state.reportCompare?'btn-soft':'btn-light'}" data-action="report-compare-toggle">${state.reportCompare?'Hide comparison':'Compare with another '+(daily?'day':weekly?'week':'month')}</button>${state.reportCompare?'<span>Selected: '+esc(title)+' · Compared with: '+esc(comparisonTitle)+'</span>':''}</div>
 ${state.reportCompare?`<div class="period-control report-compare-control"><div><strong>${icon('calendar')} Compare with ${esc(comparisonTitle)}</strong><small>${weekly?'Choose the Monday of another week':'Choose any other '+(daily?'day':'month')} · Asia/Beirut dates</small></div><div class="report-compare-picker"><button class="btn btn-light" data-action="report-compare-prev" aria-label="Earlier comparison period">${icon('chevronLeft')}</button><input id="report-compare-period" type="${compareInputType}" value="${esc(reportPeriodValue(true))}" max="${compareMax}" aria-label="Comparison period"/><button class="btn btn-light" data-action="report-compare-next" aria-label="Later comparison period" ${shiftedComparison(1)?'':'disabled'}>${icon('chevronRight')}</button></div></div>`:''}
 ${reportComparisonHTML()}${view==='compare'?fullComparisonHTML():''}</section>
-${!m?view==='analytics'?'':`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
-<section class="po-workspace-content po-report-view" data-report-view="summary" ${view==='summary'?'':'hidden'}>${financial?`<section class="finance-grid four-up">${summaryCard('Recorded income',amount(financial.recordedIncome),'Cafeteria ledger · selected period','wallet',true)}${summaryCard('Expenses',amount(financial.expenses),'Recorded payments','coins')}${summaryCard('Generated (counted days)',amount(financial.generated),'Only reconciled cash counts','activity')}${summaryCard('Court booking amounts',amount(financial.courtRevenue),'Included in recorded income','calendar')}</section>${reportTrendMarkup(financial)}`:'<div class="notice">Financial records are loading or unavailable.</div>'}<section class="finance-grid">${summaryCard('Team matches',m.validMatches.length,'Matches recorded in selected period','calendar',true)}${summaryCard('Benefit uses',weekly?m.weekUsed:m.games.length,weekly?'Includes starting balances':'For selected dates','gift')}${summaryCard('Free / Half-price',`${m.free} / ${m.half}`,'Per-member benefit entries','activity')}</section></section>
+${!m?(view==='analytics'||REPORT_BREAKDOWN_VIEWS.has(view))?'':`<div class="panel-empty">${state.reportLoading?'Loading report…':'No report loaded. Use the period arrows to retry.'}</div>`:`
 <section class="po-workspace-content po-report-view" data-report-view="finances" ${view==='finances'?'':'hidden'}>
 ${daily?'':weekly?`<div class="notice">Past weeks use current member allowances and include recorded resets.</div>`:`<section class="finance-grid">${summaryCard('Matchmaking revenue',amount(m.monthFinance.total),'All matchmaking personnel','wallet',true)}${summaryCard('Total commissions',amount(m.monthFinance.fee),'Sum of independent monthly commissions','coins')}${summaryCard('Other benefit games',m.special,'Special-player entries this month','users')}</section>${matchmakingBreakdownHTML(m.breakdown)}${consolidatedFinancePanel(state.reportMonth)}`}
 ${clubInsights.reportHTML(start,end)}${accountPaymentChannelHTML(start,end)}</section>
@@ -3222,7 +3246,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const opts=operationalLayoutModule.workspaceOptions(state.tab,{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
   if(!opts.some(([key])=>key===target.dataset.view)||workspaceMode(state.tab)===target.dataset.view)break;
   pageViews[state.tab]=target.dataset.view;
-  render();focusWorkspaceView();break;
+  render();focusWorkspaceView();ensureReportViewData();break;
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
@@ -3408,7 +3432,17 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   await loadReport();break;
  }
  case 'report-comparison-export':case 'report-export-open':{
-  const comparisonOnly=act==='report-comparison-export',doc=reportDocument(comparisonOnly);
+  const comparisonOnly=act==='report-comparison-export';
+  if(!staffPermission('reports_export'))throw Error('Report export is not permitted for this account.');
+  if(!comparisonOnly&&!reportExportReady()){
+   // Summary views do not download ledger rows until an export needs them.
+   const [start,end]=reportRange();reportLedgerWanted=true;target.disabled=true;
+   try{await Promise.all([clubInsights.loadReport(start,end),state.reportCompare?compareClubInsights.loadReport(...reportRange(true)):null]);}
+   finally{if(target.isConnected)target.disabled=false;}
+   if(state.tab!=='reports')break;
+   if(!reportExportReady())throw Error('The full report is still loading. Try again in a moment.');
+  }
+  const doc=reportDocument(comparisonOnly);
   openModal('report-export',null,{comparisonOnly,reportStart:doc.start,reportEnd:doc.end,comparisonKey:JSON.stringify(doc.comparison||null)});break;
  }
  case 'report-export-generate':{

@@ -58,7 +58,7 @@ try{
     await page.evaluate(({key,theme})=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;location.hash='#'+key;},{key,theme});
     try{await page.locator('.workspace[data-page="'+key+'"]').waitFor({timeout:4000});}
     catch{failures.push(width+' '+theme+' '+key+': route did not render');continue;}
-    const views={'private-clients':['clients','history','schedule'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['summary','finances','operations','accounts','analytics','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[key]||[''];
+    const views={'private-clients':['clients','history','schedule'],debts:['accounts','transactions'],'cafeteria-finances':['summary','reservations','transactions','whish'],reports:['overview','padel','club-a','cafeteria','finances','operations','accounts','analytics','compare'],settings:['club','accounts','commissions','ordering','diagnostics']}[key]||[''];
     for(const view of views){
     if(view){
      const nav=page.locator('.workspace .po-workspace-tabs');

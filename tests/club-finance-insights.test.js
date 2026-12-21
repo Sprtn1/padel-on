@@ -81,6 +81,7 @@ test('Overview uses a separate cash desk metric and labels historical status acc
    if(table==='whish_ledger_entries')return data.whish;
    if(table==='cafeteria_day_closings')return data.closings;
    if(table==='whish_wallet_settings')return [{opening_balance_cents:60}];
+   if(table==='court_payment_cash_movements')return [];
    throw Error(table);
   }},
   today:()=>start,amount:cents=>'$'+(cents/100).toFixed(2),renderIfVisible:()=>{}
@@ -105,6 +106,7 @@ test('Report shows accurate grouped category and daily financial breakdown',asyn
    if(table==='private_ledger_entries')return data.privateLedger;
    if(table==='whish_ledger_entries')return data.whish;
    if(table==='cafeteria_day_closings')return data.closings;
+   if(table==='court_payment_cash_movements')return [];
    throw Error(table);
   }},
   today:()=>start,amount:cents=>'$'+(cents/100).toFixed(2),renderIfVisible:()=>{}
@@ -131,6 +133,7 @@ test('Export rows include period finances and Whish separately, without rounding
    if(table==='private_ledger_entries')return data.privateLedger;
    if(table==='whish_ledger_entries')return data.whish;
    if(table==='cafeteria_day_closings')return data.closings;
+   if(table==='court_payment_cash_movements')return [];
    throw Error(table);
   }},
   today:()=>start,amount:c=>(c/100).toFixed(2),renderIfVisible:()=>{}
@@ -157,7 +160,7 @@ test('Whish reports group repeated descriptions, keep exact totals and filter da
   {id:'e',entry_date:end,entry_type:'deposit',name:'VOID',amount_cents:100000,voided_at:'yes'},
   {id:'f',entry_date:'2026-10-23',entry_type:'deposit',name:'OUTSIDE',amount_cents:100000}
  ];
- const tables={cafeteria_finance_entries:data.entries,cafeteria_finance_days:data.days,private_ledger_entries:data.privateLedger,whish_ledger_entries:data.whish,cafeteria_day_closings:data.closings};
+ const tables={cafeteria_finance_entries:data.entries,cafeteria_finance_days:data.days,private_ledger_entries:data.privateLedger,whish_ledger_entries:data.whish,cafeteria_day_closings:data.closings,court_payment_cash_movements:[]};
  const tool=createCashInsights({api:{getSession:()=>({access_token:'token'}),listAll:async(table,filter)=>{calls.push([table,filter]);return tables[table]}},today:()=>start,amount:c=>'$'+(c/100).toFixed(2),renderIfVisible:()=>{}});
  await tool.loadReport(start,end);const t=tool.reportTotals(start,end);
  assert.deepEqual(t.whishTransactions.map(e=>e.id),['a','b','d','c']);
@@ -167,7 +170,7 @@ test('Whish reports group repeated descriptions, keep exact totals and filter da
  const html=tool.reportHTML(start,end);assert.match(html,/Whish payment summary/);assert.match(html,/Court &lt;A&gt;/);assert.match(html,/\$17\.25/);assert.doesNotMatch(html,/VOID|OUTSIDE/);
  assert.deepEqual(tool.csvRows(start,end).find(r=>r[0]==='Court <A>'),['Court <A>','deposit',2,'17.25']);
  assert.deepEqual(t.whishGroups.map(g=>[g.name,g.type,g.amountCents,g.count]),[['Court <A>','deposit',1725,2],['Private account payments (unclassified)','deposit',999,1],['Withdrawal','withdrawal',250,1]]);
- assert.equal(calls.length,5);assert.equal(calls.filter(c=>c[0]==='whish_ledger_entries').length,1);
+ assert.equal(calls.length,6);assert.equal(calls.filter(c=>c[0]==='whish_ledger_entries').length,1);
  assert.equal(tool.whishDetailHTML('2026-01-01','2026-01-01'),'');
 });
 
@@ -208,4 +211,24 @@ test('Account payment categories survive unique client names; linked wallet move
  const channels=accountPaymentChannels(start,end,priv,debt);
  assert.deepEqual(channels.map(r=>[r.cash,r.whish,r.unknown,r.total]),[[0,16000,0,16000],[2500,90800,0,93300],[4000,3200,2100,9300],[0,500,0,500]]);
  assert.equal(accountPaymentChannels(start,end,null,null)[0].cash,null);
+});
+test('Regression: period reports count timetable court Cash like the daily cashbook',async()=>{
+ const s=sample();
+ // Timetable reservations record their Cash only as dated movements (including refunds).
+ const movements=[{entry_date:start,cash_delta_cents:3000},{entry_date:end,cash_delta_cents:1500},
+  {entry_date:end,cash_delta_cents:-500},{entry_date:'2026-10-23',cash_delta_cents:99999}];
+ const r=summarizeCashPeriod(start,end,s.entries,s.days,s.privateLedger,s.whish,s.closings,movements);
+ assert.equal(r.recordedIncome,3400+4000);
+ assert.equal(r.courtRevenue,2000+4000);
+ // Goods Sold = closing 50 + expenses 10 − income (20+5+30) = 5, matching the cashbook.
+ assert.equal(r.goodsSold,500);
+ assert.ok(r.categories.some(([id,cents])=>id==='timetable_court_cash'&&cents===4000));
+ assert.throws(()=>summarizeCashPeriod(start,end,[],[],[],[],[],[{entry_date:start,cash_delta_cents:'1.5'}]));
+ const calls=[];
+ const tool=createCashInsights({api:{getSession:()=>({access_token:'token'}),listAll:async(table,filter)=>{calls.push([table,filter]);
+  return {cafeteria_finance_entries:s.entries,cafeteria_finance_days:s.days,private_ledger_entries:s.privateLedger,whish_ledger_entries:s.whish,cafeteria_day_closings:s.closings,court_payment_cash_movements:movements}[table]||[];}},
+  today:()=>start,amount:c=>'$'+(c/100).toFixed(2),renderIfVisible:()=>{}});
+ await tool.loadReport(start,end);
+ assert.equal(tool.reportTotals(start,end).recordedIncome,7400);
+ assert.ok(calls.some(([t,f])=>t==='court_payment_cash_movements'&&f==='entry_date=gte.'+start+'&entry_date=lte.'+end));
 });

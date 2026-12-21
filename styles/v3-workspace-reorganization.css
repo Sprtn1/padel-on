@@ -186,3 +186,26 @@
  }
  html[data-theme] .po-v3-bottom-shell .workspace[data-page="private-clients"] .private-training-fee small {max-width:100px}
 }
+/* Reports: Income vs Expenses, Padel, Club A and Cafeteria views. */
+.po-breakdown-list{display:grid;gap:2px;padding:6px 14px 14px}
+.po-bd-row{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent);min-width:0}
+.po-bd-row:last-child{border-bottom:0}
+.po-bd-main{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-width:0}
+.po-bd-main strong{min-width:0;overflow-wrap:anywhere}
+.po-bd-main b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.po-bd-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;opacity:.72;font-variant-numeric:tabular-nums}
+.po-bd-bar{display:block;height:6px;width:var(--bar);min-width:2px;border-radius:99px;background:#4e9872}
+.po-bd-row.total{border-top:2px solid color-mix(in srgb,currentColor 18%,transparent);border-bottom:0;margin-top:4px}
+.po-bd-row.total .po-bd-main strong,.po-bd-row.total .po-bd-main b{font-size:1.05em}
+.po-bd-empty{margin:8px 0;opacity:.7}
+.po-breakdown-warn{display:grid;gap:4px;padding:10px 14px;margin:0 0 12px;border-radius:12px;font-size:13px;background:color-mix(in srgb,#bd9048 14%,transparent);border:1px solid color-mix(in srgb,#bd9048 40%,transparent)}
+.po-breakdown-warn p{margin:0}
+.po-report-view[data-report-view] .finance-grid.four-up{min-width:0}
+@media (max-width:640px){
+ .po-report-view[data-report-view="overview"] .finance-grid.four-up,
+ .po-report-view[data-report-view="padel"] .finance-grid.four-up,
+ .po-report-view[data-report-view="club-a"] .finance-grid.four-up,
+ .po-report-view[data-report-view="cafeteria"] .finance-grid.four-up{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+.po-report-view:is([data-report-view="overview"],[data-report-view="padel"],[data-report-view="club-a"],[data-report-view="cafeteria"]) .management-note{padding:0 14px 12px;margin:0}
+.po-report-view .finance-grid.po-padel-split{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
