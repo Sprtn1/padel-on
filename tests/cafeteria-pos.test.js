@@ -212,3 +212,33 @@ test('void migration marks the sale and its linked records void, never deletes',
  for(const t of ['whish_ledger_entries','cafeteria_debt_entries','cafeteria_finance_entries'])assert.match(body,new RegExp('update public\\.'+t+' set voided_at'));
  assert.doesNotMatch(body,/delete from/i);
 });
+
+test('staff can go back and forward through the day’s sales without losing the basket',async()=>{
+ const rows=[sale({id:'s1',invoice_no:1}),sale({id:'s2',invoice_no:2}),sale({id:'s3',invoice_no:3,voided_at:'2026-12-21T10:00:00Z',void_reason:'returned'})];
+ const calls=[];
+ const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async()=>{calls.push(['list']);return rows;}},
+  toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>true,canVoid:()=>true,storage:memoryStorage()});
+ await pos.load();
+ const d='2026-12-21',ctx={date:d,locked:false},page=()=>pos.page({date:d,locked:false,today:d});
+ pos.scan('water');pos.scan('water');
+ assert.equal(calls.filter(c=>c[0]==='list').length,0,'opening Sell does not read sales');
+ assert.match(page(),/Previous sale/);
+ await pos.action({dataset:{posAction:'prev-sale'}},ctx);
+ assert.match(page(),/Invoice #3 · Voided[\s\S]*3 of 3[\s\S]*Voided: returned/);
+ assert.match(page(),/Back to basket \(2\)/);
+ await pos.action({dataset:{posAction:'prev-sale'}},ctx);
+ await pos.action({dataset:{posAction:'prev-sale'}},ctx);
+ assert.match(page(),/Invoice #1[\s\S]*1 of 3/);
+ assert.match(page(),/data-action="pos-prev-sale" disabled/);
+ await assert.rejects(pos.action({dataset:{posAction:'prev-sale'}},ctx),/first sale/);
+ await pos.action({dataset:{posAction:'next-sale'}},ctx);
+ assert.match(page(),/Invoice #2[\s\S]*data-action="pos-void-open"/);
+ await pos.action({dataset:{posAction:'next-sale'}},ctx);
+ await pos.action({dataset:{posAction:'next-sale'}},ctx); // past the last sale: back to the basket
+ assert.match(page(),/Basket[\s\S]*2 items/);
+ assert.equal(calls.filter(c=>c[0]==='list').length,1,'stepping reads the day once');
+ await pos.action({dataset:{posAction:'prev-sale'}},ctx);
+ await pos.action({dataset:{posAction:'new-sale'}},ctx);
+ assert.equal(pos.getState().viewId,null);
+ assert.equal(pos.getState().basket[0].qty,2);
+});

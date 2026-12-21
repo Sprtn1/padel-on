@@ -152,3 +152,16 @@
 .pos-short{color:#b42318}
 html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{color:#fda29b}
 @media(max-width:520px){.pos-void-form{grid-template-columns:1fr}}
+/* Sell tab: browse the day's invoices (Previous / Next sale) */
+.pos-nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 10px}
+.pos-nav .btn{min-height:44px}
+.pos-view{padding:16px;max-width:620px;margin:0 auto;display:grid;gap:10px}
+.pos-view-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pos-view-lines{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pos-view-lines li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.pos-view-lines li span{font-weight:700;overflow-wrap:anywhere}
+.pos-view-lines li small{color:var(--muted)}
+.pos-badge-void{background:color-mix(in srgb,var(--red,#c0392b) 16%,transparent)}
+.pos-view .pos-void-form{display:flex;flex-wrap:wrap;gap:8px}
+.pos-view .pos-void-form .form-input{flex:1 1 220px}
+@media (max-width:640px){.pos-nav{justify-content:stretch}.pos-nav .btn{flex:1 1 auto}.pos-view-lines li{grid-template-columns:1fr auto}.pos-view-lines li small{display:none}}
