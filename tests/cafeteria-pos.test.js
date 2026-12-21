@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {clampQty,basketAdd,basketSetQty,basketLines,basketTotal,basketCount,changeDue,splitParts,saleRequest,createCafeteriaPos} from '../lib/cafeteria-pos.js';
+import {clampQty,basketAdd,basketSetQty,basketLines,basketTotal,basketCount,changeDue,splitParts,saleRequest,createCafeteriaPos,unitPrice} from '../lib/cafeteria-pos.js';
 import {workspaceOptions} from '../lib/operational-layout.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 globalThis.FormData=class{constructor(form){this.map=new Map(Object.entries(form._fields||{}));}get(k){return this.map.has(k)?this.map.get(k):null;}entries(){return this.map.entries();}[Symbol.iterator](){return this.map.entries();}};
@@ -41,7 +41,7 @@ test('split payments need a Whish part below the total',()=>{
 test('the sale request carries quantities, the shown total and payment details only',()=>{
  const lines=basketLines([{id:'k',qty:2}],products);
  const req=saleRequest({saleId:'s1',date:'2026-12-21',lines,total:350,payment:'split',whishText:'1.50',debtPersonId:'p'});
- assert.deepEqual(req,{p_sale_id:'s1',p_entry_date:'2026-12-21',p_lines:[{product_id:'k',quantity:2}],p_expected_total_cents:350,p_payment:'split',p_whish_cents:150,p_debt_person_id:null});
+ assert.deepEqual(req,{p_sale_id:'s1',p_entry_date:'2026-12-21',p_lines:[{product_id:'k',quantity:2}],p_expected_total_cents:350,p_payment:'split',p_whish_cents:150,p_debt_person_id:null,p_price_list:'regular'});
  assert.throws(()=>saleRequest({saleId:'s',date:'d',lines:[],total:0,payment:'cash'}),/at least one item/);
  assert.throws(()=>saleRequest({saleId:'s',date:'d',lines,total:350,payment:''}),/how the customer/);
  assert.throws(()=>saleRequest({saleId:'s',date:'d',lines,total:350,payment:'debt'}),/account/);
@@ -241,4 +241,41 @@ test('staff can go back and forward through the day’s sales without losing the
  await pos.action({dataset:{posAction:'new-sale'}},ctx);
  assert.equal(pos.getState().viewId,null);
  assert.equal(pos.getState().basket[0].qty,2);
+});
+
+test('price options: Club A and Pro Swim pay the set %, staff pay the cost, and the server gets the option',async()=>{
+ const p={id:'w',name:'Water',category:'Drinks',price_cents:100,cost_cents:60,archived:false};
+ assert.equal(unitPrice(p,'regular',80),100);
+ assert.equal(unitPrice(p,'club_a',80),80);
+ assert.equal(unitPrice(p,'pro_swim',80),80);
+ assert.equal(unitPrice({...p,price_cents:175},'club_a',80),140);
+ assert.equal(unitPrice(p,'staff'),60);
+ assert.equal(unitPrice({...p,cost_cents:null},'staff'),null);
+ const ls=basketLines([{id:'w',qty:3}],[{...p,cost_cents:null}],'staff');
+ assert.equal(ls[0].noCost,true);
+ assert.throws(()=>saleRequest({saleId:'s',date:'2026-12-21',lines:ls,total:0,payment:'cash',priceList:'staff'}),/No cost price for Water/);
+ const h=harness({rpc:(name,args)=>name==='cafeteria_pos_catalog'?{...catalog,member_pct:80,products:catalog.products.map(x=>x.id==='w'?{...x,cost_cents:60}:x)}:{sale_id:args.p_sale_id,invoice_no:1,total_cents:args.p_expected_total_cents,total_lbp:0,revision:catalog.revision}});
+ await h.pos.load();
+ h.pos.scan('water');h.pos.scan('water');
+ await h.pos.action({dataset:{posAction:'price',kind:'club_a'}});
+ assert.match(h.pos.page({date:'2026-12-21',locked:false,today:'2026-12-21'}),/Total to take · Club A \(80%\)[\s\S]*\$1\.60/);
+ await h.pos.action({dataset:{posAction:'price',kind:'staff'}});
+ await h.pos.action({dataset:{posAction:'pay',kind:'cash'}});
+ await h.pos.action({dataset:{posAction:'complete'}},{date:'2026-12-21',locked:false});
+ const call=h.calls.filter(c=>c[0]==='cafeteria_pos_record_sale').pop()[1];
+ assert.equal(call.p_price_list,'staff');assert.equal(call.p_expected_total_cents,120);
+ assert.match(h.pos.page({date:'2026-12-21',locked:false,today:'2026-12-21'}),/Staff \(cost price\)/);
+ await h.pos.action({dataset:{posAction:'next'}});
+ assert.equal(h.pos.getState().priceList,'regular','next customer starts at the regular price');
+});
+
+test('price options migration: 50,000 rounding, cost, % setting, price kept on each sale line',()=>{
+ const m=read('supabase/migrations/20261221200000_cafeteria_pos_price_options.sql');
+ assert.match(m,/lbp_round_to in \(1,1000,5000,10000,50000\)/);
+ assert.match(m,/add column cost_cents/);
+ assert.match(m,/member_pct integer not null default 80/);
+ assert.match(m,/when 'staff' then p_cost/);
+ assert.match(m,/no cost price for/);
+ assert.match(m,/v_line\.unit,v_line\.quantity,v_line\.unit\*v_line\.quantity/);
+ assert.match(m,/catalog_revision=catalog_revision\+1/);
 });
