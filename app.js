@@ -289,9 +289,9 @@ const remindersPage=lazyWorkspace('reminders','WhatsApp Reminders',()=>import(`.
  allowed:()=>canAccessTab('reminders',state.staff?.role),privateAllowed:privateBalanceAllowed,loadTemplates:loadSharedReminderTemplates,reminderNameMemory,
  cachedContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  // Debt and bundle reminders reuse the shared debt/private datasets (no extra queries when already loaded).
- accountAllowed:kind=>kind==='debt'?staffPermission('debts_view'):kind==='bundle'?privateBalanceAllowed():false,
- accountSource:kind=>kind==='debt'?(staffPermission('debts_view')&&state.debtLoaded&&!state.debtError?{people:state.debtPeople,entries:state.debtEntries}:null):kind==='bundle'?(privateBalanceAllowed()&&state.privateLoaded&&!state.privateError?{clients:state.privateClients,entries:state.privateEntries}:null):null,
- accountEnsure:async(kind,force=false)=>{if(kind==='debt'&&(force||!state.debtLoaded))await loadDebtData();if(kind==='bundle'&&(force||!state.privateLoaded))await loadPrivateClients();},
+ accountAllowed:kind=>kind==='debt'?staffPermission('debts_view'):kind==='bundle'||kind==='pt_debt'?privateBalanceAllowed():false,
+ accountSource:kind=>kind==='debt'?(staffPermission('debts_view')&&state.debtLoaded&&!state.debtError?{people:state.debtPeople,entries:state.debtEntries}:null):kind==='bundle'||kind==='pt_debt'?(privateBalanceAllowed()&&state.privateLoaded&&!state.privateError?{clients:state.privateClients,entries:state.privateEntries}:null):null,
+ accountEnsure:async(kind,force=false)=>{if(kind==='debt'&&(force||!state.debtLoaded))await loadDebtData();if((kind==='bundle'||kind==='pt_debt')&&(force||!state.privateLoaded))await loadPrivateClients();},
  rerender:()=>{if(state.tab==='reminders'&&api.getSession()?.access_token)render();}
 }));
 const cafeteriaTodo=lazyWorkspace('cafeteria-payments','To Do List',()=>import(`./lib/cafeteria-todo.js?v=${assetVersion}`),m=>m.createCafeteriaTodo({
