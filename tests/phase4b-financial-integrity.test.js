@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createFinancialAttemptRegistry,uncertainFinancialFailure,recentFinancialDuplicate,confirmFinancialDuplicate,projectedFinancialBalance} from '../lib/financial-integrity.js';
-import {createCafeteriaFinances} from '../lib/cafeteria-finances.js';
+import {createCafeteriaFinances as createCafeteriaFinancesReal} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 
 const now=Date.parse('2026-12-19T10:00:00Z'),day='2026-12-19';
 const example={id:'record',entry_date:day,entry_type:'payment',person_id:'person',amount_cents:700,payment_channel:'cash',created_at:new Date(now-60000).toISOString()};

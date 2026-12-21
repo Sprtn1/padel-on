@@ -5,8 +5,10 @@ import {
   cafeQuantity, cafeEntryFromForm, cafeCourtNotes, cafeTotals, cafeReconciliation,
   cafePlayerCount, cafeNonnegativeCents, cafePrivatePayments, cafePrivateSessions,
   whishSummary, whishFormEntry, WHISH_DESCRIPTION_PRESETS, groupWhishTransactions,
-  cafePrivatePaymentsTotal, createCafeteriaFinances, schedulerSearchRows
+  cafePrivatePaymentsTotal, createCafeteriaFinances as createCafeteriaFinancesReal, schedulerSearchRows
 } from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 
 test('all cashbook categories exist and fixed rental price is $2',()=>{
  assert.equal(CAFE_CATEGORIES.length,20);

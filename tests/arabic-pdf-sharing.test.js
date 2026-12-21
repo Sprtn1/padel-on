@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {arabicPdfShareFile,canShareArabicPdf,shareArabicPdfFile} from '../lib/arabic-daily-pdf.js';
-import {createCafeteriaFinances} from '../lib/cafeteria-finances.js';
+import {createCafeteriaFinances as createCafeteriaFinancesReal} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 const day='2026-12-18';
 const pdf=()=>new Blob(['%PDF-1.4 synthetic fixture'],{type:'application/pdf'});
 test('Native sharing passes the original PDF bytes and dated filename without URLs',async()=>{

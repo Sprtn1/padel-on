@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {cafeEntryFromForm,cafePlayerCount,createCafeteriaFinances} from '../lib/cafeteria-finances.js';
+import {cafeEntryFromForm,cafePlayerCount,createCafeteriaFinances as createCafeteriaFinancesReal} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 import {courtPriceCents} from '../lib/court-bookings.js';
 
 const DATE='2026-11-05';

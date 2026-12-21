@@ -165,7 +165,7 @@ test('the Products page is admin-only in routing and navigation',()=>{
 test('product and rate changes do not reload any shared data on other devices',()=>{
  assert.deepEqual(staffRefreshFeedIndexes('cafeteria-finances',['cafeteria_pos_settings']),[]);
  const api=read('lib/api.js');
- assert.match(api,/'cafeteria_pos_catalog'\]\);/); // read-only RPC: does not clear caches
+ assert.match(api,/'cafeteria_pos_catalog'[,\]]/); // read-only RPC: does not clear caches
  for(const rpc of ['cafeteria_product_save','cafeteria_product_set_archived','cafeteria_pos_set_rate'])
   assert.match(api,new RegExp('"rpc/'+rpc+'":\\["audit_logs"\\]'));
 });
