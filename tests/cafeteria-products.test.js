@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {posMoneyCents,lbpAmount,formatLbp,formatUsd,normalizeBarcode,addBarcode,productFormValues,parseCatalog,filterProducts,findByBarcode,createCafeteriaProducts,suggestedPrice,LBP_ROUNDING} from '../lib/cafeteria-products.js';
+import {posMoneyCents,lbpAmount,formatLbp,formatUsd,normalizeBarcode,addBarcode,productFormValues,parseCatalog,filterProducts,findByBarcode,createCafeteriaProducts,suggestedPrice,LBP_ROUNDING,salesPeriod,parseSalesReport,salesReportCsv} from '../lib/cafeteria-products.js';
 import {canAccessTab,PAGE_HASHES} from '../lib/hash-routing.js';
 import {NAV_SECTIONS,renderNavigation} from '../lib/navigation.js';
 import {staffRefreshFeedIndexes} from '../lib/refresh-policy.js';
@@ -203,4 +203,48 @@ test('cost is optional, 1.5 × cost is suggested, and the admin keeps the final 
  await h.store.submit(save);
  const call=h.calls.find(c=>c[0]==='cafeteria_product_save')[1];
  assert.equal(call.p_cost_cents,100);assert.equal(call.p_price_cents,175);
+});
+
+test('sales audit periods use Beirut calendar days, weeks start Monday',()=>{
+ assert.deepEqual(salesPeriod('today','2026-12-21'),{from:'2026-12-21',to:'2026-12-21'});
+ assert.deepEqual(salesPeriod('week','2026-12-21'),{from:'2026-12-21',to:'2026-12-21'}); // a Monday
+ assert.deepEqual(salesPeriod('week','2026-12-24'),{from:'2026-12-21',to:'2026-12-24'});
+ assert.deepEqual(salesPeriod('month','2026-12-21'),{from:'2026-12-01',to:'2026-12-21'});
+ assert.deepEqual(salesPeriod('last-month','2026-03-10'),{from:'2026-02-01',to:'2026-02-28'});
+ assert.deepEqual(salesPeriod('year','2026-12-21'),{from:'2026-01-01',to:'2026-12-21'});
+});
+
+test('sales audit is one summary request per period, cached, with CSV export',async()=>{
+ const report={from:'2026-12-01',to:'2026-12-21',invoices:3,voided:1,items:7,total_cents:950,by_payment:{cash:500,whish:300,debt:0,family:150},
+  by_price:{regular:{invoices:2,total_cents:800},staff:{invoices:1,total_cents:150}},
+  products:[{product_id:'a',name:'Water, small',category:'Drinks',quantity:5,amount_cents:450,discounted_quantity:2},{product_id:'b',name:'Chips',category:'Snacks',quantity:2,amount_cents:500,discounted_quantity:0}]};
+ let file=null;
+ const calls=[];
+ const store=createCafeteriaProducts({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?payload:{...report,from:a.p_from,to:a.p_to};}},heading:(a,b,c='',d='')=>'<h1>'+b+'</h1>'+d,icon:()=>'',toast:()=>{},isAdmin:()=>true,rerender:()=>{},owner:()=>'u',today:()=>'2026-12-21',download:(n,t)=>{file={n,t};}});
+ await store.load();
+ await store.action({dataset:{productsAction:'view',view:'sales'}});
+ const reads=()=>calls.filter(c=>c[0]==='cafeteria_pos_sales_report');
+ assert.deepEqual(reads()[0][1],{p_from:'2026-12-01',p_to:'2026-12-21'});
+ const html=store.page();
+ assert.match(html,/\$9\.50[\s\S]*1 voided[\s\S]*Water, small[\s\S]*2 at special price/);
+ assert.match(html,/Staff \(cost\) 1 invoice/);
+ await store.action({dataset:{productsAction:'period',kind:'year'}});
+ await store.action({dataset:{productsAction:'period',kind:'month'}});
+ assert.equal(reads().length,2,'going back to a period already loaded costs no request');
+ await store.action({dataset:{productsAction:'report-csv'}});
+ assert.match(file.n,/cafeteria-sales-2026-12-01-to-2026-12-21\.csv/);
+ assert.match(file.t,/"Water, small",Drinks,5,4\.50,2/);
+ await assert.rejects(()=>store.submit(fakeForm({from:'2026-12-10',to:'2026-12-01'},{productsSave:'report'}).form),/end date/);
+ await store.submit(fakeForm({from:'2026-11-01',to:'2026-11-30'},{productsSave:'report'}).form);
+ assert.deepEqual(reads().pop()[1],{p_from:'2026-11-01',p_to:'2026-11-30'});
+ assert.throws(()=>parseSalesReport({}),/Unexpected/);
+ assert.match(salesReportCsv(parseSalesReport(report)),/^Product,Category/);
+});
+
+test('sales audit migration: admin only, voided left out, summary only',()=>{
+ const m=read('supabase/migrations/20261221220000_cafeteria_pos_sales_report.sql');
+ assert.match(m,/not public\.is_admin\(\)/);
+ assert.match(m,/voided_at is null/);
+ assert.match(m,/p_to-p_from>731/);
+ assert.match(m,/stable security definer/);
 });
