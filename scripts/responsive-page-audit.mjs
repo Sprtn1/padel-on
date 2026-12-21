@@ -64,6 +64,8 @@ try{
      const nav=page.locator('.workspace .po-workspace-tabs');
      await nav.waitFor({state:'visible',timeout:15000});
      await nav.locator('button[data-view="'+view+'"]').click();
+     // The workspace re-renders after the click; wait for it instead of reading the old tab bar.
+     await nav.locator('button[data-view="'+view+'"][aria-pressed="true"]').waitFor({timeout:5000}).catch(()=>{});
      assert.equal(await nav.locator('button[aria-pressed="true"]').getAttribute('data-view'),view);
     }
     if(key==='reports'&&view==='analytics'){
