@@ -274,6 +274,8 @@ const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/c
  api,toast,owner:()=>api.getSession()?.user?.id,
  canSell:()=>staffPermission('cafeteria-finances_add'),
  canDebt:()=>staffPermission('debts_view')&&staffPermission('debts_add'),
+ canView:()=>staffPermission('cafeteria-finances_view'),
+ canVoid:()=>staffPermission('cafeteria-finances_delete'),
  rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
 }));
 function focusPosField(id,caret=null){
@@ -493,7 +495,7 @@ async function navigateToTab(tab){
  if(tab==='consignment')await consignmentInventory.load();
  if(tab==='cafeteria-products')await cafeteriaProducts.load();
  if(tab==='private-clients')await loadPrivateClients();
- if(tab==='cafeteria-finances'){if(staffPermission('cafeteria-finances_add'))void cafeteriaPos.load();await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);}
+ if(tab==='cafeteria-finances'){void cafeteriaPos.load();await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);}
  if(tab==='court-timetable')await cafeteriaFinances.schedulerLoad(true);
  if(tab==='reminders')await remindersPage.load();
  if(tab==='cafeteria-payments')await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);
@@ -3564,6 +3566,12 @@ document.addEventListener('submit',async e=>{
    e.preventDefault();
    if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
    try{await shiftHandover.submit(e.target)}catch(err){toast(err.message||'Could not record handover.',true)}
+   return;
+  }
+  if(e.target.dataset?.posVoid){
+   e.preventDefault();
+   if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
+   try{await cafeteriaPos.submitVoid(e.target,cafeteriaFinances.getDate())}catch(err){toast(err.message||'Could not void the sale.',true)}
    return;
   }
   if(e.target.dataset?.productsSave){

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {clampQty,basketAdd,basketSetQty,basketLines,basketTotal,basketCount,changeDue,splitParts,saleRequest,createCafeteriaPos} from '../lib/cafeteria-pos.js';
 import {workspaceOptions} from '../lib/operational-layout.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+globalThis.FormData=class{constructor(form){this.map=new Map(Object.entries(form._fields||{}));}get(k){return this.map.has(k)?this.map.get(k):null;}entries(){return this.map.entries();}[Symbol.iterator](){return this.map.entries();}};
 const sql=read('supabase/migrations/20261221170000_cafeteria_pos_sales.sql');
 const products=[
  {id:'w',name:'Water',category:'Drinks',price_cents:100,quick_tap:true,archived:false,barcodes:[]},
@@ -157,4 +158,57 @@ test('sale migration: server prices, permissions, closed days, linked Whish/debt
  assert.match(sql,/cafeteria_finance_record_entry\(gen_random_uuid\(\),p_entry_date,'family_debt'/);
  assert.doesNotMatch(sql,/notify_staff_data_change/); // no realtime signal per sale
  assert.doesNotMatch(sql,/grant (insert|update|delete)/i);
+});
+
+import {goodsSoldBreakdown} from '../lib/cafeteria-pos.js';
+const sale=(over={})=>({id:'s',invoice_no:1,payment:'cash',total_cents:500,cash_cents:500,whish_cents:0,debt_cents:0,family_cents:0,voided_at:null,cafeteria_pos_sale_lines:[{line_no:1,product_name:'Water',quantity:5,unit_price_cents:100,amount_cents:500}],created_at:'2026-12-21T10:00:00Z',...over});
+
+test('Goods Sold splits into scanned cash and extra cash; missing cash is shown as short',()=>{
+ const sales=[sale(),sale({id:'t',payment:'split',cash_cents:200,whish_cents:100,total_cents:300}),sale({id:'v',voided_at:'x',cash_cents:900,total_cents:900})];
+ assert.deepEqual(goodsSoldBreakdown(1000,sales),{scanned:700,unscanned:300,short:0});
+ assert.deepEqual(goodsSoldBreakdown(600,sales),{scanned:700,unscanned:0,short:100});
+ assert.equal(goodsSoldBreakdown(null,sales),null);
+});
+
+test('the day sales list is one read, updated locally after this device sells',async()=>{
+ const h=harness({rpc:(name,args)=>name==='cafeteria_pos_catalog'?catalog:{sale_id:args.p_sale_id,invoice_no:2,total_cents:args.p_expected_total_cents,total_lbp:90000,revision:3}});
+ h.calls.length=0;
+ const api=h.pos;
+ await api.load();
+ await api.loadDay('2026-12-21');
+ const reads=()=>h.calls.filter(c=>c[0]==='list');
+ assert.equal(reads().length,1);
+ api.salesCard('2026-12-21');api.goodsBreakdownHTML('2026-12-21',1000); // no extra reads for the same day
+ assert.equal(reads().length,1);
+ api.scan('water');
+ await api.action({dataset:{posAction:'pay',kind:'cash'}});
+ await api.action({dataset:{posAction:'complete'}},{date:'2026-12-21',locked:false});
+ assert.equal(reads().length,1);
+ assert.match(api.salesCard('2026-12-21'),/#2[\s\S]*1× Water/);
+});
+
+test('voiding needs a reason and permission and re-reads the day',async()=>{
+ const rows=[sale({id:'s1',invoice_no:4})];
+ const calls=[];
+ const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async()=>{calls.push(['list']);return rows;}},
+  toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>true,canVoid:()=>true,storage:memoryStorage()});
+ await pos.loadDay('2026-12-21');
+ assert.match(pos.salesCard('2026-12-21'),/data-action="pos-void-open"/);
+ await pos.action({dataset:{posAction:'void-open',id:'s1'}});
+ const form=r=>({dataset:{posVoid:'s1'},_fields:{reason:r}});
+ await assert.rejects(()=>pos.submitVoid(form('no'),'2026-12-21'),/reason/);
+ await pos.submitVoid(form('Customer returned it'),'2026-12-21');
+ assert.deepEqual(calls.find(c=>c[0]==='cafeteria_pos_void_sale')[1],{p_sale_id:'s1',p_reason:'Customer returned it'});
+ assert.equal(calls.filter(c=>c[0]==='list').length,2);
+ const viewer=createCafeteriaPos({api:{rpc:async()=>catalog,listAll:async()=>rows},toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>false,canView:()=>true,canDebt:()=>false,storage:memoryStorage()});
+ await viewer.loadDay('2026-12-21');
+ assert.doesNotMatch(viewer.salesCard('2026-12-21'),/pos-void-open/);
+ await assert.rejects(()=>viewer.submitVoid(form('Customer returned it'),'2026-12-21'),/permission/);
+});
+
+test('void migration marks the sale and its linked records void, never deletes',()=>{
+ const body=sql.slice(sql.indexOf('create function public.cafeteria_pos_void_sale'));
+ assert.match(body,/staff_has_permission\('cafeteria-finances_delete'\)/);
+ for(const t of ['whish_ledger_entries','cafeteria_debt_entries','cafeteria_finance_entries'])assert.match(body,new RegExp('update public\\.'+t+' set voided_at'));
+ assert.doesNotMatch(body,/delete from/i);
 });

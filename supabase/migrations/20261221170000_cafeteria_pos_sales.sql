@@ -198,4 +198,43 @@ end$$;
 revoke all on function public.cafeteria_pos_record_sale(uuid,date,jsonb,bigint,text,bigint,uuid) from public,anon;
 grant execute on function public.cafeteria_pos_record_sale(uuid,date,jsonb,bigint,text,bigint,uuid) to authenticated;
 
+-- Void a sale with a reason (wrong items, customer changed their mind). Nothing is deleted:
+-- the sale and its linked Whish deposit, debt charge or family entry are all marked void.
+create function public.cafeteria_pos_void_sale(p_sale_id uuid,p_reason text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+declare v_sale public.cafeteria_pos_sales%rowtype; v_reason text:=btrim(coalesce(p_reason,''));
+begin
+ if auth.uid() is null or not public.is_staff() or not public.staff_has_permission('cafeteria-finances_delete') then
+  raise exception 'Staff permission denied' using errcode='42501';
+ end if;
+ if p_sale_id is null or char_length(v_reason) not between 3 and 300 then raise exception 'Enter a reason (3 to 300 characters)'; end if;
+ select * into v_sale from public.cafeteria_pos_sales where id=p_sale_id for update;
+ if not found then raise exception 'Sale not found'; end if;
+ if v_sale.voided_at is not null then
+  return jsonb_build_object('sale_id',v_sale.id,'invoice_no',v_sale.invoice_no,'unchanged',true);
+ end if;
+ perform set_config('padelon.pos_sale_write','on',true);
+ update public.cafeteria_pos_sales set voided_at=clock_timestamp(),voided_by=auth.uid(),void_reason=v_reason where id=p_sale_id;
+ if v_sale.whish_entry_id is not null then
+  update public.whish_ledger_entries set voided_at=clock_timestamp(),voided_by=auth.uid(),void_reason=left('Sale #'||v_sale.invoice_no||' voided: '||v_reason,300)
+  where id=v_sale.whish_entry_id and voided_at is null;
+ end if;
+ if v_sale.debt_entry_id is not null then
+  update public.cafeteria_debt_entries set voided_at=clock_timestamp(),voided_by=auth.uid(),void_reason=left('Sale #'||v_sale.invoice_no||' voided: '||v_reason,300)
+  where id=v_sale.debt_entry_id and voided_at is null;
+ end if;
+ if v_sale.family_entry_id is not null then
+  update public.cafeteria_finance_entries set voided_at=clock_timestamp(),voided_by=auth.uid(),void_reason=left('Sale #'||v_sale.invoice_no||' voided: '||v_reason,300)
+  where id=v_sale.family_entry_id and voided_at is null;
+ end if;
+ perform set_config('padelon.pos_sale_write','',true);
+ insert into public.audit_logs(actor,action,entity,entity_id,before_data,after_data)
+ values(auth.uid(),'VOID','cafeteria_pos_sales',p_sale_id::text,
+  jsonb_build_object('invoice_no',v_sale.invoice_no,'date',v_sale.entry_date,'total_cents',v_sale.total_cents,'payment',v_sale.payment),
+  jsonb_build_object('reason',v_reason));
+ return jsonb_build_object('sale_id',p_sale_id,'invoice_no',v_sale.invoice_no);
+end$$;
+revoke all on function public.cafeteria_pos_void_sale(uuid,text) from public,anon;
+grant execute on function public.cafeteria_pos_void_sale(uuid,text) to authenticated;
+
 commit;
