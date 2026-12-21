@@ -812,3 +812,4 @@ html[data-theme="dark"] .cafe-attention-day{color:#e7f2ee}
 html[data-theme="dark"] .cafe-attention-status{background:#4a3a12;color:#ffd98a}
 html[data-theme="dark"] .cafe-attention-status.is-reopened{background:#4d2520;color:#ffb4a3}
 html[data-theme="dark"] .cafe-attention-status.is-not_closed{background:#2c3a44;color:#d6e2ea}
+html[data-theme="dark"] .cafe-attention-actions small,html[data-theme="dark"] .cafe-attention-progress{color:#b9cdc4}

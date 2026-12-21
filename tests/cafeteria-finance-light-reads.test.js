@@ -5,7 +5,8 @@ import {createCafeteriaFinances,cafeWhishBalances,cafeWhishBalanceCheck,cafeAtte
 import {prepareArabicDailySheet} from '../lib/arabic-daily-pdf.js';
 
 const DAY='2026-12-20';
-function harness({admin=true,attention=[],balances={opening_cents:60,current_cents:12560,through_day_cents:10060}}={}){
+function harness({admin=true,attention=[],pendingFor={},balances={opening_cents:60,current_cents:12560,through_day_cents:10060}}={}){
+ const toasts=[];
  const reads=[],rpcs=[];
  const api={
   getSession:()=>({access_token:'token',user:{id:'u1'}}),
@@ -14,7 +15,7 @@ function harness({admin=true,attention=[],balances={opening_cents:60,current_cen
    if(table==='cafeteria_finance_days')return [{day_date:DAY,closing_cash_cents:5000}];
    return [];},
   rpc:async(name,args)=>{rpcs.push([name,args]);
-   if(name==='cafeteria_pending_private_sessions')return [];
+   if(name==='cafeteria_pending_private_sessions')return pendingFor[args?.p_day_date]||[];
    if(name==='whish_wallet_balances')return balances;
    if(name==='cafeteria_days_needing_attention')return attention;
    return null;}
@@ -22,8 +23,8 @@ function harness({admin=true,attention=[],balances={opening_cents:60,current_cen
  let renders=0;
  const page=createCafeteriaFinances({api,heading:()=>'',icon:()=>'',amount:n=>'$'+(n/100).toFixed(2),
   today:()=>'2026-12-21',addDays:(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);},
-  rerender:()=>{renders++;},toast:()=>{},isAdmin:()=>admin});
- return {page,reads,rpcs,renders:()=>renders};
+  rerender:()=>{renders++;},toast:m=>{toasts.push(m);},isAdmin:()=>admin});
+ return {page,reads,rpcs,renders:()=>renders,toasts:()=>toasts};
 }
 
 test('database Whish balances are validated, never invented',()=>{
@@ -112,4 +113,42 @@ test('a missing Whish balance keeps the cash ledger usable and blocks only the P
  assert.match(html,/data-action="cafe-export-arabic-pdf" disabled/);
  assert.match(html,/Goods Sold/);
  await assert.rejects(h.page.action({dataset:{action:'cafe-export-arabic-pdf'}}),/Whish balance could not be loaded/);
+});
+
+test('Approve all approves only submitted days, skips unconfirmed private training, one approve call per day',async()=>{
+ const rows=[{day_date:'2026-12-20',status:'submitted',closing_cash_cents:5000},{day_date:'2026-12-18',status:'submitted',closing_cash_cents:4000},
+  {day_date:'2026-12-10',status:'submitted',closing_cash_cents:3000},{day_date:'2026-11-27',status:'reopened',closing_cash_cents:100},{day_date:'2026-11-17',status:'not_closed',closing_cash_cents:null}];
+ const h=harness({attention:rows});
+ const approvals=[];let toastMsg='';
+ const realRpc=h.rpcs;
+ // Wrap the harness API: 2026-12-18 has unconfirmed private training.
+ const page=h.page;
+ await page.load();page.page();await new Promise(r=>setTimeout(r,0));
+ const html=page.page();
+ assert.match(html,/data-action="cafe-attention-approve-all"/);assert.match(html,/Approve all \(3\)/);
+ const origConfirm=globalThis.confirm;globalThis.confirm=()=>true;
+ try{await page.action({dataset:{action:'cafe-attention-approve-all'}});}finally{globalThis.confirm=origConfirm;}
+ const approveCalls=realRpc.filter(([n,a])=>n==='cafeteria_change_day_status');
+ assert.deepEqual(approveCalls.map(([,a])=>[a.p_day_date,a.p_action]),[['2026-12-10','approve'],['2026-12-18','approve'],['2026-12-20','approve']]);
+ const after=page.page();
+ assert.match(after,/Days needing attention \(2\)/);
+ assert.doesNotMatch(after,/cafe-attention-approve-all/);
+});
+
+test('Approve all asks first and does nothing when cancelled',async()=>{
+ const h=harness({attention:[{day_date:'2026-12-20',status:'submitted',closing_cash_cents:1}]});
+ await h.page.load();h.page.page();await new Promise(r=>setTimeout(r,0));h.page.page();
+ const origConfirm=globalThis.confirm;globalThis.confirm=()=>false;
+ try{await h.page.action({dataset:{action:'cafe-attention-approve-all'}});}finally{globalThis.confirm=origConfirm;}
+ assert.equal(h.rpcs.some(([n])=>n==='cafeteria_change_day_status'),false);
+});
+
+test('Approve all skips a day with unconfirmed private training',async()=>{
+ const h=harness({attention:[{day_date:'2026-12-20',status:'submitted'},{day_date:'2026-12-18',status:'submitted'}],pendingFor:{'2026-12-18':[{client:'X',date:'2026-12-18',start:'10:00'}]}});
+ await h.page.load();h.page.page();await new Promise(r=>setTimeout(r,0));h.page.page();
+ const origConfirm=globalThis.confirm;globalThis.confirm=()=>true;
+ try{await h.page.action({dataset:{action:'cafe-attention-approve-all'}});}finally{globalThis.confirm=origConfirm;}
+ assert.deepEqual(h.rpcs.filter(([n])=>n==='cafeteria_change_day_status').map(([,a])=>a.p_day_date),['2026-12-20']);
+ assert.match(h.toasts().at(-1),/1 day approved\. Not approved: 2026-12-18 \(unconfirmed private training\)/);
+ assert.match(h.page.page(),/Days needing attention \(1\)/);
 });
