@@ -116,3 +116,47 @@ test('route, navigation and server-side permission are wired',()=>{
  assert.match(sql,/p_end-p_start>366/);
  assert.doesNotMatch(sql,/\b(insert|update|delete)\s/i,'read-only');
 });
+
+test('reservation counts: summed per cell, day and hour; missing counts are flagged, not shown as zero',()=>{
+ const withCounts=(r,counts)=>({...r,reservation_counts:counts});
+ const rows=[
+  withCounts(row('2026-12-01','C1',1,at(zeros(),9,120)),at(zeros(),9,2)),
+  withCounts(row('2026-12-01','C2',1,at(zeros(),9,60)),at(zeros(),9,1)),
+  withCounts(row('2026-12-01','C3',5,at(zeros(),12,90)),at(zeros(),12,1)),
+  withCounts(row('2026-12-01','B1',1,at(zeros(),9,60)),at(zeros(),9,7))
+ ];
+ const r=buildHeatmap(rows,{start:'2026-12-01',end:'2026-12-31',today:'2026-12-20',filter:'padel'});
+ assert.equal(r.hasCounts,true);
+ assert.equal(r.cells[0][9].reservations,3);
+ assert.equal(r.byHour[9].reservations,3);assert.equal(r.byDay[4].reservations,1);
+ assert.equal(r.total.reservations,4);assert.equal(r.maxReservations,3);
+ assert.equal(buildHeatmap(rows,{start:'2026-12-01',end:'2026-12-31',today:'2026-12-20',filter:'B1'}).total.reservations,7);
+ const old=buildHeatmap([row('2026-12-01','C1',1,at(zeros(),9,60))],{start:'2026-12-01',end:'2026-12-31',today:'2026-12-20',filter:'padel'});
+ assert.equal(old.hasCounts,false);
+ assert.throws(()=>buildHeatmap([withCounts(row('2026-12-01','C1',1),[1])],{start:'2026-12-01',end:'2026-12-31',today:'2026-12-20'}));
+});
+
+test('page markup: reservations table beside the hours heatmap, with totals and per-slot counts',async()=>{
+ const helpers={heading:(a,b,d)=>'<h1>'+b+'</h1><p>'+d+'</p>',today:()=>'2026-12-20',summaryCard:(l,v,s)=>'<b>'+l+':'+v+':'+s+'</b>'};
+ const make=async rows=>{const c=createCourtHeatmap({api:{rpc:async()=>rows},today:()=>'2026-12-20',canRead:()=>true,owner:()=>'u',render:()=>{}});c.open();await c.load();return courtHeatmapPageHTML(c.snapshot(),helpers);};
+ const html=await make([{...row('2026-12-01','C1',6,at(zeros(),10,180)),reservation_counts:at(zeros(),10,2)}]);
+ assert.match(html,/<section class="heatmap-pair">[\s\S]*Booked occupancy[\s\S]*Reservations · December 2026/);
+ assert.match(html,/Saturday 19:00–20:00: 2 reservations starting/);
+ assert.match(html,/Booked court hours:3 h:of [\d,.]+ h · 2 reservations/);
+ assert.match(html,/<small>2 res\.<\/small>/);
+ const old=await make([row('2026-12-01','C1',6,at(zeros(),10,180))]);
+ assert.match(old,/Reservation counts need the latest database update/);
+ assert.doesNotMatch(old,/res\.<\/small>/);
+});
+
+test('reservation counts migration keeps the read-only rules and permissions',()=>{
+ const sql=read('supabase/migrations/20261221130000_report_court_heatmap_reservation_counts.sql');
+ assert.match(sql,/drop function if exists public\.report_court_heatmap\(date,date\)/);
+ assert.match(sql,/reservation_counts integer\[\]/);
+ assert.match(sql,/select distinct p\.d,p\.sp,p\.ct,p\.a,p\.b from placed p where not p\.blk/);
+ assert.match(sql,/language plpgsql stable security definer set search_path=''/);
+ for(const p of ['reports_view','court-timetable_view','cafeteria-finances_view'])assert.ok(sql.includes("staff_has_permission('"+p+"')"),p);
+ assert.match(sql,/revoke all on function public\.report_court_heatmap\(date,date\) from public,anon,authenticated/);
+ assert.match(sql,/grant execute on function public\.report_court_heatmap\(date,date\) to authenticated/);
+ assert.doesNotMatch(sql,/\b(insert|update|delete)\s/i,'read-only');
+});

@@ -246,10 +246,16 @@ html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .panel>.club-insigh
 html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-slots{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list{list-style:none;margin:0;padding:0 20px 16px;counter-reset:slot}
 html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--v3-edge);counter-increment:slot}
-html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list li span::before{content:counter(slot) ". ";color:var(--v3-muted)}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list li>span:first-child::before{content:counter(slot) ". ";color:var(--v3-muted)}
 @media screen and (min-width:900px){
  html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .finance-grid.four-up{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
  html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
  html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid{font-size:.86rem}
 }
 @media (prefers-reduced-motion:reduce){html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-cell{transition:none}}
+/* Booked hours and reservation counts: stacked on phones, side by side on wide screens. */
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-pair{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-pair>.panel{margin:0}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list-value{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
+html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-list-value small{color:var(--v3-muted);font-size:.8rem}
+@media screen and (min-width:1280px){html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-pair{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-theme] .po-v3-editorial[data-page="court-heatmap"] .heatmap-grid{font-size:.8rem}}
