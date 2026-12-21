@@ -680,35 +680,35 @@ html[data-theme="dark"] .workspace[data-page="reports"] .consolidated-finance-ro
 
 /* Consignment Inventory: editor, history expansion, labels and stock metadata
    previously retained fixed light-mode greens/whites. */
-html[data-theme="dark"] .workspace[data-page="consignment"] :is(.inv-summary .summary-card,.inv-table-panel,.inv-editor,.inv-history){
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :is(.inv-summary .summary-card,.inv-table-panel,.inv-editor,.inv-history){
  background:var(--dm-card);border-color:var(--dm-border);color:var(--dm-text);
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] :is(.inv-toolbar label,.inv-fields label){
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :is(.inv-toolbar label,.inv-fields label){
  color:#bfd0ce;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-table th{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table th{
  background:#20343f;color:#c2d5da;border-color:#3e555f;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-table td strong,
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-editor h3,
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-history>strong{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table td strong,
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-editor h3,
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-history>strong{
  color:#e9f5f0;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-table td:first-child small,
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-table .inv-notes-display,
-html[data-theme="dark"] .workspace[data-page="consignment"] :is(.inv-editor p,.inv-history p,.inv-empty){
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table td:first-child small,
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-table .inv-notes-display,
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :is(.inv-editor p,.inv-history p,.inv-empty){
  color:#b2c6c5;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-history-row td{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-history-row td{
  background:#20343e!important;color:#e0efea;border-color:#3b515b;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-removal{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-removal{
  background:#442d32;border-color:#89545b;color:#ffe0d7;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-removal h3{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-removal h3{
  color:#ffcac0;
 }
-html[data-theme="dark"] .workspace[data-page="consignment"] .inv-removal>label{
+html[data-theme="dark"] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-removal>label{
  color:#f2c6bd;
 }
 

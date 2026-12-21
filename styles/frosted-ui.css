@@ -184,7 +184,7 @@
     align-items:center;
   }
   html[data-theme] .workspace:is([data-page="team"],[data-page="reports"],[data-page="activity"]) :is(.period-control,.report-compare-toolbar,.toolbar),
-  html[data-theme] .workspace[data-page="consignment"] .inv-toolbar,
+  html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) .inv-toolbar,
   html[data-theme] .workspace[data-page="finance"] :is(.month-control,.matchmaker-tabs) {
     background:var(--frost-surface);border-radius:14px;
     box-shadow:var(--frost-shadow);
@@ -242,7 +242,7 @@
     border-radius:14px;
   }
   html[data-theme] .workspace[data-page="reports"] .report-mode .btn {border-radius:12px}
-  html[data-theme] .workspace[data-page="consignment"] :is(.inv-editor,.inv-table-panel),
+  html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :is(.inv-editor,.inv-table-panel),
   html[data-theme] .workspace[data-page="cafeteria-payments"] :is(.cpay-card,.cpay-form),
   html[data-theme] .workspace:is([data-page="order-counter"],[data-page="reem-items"]) .order-metric {
     border-radius:17px;box-shadow:var(--frost-shadow);

@@ -27,7 +27,7 @@
  html[data-theme] .workspace[data-page="private-clients"] :is(.private-directory,.private-detail,.private-daily-panel),
  html[data-theme] .workspace[data-page="debts"] :is(.debt-directory,.debt-details,.debt-daily-panel),
  html[data-theme] .workspace[data-page="cafeteria-payments"] :is(.cpay-card,.cpay-form),
- html[data-theme] .workspace[data-page="consignment"] :is(.inv-editor,.inv-table-panel),
+ html[data-theme] .workspace:is([data-page="consignment"],[data-page="cafeteria-products"]) :is(.inv-editor,.inv-table-panel),
  html[data-theme] .workspace[data-page="tournament"] :is(.tm-browser-card,.tm-workspace-panel),
  html[data-theme] .workspace[data-page] :is(.order-metric,.ob-mobile-card) {box-shadow:none;border-radius:14px}
  html[data-theme] .workspace[data-page="cafeteria-payments"] .cpay-amounts>div {box-shadow:none}
