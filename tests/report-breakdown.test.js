@@ -90,7 +90,7 @@ test('reports page: new views first, summary views skip the ledger download, SQL
  assert.match(app,/reports:'overview'/);
  assert.match(app,/const insightFetch=ledger\?clubInsights\.loadReport/);
  assert.match(app,/REPORT_LEDGER_VIEWS=new Set\(\['finances','analytics','compare'\]\)/);
- const sql=read('supabase/migrations/20261221130000_report_period_breakdown.sql');
+ const sql=read('supabase/migrations/20261221140000_report_period_breakdown.sql');
  assert.match(sql,/staff_has_permission\('reports_view'\)[\s\S]*cafeteria-finances_view[\s\S]*private-clients_view/);
  assert.match(sql,/p_end-p_start>366/);
  assert.match(sql,/security definer set search_path=''/);
