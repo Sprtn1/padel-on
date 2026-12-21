@@ -43,7 +43,7 @@ test('standalone reports group Whish payments in every period mode; comparisons 
   const ledger=whishTransactionSection(t);
   const wallet=section('whish','Whish wallet',[col('Movement'),col('Amount','usd')],[['Deposits',12.5],['Withdrawals',4],['Net movement',8.5]]);
   const single={...sample,mode,sections:[wallet,ledger]};
-  const csv=reportCSV(single);assert.match(csv,/Court <A>/);assert.match(csv,/"Deposit \(USD\)","12.5","USD"/);assert.doesNotMatch(csv,/Transfer|2026-11-02/);assert.deepEqual(ledger.rows,[['Court <A>',2,12.5,null],['Withdrawal',1,null,4]]);
+  const csv=reportCSV(single);assert.match(csv,/Court <A>/);assert.match(csv,/"Amount \(USD\)","12.5","USD"/);assert.match(csv,/"Direction","Money in"/);assert.doesNotMatch(csv,/Transfer|2026-11-02|Not available/);assert.deepEqual(ledger.rows,[['Court <A>','Money in',2,12.5],['Withdrawal','Money out',1,4]]);
   const files=unzipStored(new Uint8Array(await reportXLSX(single).arrayBuffer()));assert.match(files['xl/workbook.xml'],/Whish payment summary/);assert.match(files['xl/worksheets/sheet2.xml'],/Court &lt;A&gt;/);
   const metadata={...sample,mode,comparison:{start:t.start,end:t.end}};
   const overview=comparisonSection([{label:'Whish deposits',kind:'money',primary:2000,comparison:1250}],'Selected','Compared');

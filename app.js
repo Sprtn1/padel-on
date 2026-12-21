@@ -1264,14 +1264,16 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
  const {section:S,col:C,usd:U}=reportExportModule;
  const [start,end]=reportRange(compare),period=reportPeriodValue(compare),m=compare?reportCompareMetrics():reportMetrics(),t=(compare?compareClubInsights:clubInsights).reportTotals(start,end),weekly=state.reportMode==='week',monthly=state.reportMode==='month';
  if(!m||!t)throw Error('Report period data unavailable.');
+ const breakdown=reportBreakdown.summary(start,end);
+ if(!breakdown)throw Error('Income report data unavailable. Wait for it to load, then export again.');
  const label=(x)=>String(x).replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
  const metrics=(id,title,items,note='')=>S(id,title,[C('Metric','text',2.7),C('Value','number',1),C('Unit','text',.8)],items,note);
  const sections=[
-  metrics('summary','Executive summary',[
+  metrics('summary','Cash desk and team summary',[
    ['Recorded income',U(t.recordedIncome),'USD'],['Expenses',U(t.expenses),'USD'],['Court booking amounts (included in income)',U(t.courtRevenue),'USD'],['Private receipts included in income',U(t.privatePayments),'USD'],['Cash generated (counted days)',U(t.generated),'USD'],['Goods Sold (counted days)',U(t.goodsSold),'USD'],['Days with closing count',t.countedDays,'days'],['Active days missing closing count',t.missingCashDays,'days'],['Team matches',m.validMatches.length,'matches'],['Logged benefit uses',m.games.length,'uses'],['Free entries',m.free,'uses'],['Half-price entries',m.half,'uses'],['Other-player games',m.special,'games'],...(weekly?[['Weekly used including opening balances',m.weekUsed,'uses']]:[])],
    'Recorded income is not profit. Cash generated and Goods Sold exclude days without a closing cash count. Whish is separate.'),
-  S('daily','Daily cash breakdown',[C('Date','date',1.1),C('Recorded income (USD)','usd',1),C('Expenses (USD)','usd',1),C('Generated (USD)','usd',1),C('Goods Sold (USD)','usd',1),C('Closing status','text',1)],t.days.map(d=>[d.date,U(d.income),U(d.expenses),U(d.generated),U(d.goodsSold),d.status]),'Blank numeric cells indicate missing closing counts, not zero.'),
-  S('categories','Income and expenses',[C('Category','text',2.1),C('Type','text',1),C('Total (USD)','usd',1)],t.categories.map(([name,cents])=>[label(name),clubInsightsModule.CASH_EXPENSE_IDS.has(name)?'Expense':'Income',U(cents)]),'Category totals exclude separate private ledger receipts included in recorded income.'),
+  S('daily','Cash desk by day',[C('Date','date',1.1),C('Recorded income (USD)','usd',1),C('Expenses (USD)','usd',1),C('Generated (USD)','usd',1),C('Goods Sold (USD)','usd',1),C('Closing status','text',1)],t.days.map(d=>[d.date,U(d.income),U(d.expenses),U(d.generated),U(d.goodsSold),d.status]),'Blank numeric cells indicate missing closing counts, not zero.'),
+  S('categories','Cashbook categories',[C('Category','text',2.1),C('Type','text',1),C('Total (USD)','usd',1)],t.categories.map(([name,cents])=>[label(name),clubInsightsModule.CASH_EXPENSE_IDS.has(name)?'Expense':'Income',U(cents)]),'Category totals exclude separate private ledger receipts included in recorded income.'),
   S('whish','Whish wallet',[C('Movement','text',2),C('Amount (USD)','usd',1)],[['Deposits',U(t.whishDeposits)],['Withdrawals',U(t.whishWithdrawals)],['Net movement',U(t.whishNet)]],'Electronic wallet movements are not physical cash receipts.'),
   reportExportModule.whishTransactionSection(t),
   reportExportModule.accountPaymentSection(reportAccountChannels(start,end)),
@@ -1296,7 +1298,9 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
   if(includeAccounts)sections.push(S('accounts','Current account balances',[C('Balance','text',2.5),C('Amount (USD)','usd',1)],[['Private coaching outstanding',U(b.privateOwed)],['Cafeteria outstanding',U(b.cafeteriaOwed)],['Private prepaid credit',U(b.privateCredit)],['Cafeteria prepaid credit',U(b.cafeteriaCredit)]],'Live snapshot as of generation time; not historical month-end balances.'));
   sections.push(S('matchmaking','Matchmaking',[C('Matchmaker','text',1.5),C('Games','number',.7),C('Revenue (USD)','usd',1),C('Commission rule','text',1.2),C('Commission (USD)','usd',1),C('Settlement','text',1)], [...m.breakdown.map(x=>[x.person.name,x.games,U(x.total),commissionPeriodLabel(x.rows),U(x.fee),commissionSettlement(period,x.person).status]),['Total',m.monthFinance.games,U(m.monthFinance.total),'',U(m.monthFinance.fee),'']],'Revenue includes court-linked values; do not add it to cashbook income.'));
  }
- return sections;
+ // Overview first (same order as the report tabs), then the supporting detail.
+ return [...reportBreakdownModule.breakdownSections(breakdown,reportExportModule),
+  ...sections.map(x=>({...x,group:x.group||'Supporting details'}))];
 }
 function reportDocument(comparisonOnly=false){
  if(!completeReportAccess()||!staffPermission('reports_export'))throw Error('Report export is not permitted for this account.');
@@ -1312,7 +1316,7 @@ function reportDocument(comparisonOnly=false){
   const overview=reportExportModule.comparisonSection(reportComparisonRows(),reportPeriodTitle(false),reportPeriodTitle(true));
   const sections=reportExportModule.fullComparisonSections(primary,compared,overview,metadata);
   const {section:S,col:C}=reportExportModule;
-  sections.splice(1,0,S('relative-changes','Percentage changes',[C('Metric','text',2.5),C('Change (%)','number',1)],reportComparisonRows().map(r=>{const v=reportAnalyticsModule.relativeChange(r.primary,r.comparison);return [r.label,v===null?null:Math.round(v*10)/10];}),'Selected minus compared divided by compared. Blank if comparison is zero or negative; current periods may be incomplete.'));
+  sections.splice(1,0,{group:'Comparison',...S('relative-changes','Percentage changes',[C('Metric','text',2.5),C('Change (%)','number',1)],reportComparisonRows().map(r=>{const v=reportAnalyticsModule.relativeChange(r.primary,r.comparison);return [r.label,v===null?null:Math.round(v*10)/10];}),'Selected minus compared divided by compared. Blank if comparison is zero or negative; current periods may be incomplete.')});
   return {...metadata,sections};
  }
  return {...metadata,sections:primary};
@@ -2302,7 +2306,7 @@ function privateClientModal(type,m){
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
  case 'report-export':{
   const doc=reportDocument(Boolean(m.comparisonOnly));title=m.comparisonOnly?'Export full comparison':'Generate report';subtitle=doc.start+' to '+doc.end+(doc.comparison?' vs '+doc.comparison.start+' to '+doc.comparison.end:'')+' · Beirut time';
-  content='<div class="po-report-export"><p>Choose a file format and the sections to include. All files are generated from the same verified report data.</p><fieldset><legend>File format</legend><div class="po-export-formats">'+[['pdf','PDF','Branded, paginated management report'],['xlsx','Excel','Formatted worksheets and filters'],['csv','CSV','Structured UTF-8 data for analysis']].map(([id,label,detail])=>'<label><input type="radio" name="report-format" value="'+id+'" '+(id==='pdf'?'checked':'')+'><strong>'+label+'</strong><small>'+detail+'</small></label>').join('')+'</div></fieldset><fieldset><legend>Included sections</legend><div class="po-export-sections">'+doc.sections.map(s=>'<label><input type="checkbox" name="report-section" value="'+esc(s.id)+'" checked><span>'+esc(s.title)+'</span><small>'+s.rows.length+' rows</small></label>').join('')+'</div></fieldset><div class="modal-actions">'+btn('Cancel','close-modal','btn-light')+btn('Generate file','report-export-generate','btn-primary')+'</div></div>';break;
+  content='<div class="po-report-export"><p>Choose a file format and the sections to include. All files are generated from the same verified report data.</p><fieldset><legend>File format</legend><div class="po-export-formats">'+[['pdf','PDF','Branded, paginated management report'],['xlsx','Excel','Formatted worksheets and filters'],['csv','CSV','Structured UTF-8 data for analysis']].map(([id,label,detail])=>'<label><input type="radio" name="report-format" value="'+id+'" '+(id==='pdf'?'checked':'')+'><strong>'+label+'</strong><small>'+detail+'</small></label>').join('')+'</div></fieldset><fieldset><legend>Included sections</legend><div class="po-export-sections">'+doc.sections.map(s=>'<label><input type="checkbox" name="report-section" value="'+esc(s.id)+'" '+(s.rows.length?'checked':'')+'><span>'+esc(s.title)+'</span><small>'+(s.rows.length?s.rows.length+' rows':'Empty')+'</small></label>').join('')+'</div></fieldset><div class="modal-actions">'+btn('Cancel','close-modal','btn-light')+btn('Generate file','report-export-generate','btn-primary')+'</div></div>';break;
  }
  case 'admin-account-manage':{
   if(state.staff?.role!=='admin')throw Error('Administrators only.');
@@ -3434,6 +3438,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'report-comparison-export':case 'report-export-open':{
   const comparisonOnly=act==='report-comparison-export';
   if(!staffPermission('reports_export'))throw Error('Report export is not permitted for this account.');
+  {
+   // The report file opens with the income summary, for both periods when comparing.
+   const ranges=[reportRange(),...(state.reportCompare?[reportRange(true)]:[])].filter(([a,b])=>!reportBreakdown.summary(a,b));
+   if(ranges.length){target.disabled=true;try{await Promise.all(ranges.map(([a,b])=>reportBreakdown.fetchSummary(a,b)));}finally{if(target.isConnected)target.disabled=false;}}
+   if(state.tab!=='reports')break;
+  }
   if(!comparisonOnly&&!reportExportReady()){
    // Summary views do not download ledger rows until an export needs them.
    const [start,end]=reportRange();reportLedgerWanted=true;target.disabled=true;
