@@ -660,7 +660,29 @@ html[data-theme="dark"] .cafe-paid-by,html[data-theme="dark"] .cafe-paid-by labe
 .whish-table .whish-action-col,.whish-table td:last-child:has(.cafe-remove){width:72px;text-align:center}
 .whish-table td:last-child:has(.cafe-remove){font-weight:normal}
 .whish-table td:last-child:has(.cafe-remove) .cafe-remove{margin:0 auto}
-@media(max-width:560px){.whish-balance-grid{grid-template-columns:1fr}.whish-balance-card,.whish-day-card{padding:16px}}
+.whish-balance-grid:has(.whish-check-card){grid-template-columns:repeat(3,minmax(0,1fr))}
+.whish-check-card{padding:18px 20px;display:grid;align-content:start;gap:8px;min-width:0}
+.whish-check-card>label{font-size:11px;font-weight:800;color:#658274}
+.whish-check-card input{height:38px;padding:8px 10px;border:1px solid #dfe9e1;border-radius:9px;font-size:16px;color:#254438;background:#fff;min-width:0;width:100%}
+.whish-check-card small{font-size:11px;color:#7d9485;line-height:1.5}
+.whish-check-card .whish-check-ok{color:#137d51;font-weight:700}
+.cafe-attention{padding:14px 16px;margin-bottom:14px}
+.cafe-attention>summary{display:grid;gap:3px;cursor:pointer;list-style:none}
+.cafe-attention>summary::-webkit-details-marker{display:none}
+.cafe-attention>summary strong{font:800 13px Manrope,sans-serif;color:#203c30}
+.cafe-attention>summary small,.cafe-attention-empty{font-size:11px;color:#6a8675;margin:0}
+.cafe-attention-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px;max-height:320px;overflow:auto}
+.cafe-attention-row{display:grid;grid-template-columns:minmax(88px,auto) minmax(0,1fr) minmax(0,auto) auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid #edf2ed;border-radius:10px;background:#f6faf7;font-size:12px}
+.cafe-attention-row.is-current{border-color:#19a269}
+.cafe-attention-day{font-weight:800;color:#203c30;font-variant-numeric:tabular-nums}
+.cafe-attention-status{justify-self:start;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700;background:#fff4dd;color:#8a5a00}
+.cafe-attention-status.is-reopened{background:#fde8e3;color:#a3402b}
+.cafe-attention-status.is-not_closed{background:#eef1f4;color:#4a5866}
+.cafe-attention-cash{color:#526c5e;font-variant-numeric:tabular-nums}
+.cafe-attention-row .btn{min-height:32px}
+@media(max-width:560px){.cafe-attention-row{grid-template-columns:1fr auto;}.cafe-attention-cash{grid-column:1}.cafe-attention-row .btn{grid-row:1/span 3;grid-column:2}}
+@media(max-width:900px){.whish-balance-grid:has(.whish-check-card){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.whish-balance-grid,.whish-balance-grid:has(.whish-check-card){grid-template-columns:1fr}.whish-check-card{padding:16px}.whish-balance-card,.whish-day-card{padding:16px}}
 
 /* Private receipts route to cash or Whish without changing client balances. */
 .cafe-payment-channel-cell{min-width:78px}

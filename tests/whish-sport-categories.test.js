@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {prepareArabicDailySheet} from '../lib/arabic-daily-pdf.js';
-import {createCafeteriaFinances,WHISH_DESCRIPTION_PRESETS,whishSummary} from '../lib/cafeteria-finances.js';
+import {createCafeteriaFinances as createCafeteriaFinancesReal,WHISH_DESCRIPTION_PRESETS,whishSummary} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 
 const day='2026-11-13';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');

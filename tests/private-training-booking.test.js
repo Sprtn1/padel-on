@@ -94,7 +94,7 @@ test('Private client page shows upcoming bookings, but only a completed session 
 
 
 test('Closing a day with a Whish court split no longer falsely reports negative Goods Sold',async()=>{
- const {createCafeteriaFinances}=await import('../lib/cafeteria-finances.js');
+ const {createCafeteriaFinances:createReal}=await import('../lib/cafeteria-finances.js');const {mockWhishBalances}=await import('./whish-balance-mock.js');const createCafeteriaFinances=options=>createReal(mockWhishBalances(options));
  const day='2026-11-12',calls=[];
  const entries=[
   {id:'court-booking',category:'padel_courts',amount_cents:35500,entry_date:day},

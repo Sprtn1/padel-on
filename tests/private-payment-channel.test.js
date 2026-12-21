@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createCafeteriaFinances,cafePrivatePayments,cafePrivatePaymentsTotal,cafeReconciliation} from '../lib/cafeteria-finances.js';
+import {createCafeteriaFinances as createCafeteriaFinancesReal,cafePrivatePayments,cafePrivatePaymentsTotal,cafeReconciliation} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 import {prepareArabicDailySheet} from '../lib/arabic-daily-pdf.js';
 
 test('Private receipts can be assigned to Whish without inflating the physical cashbook',()=>{

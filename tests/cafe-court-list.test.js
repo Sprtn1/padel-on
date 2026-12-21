@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCafeteriaFinances,cafeCourtListEntries,cafeCourtBookingTotal,cafeTotals} from '../lib/cafeteria-finances.js';
+import {createCafeteriaFinances as createCafeteriaFinancesReal,cafeCourtListEntries,cafeCourtBookingTotal,cafeTotals} from '../lib/cafeteria-finances.js';
+import {mockWhishBalances} from './whish-balance-mock.js';
+const createCafeteriaFinances=options=>createCafeteriaFinancesReal(mockWhishBalances(options));
 
 const booked=(id,sport,other={})=>({
  id,business_date:'2026-11-12',sport,booking_type:'reservation',status:'confirmed',
