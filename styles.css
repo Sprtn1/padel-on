@@ -680,6 +680,9 @@ html[data-theme="dark"] .cafe-paid-by,html[data-theme="dark"] .cafe-paid-by labe
 .cafe-attention-status.is-not_closed{background:#eef1f4;color:#4a5866}
 .cafe-attention-cash{color:#526c5e;font-variant-numeric:tabular-nums}
 .cafe-attention-row .btn{min-height:32px}
+.cafe-attention-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+.cafe-attention-actions .btn{min-height:36px}
+.cafe-attention-actions small,.cafe-attention-progress{font-size:11px;color:#6a8675;margin:12px 0 0}
 @media(max-width:560px){.cafe-attention-row{grid-template-columns:1fr auto;}.cafe-attention-cash{grid-column:1}.cafe-attention-row .btn{grid-row:1/span 3;grid-column:2}}
 @media(max-width:900px){.whish-balance-grid:has(.whish-check-card){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.whish-balance-grid,.whish-balance-grid:has(.whish-check-card){grid-template-columns:1fr}.whish-check-card{padding:16px}.whish-balance-card,.whish-day-card{padding:16px}}
