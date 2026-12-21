@@ -3775,6 +3775,7 @@ document.addEventListener('input',e=>{
    focusPosField(id,caret);
    return;
   }
+  if(e.target.id==='products-cost'&&state.tab==='cafeteria-products'&&state.staff){cafeteriaProducts.costTyped(e.target);return;}
   if(e.target.id==='products-search'&&state.tab==='cafeteria-products'&&state.staff){
    const cursor=e.target.selectionStart;
    cafeteriaProducts.setSearch(e.target.value);

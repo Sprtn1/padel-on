@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {posMoneyCents,lbpAmount,formatLbp,formatUsd,normalizeBarcode,addBarcode,productFormValues,parseCatalog,filterProducts,findByBarcode,createCafeteriaProducts} from '../lib/cafeteria-products.js';
+import {posMoneyCents,lbpAmount,formatLbp,formatUsd,normalizeBarcode,addBarcode,productFormValues,parseCatalog,filterProducts,findByBarcode,createCafeteriaProducts,suggestedPrice,LBP_ROUNDING} from '../lib/cafeteria-products.js';
 import {canAccessTab,PAGE_HASHES} from '../lib/hash-routing.js';
 import {NAV_SECTIONS,renderNavigation} from '../lib/navigation.js';
 import {staffRefreshFeedIndexes} from '../lib/refresh-policy.js';
@@ -42,7 +42,7 @@ test('barcodes are trimmed, validated, deduplicated and capped',()=>{
 
 test('product form values are cleaned before saving',()=>{
  const v=productFormValues({name:'  Kinder   Bueno ',category:' Chocolate ',price:'1.75',quick_tap:'on'},['8000500037560']);
- assert.deepEqual(v,{name:'Kinder Bueno',category:'Chocolate',price_cents:175,quick_tap:true,barcodes:['8000500037560']});
+ assert.deepEqual(v,{name:'Kinder Bueno',category:'Chocolate',price_cents:175,cost_cents:null,quick_tap:true,barcodes:['8000500037560']});
  assert.equal(productFormValues({name:'Water',category:'Drinks',price:'1'}).quick_tap,false);
  assert.throws(()=>productFormValues({name:'',category:'Drinks',price:'1'}),/Product name/);
  assert.throws(()=>productFormValues({name:'x'.repeat(121),category:'Drinks',price:'1'}),/Product name/);
@@ -121,7 +121,7 @@ test('saving a new product sends one RPC with cents, barcodes and no expected ti
  input.value='';
  await h.store.submit(form);
  const save=h.calls.find(c=>c[0]==='cafeteria_product_save');
- assert.deepEqual(save[1],{p_id:id,p_name:'Gong Rice Cake',p_category:'Snacks',p_price_cents:125,p_quick_tap:false,p_barcodes:['5281234000011'],p_expected_updated_at:null});
+ assert.deepEqual(save[1],{p_id:id,p_name:'Gong Rice Cake',p_category:'Snacks',p_price_cents:125,p_cost_cents:null,p_quick_tap:false,p_barcodes:['5281234000011'],p_expected_updated_at:null});
  assert.equal(h.store.getState().form,null);
 });
 
@@ -150,8 +150,9 @@ test('the exchange rate form validates and saves through one RPC',async()=>{
  await h.store.load();
  const bad=fakeForm({lbp_rate:'500',lbp_round_to:'5000'},{productsSave:'rate'}).form;
  await assert.rejects(()=>h.store.submit(bad),/between 1,000/);
- await h.store.submit(fakeForm({lbp_rate:'89,500',lbp_round_to:'1000'},{productsSave:'rate'}).form);
- assert.deepEqual(h.calls.find(c=>c[0]==='cafeteria_pos_set_rate')[1],{p_lbp_rate:89500,p_lbp_round_to:1000});
+ await assert.rejects(()=>h.store.submit(fakeForm({lbp_rate:'90000',lbp_round_to:'50000',member_pct:'0'},{productsSave:'rate'}).form),/1 to 100/);
+ await h.store.submit(fakeForm({lbp_rate:'89,500',lbp_round_to:'50000',member_pct:'80'},{productsSave:'rate'}).form);
+ assert.deepEqual(h.calls.find(c=>c[0]==='cafeteria_pos_set_rate')[1],{p_lbp_rate:89500,p_lbp_round_to:50000,p_member_pct:80});
 });
 
 test('the Products page is admin-only in routing and navigation',()=>{
@@ -181,4 +182,25 @@ test('migration enforces admin-only writes, staff read access and one signal tab
  assert.equal((sql.match(/notify_staff_data_change/g)||[]).length,1);
  assert.match(sql,/lbp_rate integer not null default 90000/);
  assert.match(sql,/price_cents bigint not null check \(price_cents between 1 and 10000000\)/);
+});
+
+test('cost is optional, 1.5 × cost is suggested, and the admin keeps the final price',async()=>{
+ assert.equal(suggestedPrice(100),150);
+ assert.equal(suggestedPrice(117),176);
+ assert.equal(suggestedPrice(null),null);
+ assert.equal(productFormValues({name:'Water',category:'Drinks',price:'0.75',cost:'0.40'}).cost_cents,40);
+ assert.throws(()=>productFormValues({name:'Water',category:'Drinks',price:'0.75',cost:'abc'}),/cost/);
+ assert.equal(lbpAmount(281,90000,50000),250000);
+ assert.ok(LBP_ROUNDING.some(([v])=>v===50000));
+ const h=harness({rpc:(name)=>name==='cafeteria_pos_catalog'?payload:{}});
+ await h.store.load();
+ await h.store.action({dataset:{productsAction:'new'}});
+ const {form}=fakeForm({name:'Chips',category:'Snacks',cost:'1.00',price:'',quick_tap:''},{productsSave:'product',id:h.store.getState().form.id});
+ await h.store.action({dataset:{productsAction:'use-suggested'},closest:()=>form});
+ assert.equal(h.store.getState().form.draft.price,'1.50');
+ assert.match(h.store.page(),/Suggested price[\s\S]*\$1\.50/);
+ const save=fakeForm({name:'Chips',category:'Snacks',cost:'1.00',price:'1.75',quick_tap:''},{productsSave:'product',id:h.store.getState().form.id}).form;
+ await h.store.submit(save);
+ const call=h.calls.find(c=>c[0]==='cafeteria_product_save')[1];
+ assert.equal(call.p_cost_cents,100);assert.equal(call.p_price_cents,175);
 });
