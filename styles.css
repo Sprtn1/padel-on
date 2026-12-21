@@ -548,6 +548,13 @@
 .cafe-input-label input:focus,.cafe-input-label select:focus,.cafe-date-actions input:focus{border-color:#19a269;outline:2px solid #dcf5e4}
 .cafe-fixed-rate{display:grid;gap:5px;color:#6a8675;font-size:10px;padding-bottom:8px}
 .cafe-fixed-rate strong{font-size:12px;color:#254938}
+.cafe-paid-by{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;border:0;margin:0;padding:0 0 8px;flex:1 1 100%;color:#526c5e;font-size:11px;font-weight:700}
+.cafe-paid-by legend{float:left;margin-right:4px;padding:0}
+.cafe-paid-by label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-weight:700;color:#254438;cursor:pointer}
+.cafe-paid-by input{width:18px;height:18px;margin:0;accent-color:#19a269}
+.cafe-category-whish{margin:-6px 0 12px;color:#526c5e;font-size:11px}
+.cafe-category-whish b{color:#14865a}
+html[data-theme="dark"] .cafe-paid-by,html[data-theme="dark"] .cafe-paid-by label,html[data-theme="dark"] .cafe-category-whish{color:#d7e5dc}
 .cafe-entry-form>.btn{min-height:34px;white-space:normal}
 .cafe-entry-form>.btn svg{height:15px;width:15px}
 .cafe-new-marks{display:flex;gap:7px;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;font-size:11px;color:#728679}
