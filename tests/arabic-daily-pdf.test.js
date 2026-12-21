@@ -349,8 +349,10 @@ test('Whish overflowing groups remain in prepared data and render on a continuat
   const {pages}=makeArabicDailySheetPdf(sheetInput);
   assert.equal(pages,2);
   assert.ok(labels.some(v=>v.startsWith('تابع القيد:')));
+  // Overflow continues as Whish boxes (not flat cash lines) on the extra page.
+  assert.ok(labels.includes('تابع دخول صندوق وش'));
   for(const row of [...sheet.whishIn.slice(5),...sheet.whishOut.slice(4)])
-   assert.ok(labels.some(v=>v.endsWith(' - '+row.name)), 'Overflow group must be printed: '+row.name);
+   assert.ok(labels.includes(row.name), 'Overflow group must be printed: '+row.name);
   assert.ok(!labels.some(v=>v==='تفاصيل القيود النقدية'));
   assert.ok(!labels.some(v=>v==='تفاصيل صندوق وش'));
  }finally{globalThis.document=prev}
@@ -698,4 +700,41 @@ test('Whish accounting marks match the reference on totals, every row and balanc
    ]);
   }
  }finally{globalThis.document=previous;}
+});
+
+test('main page keeps every blank printed line; every table continues as the same table on new pages',async()=>{
+ const {paginateColumn}=await import('../lib/arabic-daily-pdf.js');
+ const prev=globalThis.document;
+ const pages=[];let current=null;
+ const ctx={save(){},restore(){},scale(){},fillRect(){},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fillText(v){current.push(String(v));}};
+ try{
+  globalThis.document={createElement:()=>{current=[];pages.push(current);return {getContext:()=>ctx,toDataURL:()=>'data:image/jpeg;base64,/9j/2Q==',width:1346,height:1742};}};
+  makeArabicDailySheetPdf(sample());
+  const mainLabels=[...pages[0]];
+  pages.length=0;
+  const x=sample();
+  for(let i=0;i<40;i++)x.rows.push({entry_date:DAY,category:'other_income',name:'Extra '+i,amount_cents:100});
+  for(let i=0;i<30;i++)x.rows.push({entry_date:DAY,category:'other_expense',name:'Spend '+i,amount_cents:100});
+  for(let i=0;i<20;i++)x.privateSessions.push({...x.privateSessions[0],id:'s'+i,clientName:'Trainee '+i,clientCode:'T'+i,sessionFeeCents:2000});
+  for(let i=0;i<40;i++)x.whishRows.push({entry_date:DAY,entry_type:'deposit',name:'Client '+i,amount_cents:100+i});
+  for(let i=0;i<10;i++)x.whishRows.push({entry_date:DAY,entry_type:'withdrawal',name:'Payout '+i,amount_cents:50+i});
+  const {pages:count,sheet}=makeArabicDailySheetPdf(x);
+  assert.equal(count,pages.length);
+  // Every fixed label of the normal main page is still printed (no blank line removed).
+  for(const label of mainLabels.filter(v=>!/^[\d.,\s-]+$/.test(v)))assert.ok(pages[0].includes(label),'Main page lost: '+label);
+  const rest=pages.slice(1).flat();
+  for(const title of ['تابع مبيعات في الصندوق','تابع شراء من الصندوق','تابع ساعات تدريب','تابع دخول صندوق وش','تابع خروج صندوق وش'])
+   assert.ok(rest.includes(title),'Missing continued table '+title);
+  const all=pages.flat();
+  for(const r of sheet.overflowIncome)assert.ok(rest.includes(r[0]),'Missing income '+r[0]);
+  for(const r of sheet.overflowExpenses)assert.ok(rest.includes(r[0]),'Missing expense '+r[0]);
+  for(const r of sheet.overflowTraining)assert.ok(rest.includes(r.clientName),'Missing training '+r.clientName);
+  for(const r of [...sheet.whishIn.slice(5),...sheet.whishOut.slice(4)])assert.ok(rest.includes(r.name),'Missing Whish '+r.name);
+  for(let i=0;i<40;i++)assert.ok(all.includes('Extra '+i));
+  // Pagination never overflows the page and never drops a row.
+  const sections=[{title:'A',rows:Array.from({length:70},(_,i)=>i)},{title:'B',rows:Array.from({length:5},(_,i)=>i)}];
+  const split=paginateColumn(sections);
+  assert.equal(split.flat().reduce((n,p)=>n+p.rows.length,0),75);
+  for(const page of split)for(const part of page)assert.ok(part.y+29+part.rows.length*23<=770);
+ }finally{globalThis.document=prev;}
 });
