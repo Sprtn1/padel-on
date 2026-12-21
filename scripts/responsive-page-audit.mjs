@@ -40,6 +40,7 @@ try{
   if(url.pathname.includes('/auth/v1/token'))body={access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user:{id:uid,email:'audit@example.invalid'}};
   else if(url.pathname==='/rest/v1/rpc/staff_login_status')body='active';
   else if(url.pathname==='/rest/v1/rpc/list_staff_activity_feed')body=[{id:'log-demo',happened_at:day+'T10:00:00Z',actor_name:'Example Staff Member',kind:'create',area:'Cafeteria Debts',summary:'Recorded a debt of $5.00 for Example Customer with a long account name',detail:'Via Cash'}];
+  else if(url.pathname==='/rest/v1/rpc/whish_wallet_balances')body={opening_cents:60,current_cents:60,through_day_cents:60};
   else if(url.pathname.startsWith('/rest/v1/rpc/'))body=[];
   else if(url.pathname.startsWith('/rest/v1/'))body=rows[url.pathname.split('/').at(-1)]||[];
   return route.fulfill({status:200,headers,body:JSON.stringify(body)});

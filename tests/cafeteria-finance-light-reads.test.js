@@ -103,3 +103,13 @@ test('migration adds read-only, caller-permission summaries and the client treat
  const api=readFileSync(new URL('../lib/api.js',import.meta.url),'utf8');
  assert.match(api,/'whish_wallet_balances','cafeteria_days_needing_attention'/);
 });
+
+test('a missing Whish balance keeps the cash ledger usable and blocks only the PDF',async()=>{
+ const h=harness({admin:false,balances:[]});
+ await h.page.load();
+ const html=h.page.page();
+ assert.match(html,/Unavailable/);
+ assert.match(html,/data-action="cafe-export-arabic-pdf" disabled/);
+ assert.match(html,/Goods Sold/);
+ await assert.rejects(h.page.action({dataset:{action:'cafe-export-arabic-pdf'}}),/Whish balance could not be loaded/);
+});
