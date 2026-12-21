@@ -250,7 +250,7 @@ const consignmentInventory=lazyWorkspace('consignment','Consignment Inventory',(
  rerender:()=>{if(state.tab==='consignment'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
 }));
 // Admin-only price list for barcode selling. One catalog RPC on entry; no background reads.
-const cafeteriaProducts=lazyWorkspace('cafeteria-products','Cafeteria Products',()=>import(`./lib/cafeteria-products.js?v=${assetVersion}`),m=>m.createCafeteriaProducts({
+const cafeteriaProducts=lazyWorkspace('cafeteria-products','Cafeteria Products',()=>import('./lib/cafeteria-products.js'),m=>m.createCafeteriaProducts({
  api,heading,icon,toast,
  isAdmin:()=>state.staff?.role==='admin',owner:()=>api.getSession()?.user?.id,
  rerender:()=>{if(state.tab==='cafeteria-products'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
@@ -269,8 +269,20 @@ const loadSharedReminderStatus=async row=>{
  const rows=await api.listAll('manual_whatsapp_reminder_confirmations','reservation_id=eq.'+encodeURIComponent(row.id),{select:'booking_revision,confirmed_at,confirmed_business_date,confirmed_start_time,confirmed_sport,confirmed_customer_name',cache:false});
  return rows[0]||null;
 };
+// Sell tab (barcode checkout) inside Cafeteria Finances; its code loads only when used.
+const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/cafeteria-pos.js?v=${assetVersion}`),m=>m.createCafeteriaPos({
+ api,toast,owner:()=>api.getSession()?.user?.id,
+ canSell:()=>staffPermission('cafeteria-finances_add'),
+ canDebt:()=>staffPermission('debts_view')&&staffPermission('debts_add'),
+ rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
+}));
+function focusPosField(id,caret=null){
+ const field=document.getElementById(id);if(!field)return;
+ field.focus({preventScroll:true});
+ if(caret!==null&&typeof field.setSelectionRange==='function'){try{field.setSelectionRange(caret,caret)}catch{}}
+}
 const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
- api,heading,icon,amount,today,addDays,
+ api,heading,icon,amount,today,addDays,pos:cafeteriaPos,sellAllowed:()=>staffPermission('cafeteria-finances_add'),
  rerender:()=>{if(['cafeteria-finances','court-timetable'].includes(state.tab)&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
  toast,isAdmin:()=>state.staff?.role==='admin',
  canVoid:()=>['admin','staff'].includes(state.staff?.role),
@@ -349,7 +361,7 @@ async function autoSignOut(){
  idleLogoutStarted=true;
  clearStaffActivity();
  state.staff=null;
- reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();cafeteriaPos.reset();shiftHandover.reset();clubInsights.reset();compareClubInsights.reset();
  state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';routeInitialized=false;
  // api.signOut clears the local authentication token before contacting Supabase.
  const remoteLogout=api.signOut();
@@ -481,7 +493,7 @@ async function navigateToTab(tab){
  if(tab==='consignment')await consignmentInventory.load();
  if(tab==='cafeteria-products')await cafeteriaProducts.load();
  if(tab==='private-clients')await loadPrivateClients();
- if(tab==='cafeteria-finances')await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);
+ if(tab==='cafeteria-finances'){if(staffPermission('cafeteria-finances_add'))void cafeteriaPos.load();await Promise.all([cafeteriaFinances.load(true),shiftHandover.load(cafeteriaFinances.getDate())]);}
  if(tab==='court-timetable')await cafeteriaFinances.schedulerLoad(true);
  if(tab==='reminders')await remindersPage.load();
  if(tab==='cafeteria-payments')await Promise.all([cafeteriaPayments.load(),cafeteriaTodo.load()]);
@@ -2587,7 +2599,7 @@ function loadMatchmakingHistory({background=false,tables=null}={}){
 function denyStaffAccess(message){
  clearStaffActivity();state.staff=null;routeInitialized=false;state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';
  initialSharedDataReady=false;initialSharedDataError='';
- reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
+ reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();cafeteriaPos.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();
  pauseStaffSync();
  // Clear local credentials immediately; a slow logout request must not delay the alert.
  void api.signOut();
@@ -3044,6 +3056,17 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(state.tab!=='cafeteria-finances'||!state.staff)throw Error('Authorized staff only.');
    if(await shiftHandover.action({dataset:{shiftAction:act.slice(6),id},closest:selector=>target.closest(selector)}))return;
   }
+  if(act?.startsWith('pos-')){
+   if(state.tab!=='cafeteria-finances'||!state.staff)throw Error('Authorized staff only.');
+   const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind}},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
+   if(handled){
+    // Keep the scan box ready for the next item; after a sale, focus Next customer.
+    const after=document.querySelector('.pos-next')?'next':cafeteriaPos.getState()?.scanner?'scan':null;
+    if(after==='next')document.querySelector('.pos-next')?.focus({preventScroll:true});
+    else if(after==='scan'&&!['pos-pay','pos-complete'].includes(act))focusPosField('pos-scan');
+    return;
+   }
+  }
   if(act?.startsWith('products-')){
    if(state.tab!=='cafeteria-products'||state.staff?.role!=='admin')throw Error('Administrator access required.');
    if(await cafeteriaProducts.action({dataset:{productsAction:act.slice(9),id,code:target.dataset.code},closest:selector=>target.closest(selector)}))return;
@@ -3497,7 +3520,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'prev-month':state.month=shiftMonth(state.month,-1);render();break;
  case 'next-month':if(state.month<monthKey(today())){state.month=shiftMonth(state.month,1);render()}break;
  case 'export-finance':exportFinance();break;
- case 'signout':{topDays.reset();courtHeatmap.reset();mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
+ case 'signout':{topDays.reset();courtHeatmap.reset();mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');clearStaffActivity();pauseStaffSync();const logout=api.signOut();state.staff=null;routeInitialized=false;reminderTemplateStore.reset();reminderNameMemory.reset();reminderEditor=null;reminderEditorBusy=false;remindersPage.reset();debtReminder.reset();privateBalanceStore.reset();cafeteriaFinances.reset();cafeteriaPayments.reset();cafeteriaTodo.reset();consignmentInventory.reset();cafeteriaProducts.reset();cafeteriaPos.reset();shiftHandover.reset();tournamentManagement.reset();clubInsights.reset();compareClubInsights.reset();state.modal=null;state.globalSearchOpen=false;state.globalSearchQuery='';renderAuth();await logout;break;}
  }}
 // Delegate events so every newly rendered interactive component works.
 document.addEventListener('click',async e=>{
@@ -3738,6 +3761,12 @@ document.addEventListener('input',e=>{
   if(caret!==null)input?.setSelectionRange(caret,caret);
   return;
  }
+  if(['pos-scan','pos-received-usd','pos-received-lbp','pos-whish'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
+   const id=e.target.id,caret=e.target.selectionStart;
+   cafeteriaPos.setField({'pos-scan':'search','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish'}[id],e.target.value);
+   focusPosField(id,caret);
+   return;
+  }
   if(e.target.id==='products-search'&&state.tab==='cafeteria-products'&&state.staff){
    const cursor=e.target.selectionStart;
    cafeteriaProducts.setSearch(e.target.value);
@@ -3910,6 +3939,9 @@ document.addEventListener('change',e=>{
  }
  if(e.target.dataset?.reemInput==='quantity' && state.tab==='reem-items' && canUseOrderLists()){reemItems.commitReemQuantity(e.target);return;}
  if(e.target.dataset?.orderInput==='quantity' && state.tab==='order-counter' && canUseOrderLists()){orderCounter.commitOrderQuantity(e.target);return;}
+ if(state.tab==='cafeteria-finances'&&state.staff&&e.target.dataset?.posQty){cafeteriaPos.setQty(e.target.dataset.posQty,e.target.value);return;}
+ if(state.tab==='cafeteria-finances'&&state.staff&&e.target.id==='pos-debt-person'){cafeteriaPos.setField('debt-person',e.target.value);return;}
+ if(state.tab==='cafeteria-finances'&&state.staff&&e.target.id==='pos-scanner-mode'){cafeteriaPos.setField('scanner',e.target.checked);if(e.target.checked)focusPosField('pos-scan');return;}
  if(e.target.id==='products-show-archived'&&state.tab==='cafeteria-products'&&state.staff){cafeteriaProducts.setShowArchived(e.target.checked);return;}
  if(e.target.id==='consign-category'&&state.tab==='consignment'&&state.staff){consignmentInventory.setCategory(e.target.value);return;}
   if(e.target.id==='consign-filter'&&state.tab==='consignment'&&state.staff){consignmentInventory.setFilter(e.target.value);return;}
@@ -3967,6 +3999,14 @@ document.addEventListener('change',e=>{
 if(e.target.id==='debt-filter'){state.debtFilter=e.target.value;render()}if(e.target.id==='private-show-archived'){state.privateShowArchived=e.target.checked;render()}if(e.target.classList?.contains('quick-seat')||(e.target.name==='played_on'&&state.modal?.type==='quick-team'))updateQuickPreview();if(e.target.name==='played_on'&&state.modal?.type==='other-game')updateOtherGamePreview();if(e.target.id==='team-sort'){state.teamSort=e.target.value;render()}if(e.target.id==='team-filter'){state.teamFilter=e.target.value;render()}if(e.target.id==='team-category'){state.teamCategoryFilter=e.target.value;render()}});
 document.addEventListener('keydown',e=>{
  // A barcode scanner types the code and presses Enter: add the barcode instead of saving the form.
+ // Scanner Enter on the Sell tab adds the item and keeps the box ready for the next one.
+ if(e.key==='Enter'&&e.target.id==='pos-scan'&&state.tab==='cafeteria-finances'){
+  e.preventDefault();
+  const value=e.target.value;
+  try{cafeteriaPos.scan(value)}catch(err){toast(err.message,true)}
+  focusPosField('pos-scan');
+  return;
+ }
  if(e.key==='Enter'&&e.target.id==='products-barcode-input'&&state.tab==='cafeteria-products'){
   e.preventDefault();
   try{cafeteriaProducts.addBarcodeFrom(e.target)}catch(err){toast(err.message,true)}
