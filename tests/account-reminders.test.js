@@ -127,3 +127,25 @@ test('migration enforces permissions server-side and stores no message text',()=
  assert.match(sql,/revoke all on function public\.confirm_account_whatsapp_reminder[^;]+from public, anon, authenticated/);
  assert.doesNotMatch(sql.replace(/--.*$/gm,''),/grant (insert|update|delete)[^;]*account_whatsapp_reminders/);
 });
+
+test('PT debt reminders list private clients owing money 14+ days after their latest session charge',async()=>{
+ const {ptDebtReminderCandidates}=await import('../lib/account-reminders.js');
+ const e=(client_id,entry_date,fee,paid=0,deposit=0,extra={})=>({client_id,entry_date,session_fee_cents:fee,paid_cents:paid,deposit_cents:deposit,voided_at:null,...extra});
+ const clients=[{id:'a',name:'Owes Old',opening_balance_cents:0},{id:'b',name:'Owes Recent',opening_balance_cents:0},{id:'c',name:'Has Credit',opening_balance_cents:10000},
+  {id:'d',name:'Opening Debt',opening_balance_cents:-3000},{id:'x',name:'Deleted',opening_balance_cents:-500,deleted_at:'2026-12-01'},{id:'v',name:'Voided Fee',opening_balance_cents:0}];
+ const entries=[e('a','2026-11-25',5000,2000),e('b','2026-12-15',5000),e('c','2026-11-01',5000),e('v','2026-11-01',5000,0,0,{voided_at:'2026-11-02'})];
+ const list=ptDebtReminderCandidates(clients,entries,[],today);
+ assert.deepEqual(list.map(c=>[c.id,c.cents,c.daysSince]),[['d',3000,null],['a',3000,25]]);
+ assert.equal(list[0].kind,'pt_debt');
+ // Uses the same debt wording and amount as cafeteria reminders.
+ assert.match(buildAccountReminder(list[1],{language:'en',name:'Owes'}),/outstanding balance of \$30\.00/);
+});
+
+test('Reminders page offers a PT Debts tab to staff who can view Private Sessions',async()=>{
+ const page=createRemindersPage({api:{getSession:()=>({access_token:'x'}),listAll:async()=>[]},today:()=>today,addDays:(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);},heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},
+  accountAllowed:k=>k!=='debt',accountSource:()=>({clients:[{id:'d',name:'Opening Debt',opening_balance_cents:-3000}],entries:[]}),accountEnsure:async()=>{}});
+ await page.load();
+ assert.match(page.page(),/data-mode="pt_debt"/);assert.doesNotMatch(page.page(),/data-mode="debt"/);
+ await page.action({dataset:{action:'reminders-mode',mode:'pt_debt'}});
+ assert.match(page.page(),/Opening Debt/);assert.match(page.page(),/Owes \$30\.00/);
+});
