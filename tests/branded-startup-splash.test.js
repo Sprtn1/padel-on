@@ -35,7 +35,9 @@ test('Splash accessibility respects reduced-motion and avoids fabricated progres
 test('Existing CSP and authenticated app bootstrap use release-versioned assets',()=>{
  const html=read('index.html');
  const bootstrap=read('bootstrap.js');
- assert.match(html,/script-src 'self';/);
+ // 'wasm-unsafe-eval' only lets the bundled camera barcode reader (WebAssembly) start; JS eval stays blocked.
+ assert.match(html,/script-src 'self' 'wasm-unsafe-eval';/);
+ assert.doesNotMatch(html,/script-src[^;]*'unsafe-eval'/);
  assert.match(html,/src="\.\/bootstrap\.js(?:\?[^"]+)?"/);
  assert.match(bootstrap,/await import\(`\.\/app\.js\?v=/);
  assert.match(bootstrap,/const v = new URL\(import\.meta\.url\)\.searchParams\.get\('v'\) \|\| Date\.now\(\)\.toString\(36\)/);
