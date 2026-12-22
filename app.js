@@ -3065,6 +3065,14 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   }
   if(act?.startsWith('pos-')){
    if(state.tab!=='cafeteria-finances'||!state.staff)throw Error('Authorized staff only.');
+   if(act==='pos-camera'){
+    const {openCameraScanner}=await import(`./lib/pos-camera.js?v=${assetVersion}`);
+    openCameraScanner({onCode:code=>{
+     try{const p=cafeteriaPos.scan(code);return p?{ok:true,text:'Added '+p.name}:{ok:false,text:'Pick "'+code+'" from the list.'};}
+     catch(err){return {ok:false,text:err.message};}
+    }});
+    return;
+   }
    const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind}},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
    if(handled){
     // Keep the scan box ready for the next item; after a sale, focus Next customer.
@@ -3076,6 +3084,14 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   }
   if(act?.startsWith('products-')){
    if(state.tab!=='cafeteria-products'||state.staff?.role!=='admin')throw Error('Administrator access required.');
+   if(act==='products-camera'){
+    const {openCameraScanner}=await import(`./lib/pos-camera.js?v=${assetVersion}`);
+    openCameraScanner({once:true,hint:'Point the camera at the product barcode.',onCode:code=>{
+     try{cafeteriaProducts.addScannedBarcode(code);return {ok:true,text:'Barcode '+code+' added'};}
+     catch(err){return {ok:false,text:err.message};}
+    }});
+    return;
+   }
    if(await cafeteriaProducts.action({dataset:{productsAction:act.slice(9),id,code:target.dataset.code,view:target.dataset.view,kind:target.dataset.kind},closest:selector=>target.closest(selector)}))return;
   }
   if(act?.startsWith('consign-')){

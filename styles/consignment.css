@@ -240,3 +240,20 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
  .pos-report-dates .btn{flex:1 1 100%}
 }
 .pos-basket .pos-price-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Phone camera barcode scanner (Sell tab and product barcodes). */
+.pos-scan-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pos-scan-row.has-camera{grid-template-columns:minmax(0,1fr) 54px}
+.pos-camera-btn{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;padding:0 10px}
+.pos-scan-row .pos-camera-btn{min-height:54px}
+.pos-barcode-row:has(.pos-camera-btn){grid-template-columns:minmax(0,1fr) auto 48px}
+.pos-camera{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:12px;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));background:#000;color:#fff}
+.pos-camera-view{position:relative;overflow:hidden;border-radius:14px;background:#111}
+.pos-camera-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pos-camera-aim{position:absolute;left:7%;right:7%;top:25%;bottom:25%;border:3px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);transition:border-color .15s}
+.pos-camera-hit .pos-camera-aim{border-color:#22c55e}
+.pos-camera-miss .pos-camera-aim{border-color:#ef4444}
+.pos-camera-status{margin:0;min-height:44px;font-size:17px;font-weight:700;text-align:center;line-height:1.3}
+.pos-camera-status[data-kind="ok"]{color:#86efac}
+.pos-camera-status[data-kind="error"]{color:#fca5a5}
+.pos-camera-done{min-height:52px;font-size:17px;width:100%;max-width:520px;justify-self:center}
