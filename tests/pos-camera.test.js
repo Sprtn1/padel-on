@@ -124,3 +124,31 @@ test('product form: existing categories are tap buttons that fill the field (iPh
  assert.equal(input.value,'Chocolate');
  assert.equal(picks[1].classList.on,true);assert.equal(picks[0].classList.on,false);
 });
+
+test('quick-tap buttons are grouped by category, A to Z',async()=>{
+ const {quickGroups}=await import('../lib/cafeteria-pos.js');
+ const g=quickGroups([{name:'Tea',category:'Coffee'},{name:'Water',category:'Drinks'},{name:'Coffee',category:'Coffee'},{name:'X',category:''}]);
+ assert.deepEqual(g.map(x=>x.category),['Coffee','Drinks','Other']);
+ assert.deepEqual(g[0].items.map(x=>x.name),['Coffee','Tea']);
+ const cat={revision:1,lbp_rate:90000,lbp_round_to:5000,products:[
+  {id:'w',name:'Water',category:'Drinks',price_cents:100,quick_tap:true,archived:false,barcodes:[]},
+  {id:'c',name:'Nescafe',category:'Coffee',price_cents:150,quick_tap:true,archived:false,barcodes:[]}]};
+ const pos=createCafeteriaPos({api:{rpc:async()=>cat,listAll:async()=>[]},toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>false,camera:()=>false,storage:memoryStorage()});
+ await pos.load();
+ const html=pos.page({date:'2026-12-22',locked:false});
+ assert.ok(html.indexOf('>Coffee</h3>')<html.indexOf('>Drinks</h3>'));
+ assert.ok(html.indexOf('Nescafe')<html.indexOf('Water'));
+});
+
+test('every active product is a quick-tap button and the form no longer asks',async()=>{
+ const pos=createCafeteriaPos({api:{rpc:async()=>catalog,listAll:async()=>[]},toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>false,camera:()=>false,storage:memoryStorage()});
+ await pos.load();
+ const html=pos.page({date:'2026-12-22',locked:false});
+ assert.match(html,/class="pos-quick-btn" data-action="pos-add" data-id="k"/); // Kinder has quick_tap:false
+ const payload={revision:1,lbp_rate:90000,lbp_round_to:5000,member_pct:80,products};
+ const store=createCafeteriaProducts({api:{rpc:async()=>payload},heading:(a,b,c='',d='')=>'<h1>'+b+'</h1>'+d,icon:()=>'',toast:()=>{},isAdmin:()=>true,rerender:()=>{},owner:()=>'u',camera:()=>false});
+ await store.load();await store.action({dataset:{productsAction:'new'}});
+ const form=store.page();
+ assert.doesNotMatch(form,/type="checkbox" name="quick_tap"/);
+ assert.match(form,/<input type="hidden" name="quick_tap" value="on">/);
+});
