@@ -321,3 +321,28 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-pin:hover,.pos-pin:focus-visible,.pos-quick-item.is-pinned .pos-pin{opacity:1}
 .pos-quick-item.is-pinned .pos-pin{color:var(--green)}
 .pos-quick-pinned .pos-quick-cat{display:flex;align-items:center;gap:4px;color:var(--green)}
+
+/* Total to take + Complete sale always on screen (Jad, 2026-12-22). On a computer the basket
+   fits between the top bar and the bottom dock and scrolls inside; the checkout bar sticks to
+   its bottom. On phones the bar sticks above the dock while the basket is on screen. */
+.pos-checkout{position:sticky;bottom:90px;z-index:2;display:grid;gap:10px;margin:12px -16px -16px;padding:12px 16px 16px;
+ background:var(--v3-surface,#fff);border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:0 0 14px 14px;
+ box-shadow:0 -8px 18px rgba(24,47,59,.08)}
+.pos-checkout .pos-total{margin:0}
+.pos-checkout .pos-complete{margin:0}
+@media(min-width:901px){
+ .pos-layout>.pos-basket{top:100px;max-height:max(200px,calc(100dvh - var(--pos-basket-top,100px) - 96px));overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+ .pos-checkout{bottom:-16px}
+}
+/* Compact checkout bar: total on the left, Complete sale on the right. */
+.pos-checkout{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch;gap:8px;padding:10px 12px 12px;margin:12px -16px -16px}
+.pos-checkout .pos-total{padding:8px 10px;gap:0;border-radius:12px}
+.pos-checkout .pos-total>span{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+.pos-checkout .pos-total-big{gap:2px 8px;flex-wrap:wrap}
+.pos-checkout .pos-total-big strong{font-size:24px;line-height:1.1}
+.pos-checkout .pos-total-big span{font-size:13px}
+.pos-checkout .pos-total>small{display:none}
+.pos-checkout .pos-complete{min-height:0;height:100%;font-size:15px;line-height:1.2;padding:8px 10px;white-space:normal}
+.pos-checkout:not(:has(.pos-complete)){grid-template-columns:1fr}
+/* Phones: the shared panel style clips overflow, which stops the checkout bar from sticking. */
+@media(max-width:900px){html[data-theme] .workspace .pos-layout>.pos-basket{overflow:visible}}
