@@ -85,7 +85,7 @@
 .pos-scan .form-field{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
 .pos-scan-input{font-size:20px;min-height:54px}
 .pos-results{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.pos-results button{width:100%;display:flex;justify-content:space-between;gap:10px;padding:12px 14px;min-height:48px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);background:color-mix(in srgb,currentColor 4%,transparent);color:inherit;text-align:left}
+.pos-results>li>button{width:100%;display:flex;justify-content:space-between;gap:10px;padding:12px 14px;min-height:48px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);background:color-mix(in srgb,currentColor 4%,transparent);color:inherit;text-align:left}
 .pos-quick{margin-top:14px;display:grid;gap:8px}
 .pos-quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .pos-quick-btn{display:grid;gap:4px;min-height:64px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--green) 35%,transparent);background:color-mix(in srgb,var(--green) 10%,transparent);color:inherit;font-weight:700;text-align:left}
