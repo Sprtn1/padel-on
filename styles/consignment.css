@@ -273,3 +273,5 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-quick-group{display:grid;gap:6px}
 .pos-quick-group+.pos-quick-group{margin-top:6px}
 .pos-quick-cat{margin:0;font-size:13px;font-weight:800;color:var(--muted);text-transform:none}
+/* Sales card: notes on Debt and Family sales. */
+.pos-sale-note{margin:0;font-size:13px;font-weight:650;color:var(--muted)}
