@@ -136,7 +136,7 @@ test('quick-tap buttons are grouped by category, A to Z',async()=>{
  const pos=createCafeteriaPos({api:{rpc:async()=>cat,listAll:async()=>[]},toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>false,camera:()=>false,storage:memoryStorage()});
  await pos.load();
  const html=pos.page({date:'2026-12-22',locked:false});
- assert.ok(html.indexOf('>Coffee</h3>')<html.indexOf('>Drinks</h3>'));
+ assert.ok(html.indexOf('data-kind="cat:Coffee"')<html.indexOf('data-kind="cat:Drinks"'));
  assert.ok(html.indexOf('Nescafe')<html.indexOf('Water'));
 });
 

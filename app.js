@@ -3110,8 +3110,15 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
     }});
     return;
    }
+   if(act==='pos-to-basket'){document.querySelector('.pos-layout>.pos-basket')?.scrollIntoView({block:'start',behavior:'instant'});return;}
+   // On phones the basket above the tiles grows with each new item. Keep the tapped tile
+   // under the finger, so a second tap never lands on another product.
+   const tileTop=()=>[...document.querySelectorAll('.pos-tiles .pos-quick-btn')].find(b=>b.dataset.id===id)?.getBoundingClientRect().top;
+   const anchored=['pos-add','pos-dec'].includes(act)&&target.closest('.pos-tiles')?tileTop():undefined;
    const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind}},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
    if(handled){
+    const moved=anchored===undefined?undefined:tileTop();
+    if(moved!==undefined&&Math.abs(moved-anchored)>1)window.scrollBy({top:moved-anchored,behavior:'instant'});
     // Keep the scan box ready for the next item; after a sale, focus Next customer.
     if(act==='pos-quick-clear'){focusPosField('pos-quick-filter');return;}
     if(['pos-tab-open','pos-tab-rename'].includes(act)){if(document.getElementById('pos-tab-name'))focusPosField('pos-tab-name');return;}

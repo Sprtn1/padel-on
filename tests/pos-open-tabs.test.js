@@ -240,7 +240,7 @@ test('scan-box name search shows quick-tap style buttons under their category',a
  const h=harness();await h.pos.load();await tick();
  h.pos.setField('search','water');
  const html=page(h.pos);
- assert.match(html,/<div class="pos-results" aria-label="Search results"><section class="pos-quick-group"><h3 class="pos-quick-cat">[^<]+<\/h3><div class="pos-quick-grid"><button type="button" class="pos-quick-btn" data-action="pos-add"/);
+ assert.match(html,/<div class="pos-results" aria-label="Search results"><section class="pos-quick-group"><h3 class="pos-quick-cat">[^<]+<\/h3><div class="pos-quick-grid"><div class="pos-quick-item"><button type="button" class="pos-quick-btn" data-action="pos-add"/);
  assert.doesNotMatch(html,/<ul class="pos-results">/);
  assert.match(read('styles/consignment.css'),/\.pos-results>li>button\{/);
 });
