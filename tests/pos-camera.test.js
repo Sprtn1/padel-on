@@ -109,3 +109,18 @@ test('long quick-tap names can wrap after slashes and stay inside their button',
  const css=read('styles/consignment.css');
  assert.match(css,/\.pos-quick-btn,\.pos-results button span\{min-width:0;overflow-wrap:anywhere\}/);
 });
+
+test('product form: existing categories are tap buttons that fill the field (iPhone hides datalist)',async()=>{
+ const payload={revision:1,lbp_rate:90000,lbp_round_to:5000,member_pct:80,products};
+ const store=createCafeteriaProducts({api:{rpc:async()=>payload},heading:(a,b,c='',d='')=>'<h1>'+b+'</h1>'+d,icon:()=>'',toast:()=>{},
+  isAdmin:()=>true,rerender:()=>{},owner:()=>'u',camera:()=>false});
+ await store.load();await store.action({dataset:{productsAction:'new'}});
+ const html=store.page();
+ assert.match(html,/data-action="products-category" data-kind="Chocolate"/);
+ assert.match(html,/data-action="products-category" data-kind="Drinks"/);
+ const input={value:''};const picks=['Drinks','Chocolate'].map(kind=>({dataset:{kind},classList:{toggle(c,on){this.on=on;}},setAttribute(){}}));
+ const form={querySelector:s=>s==='[name="category"]'?input:null,querySelectorAll:()=>picks};
+ assert.equal(await store.action({dataset:{productsAction:'category',kind:'Chocolate'},closest:()=>form}),true);
+ assert.equal(input.value,'Chocolate');
+ assert.equal(picks[1].classList.on,true);assert.equal(picks[0].classList.on,false);
+});
