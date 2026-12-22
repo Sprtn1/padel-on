@@ -147,6 +147,29 @@
 .cafe-private-training-note{margin:0;color:#64577f;font-size:12px;line-height:1.55}
 .cafe-private-training-fields select,.cafe-private-training-fields input{min-width:0;max-width:100%}
 .cafe-scheduler-dialog .cafe-private-training-fields label{font-size:12px}
+.cafe-client-picker{display:grid;gap:7px;min-width:0}
+.cafe-client-picker [hidden]{display:none!important}
+.cafe-client-list{display:grid;max-height:236px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #d5e2d8;border-radius:10px;background:#fff}
+.cafe-client-option{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:7px 12px;border:0;border-bottom:1px solid #e9f0ea;background:transparent;color:#1f4d35;font:inherit;text-align:left;cursor:pointer}
+.cafe-client-option:last-child{border-bottom:0}
+.cafe-client-option:is(:hover,:focus-visible){background:#eaf5ed}
+.cafe-scheduler-dialog .cafe-client-option:focus-visible{outline-offset:-2px}
+.cafe-client-name{display:grid;min-width:0}
+.cafe-client-name strong{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.cafe-client-name small{font-size:11px;color:#5c7666}
+.cafe-client-balance{flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#4d5f55}
+.cafe-client-balance.is-credit{color:#17693f}
+.cafe-client-balance.is-owing{color:#b3361f}
+.cafe-client-note{margin:6px 0 0;font-size:12px;color:#5c7666}
+.cafe-client-inactive{margin-top:7px;width:100%}
+.cafe-client-selected{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px;border:1px solid #9cc7ab;border-radius:10px;background:#fff;color:#1f4d35}
+.cafe-client-selected .btn{flex:none}
+:root[data-theme="dark"] :is(.cafe-client-list,.cafe-client-selected){background:#1b2a23;border-color:#3f5a4b;color:#e3efe7}
+:root[data-theme="dark"] .cafe-client-option{color:#e3efe7;border-color:#2e4337}
+:root[data-theme="dark"] .cafe-client-option:is(:hover,:focus-visible){background:#28402f}
+:root[data-theme="dark"] :is(.cafe-client-name small,.cafe-client-note,.cafe-client-balance){color:#adc2b5}
+:root[data-theme="dark"] .cafe-client-balance.is-credit{color:#8fe0ae}
+:root[data-theme="dark"] .cafe-client-balance.is-owing{color:#ffab97}
 .private-scheduled-bookings{margin:15px 0 20px;border:1px solid #e6deef;border-radius:13px;overflow:hidden}
 .private-scheduled-bookings .private-scheduled-head{
  display:flex;gap:10px;align-items:center;justify-content:space-between;
@@ -206,3 +229,5 @@
  .cafe-planned-entry .cafe-ledger-row{flex-wrap:wrap}
  .cafe-planned-entry .cafe-entry-actions{justify-content:space-between;width:100%}
 }
+:root[data-theme="dark"] .cafe-scheduler-dialog .cafe-private-training-fields{background:#241f35;border-color:#4b4168}
+:root[data-theme="dark"] .cafe-private-training-note{color:#c9bfe3}
