@@ -96,3 +96,11 @@ test('Products page: the camera fills the barcode of the open product',async()=>
  const off=make(false);await off.load();await off.action({dataset:{productsAction:'new'}});
  assert.doesNotMatch(off.page(),/products-camera/);
 });
+
+test('long quick-tap names can wrap after slashes and stay inside their button',async()=>{
+ const {breakable}=await import('../lib/cafeteria-pos.js');
+ assert.equal(breakable('Nescafe/Coffee/Tea/Hot Chocolate'),'Nescafe/<wbr>Coffee/<wbr>Tea/<wbr>Hot Chocolate');
+ assert.equal(breakable('<b>/x'),'&lt;b&gt;/<wbr>x');
+ const css=read('styles/consignment.css');
+ assert.match(css,/\.pos-quick-btn,\.pos-results button span\{min-width:0;overflow-wrap:anywhere\}/);
+});

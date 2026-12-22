@@ -257,3 +257,8 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-camera-status[data-kind="ok"]{color:#86efac}
 .pos-camera-status[data-kind="error"]{color:#fca5a5}
 .pos-camera-done{min-height:52px;font-size:17px;width:100%;max-width:520px;justify-self:center}
+
+/* Long product names stay inside their buttons (wrap after slashes, then anywhere). */
+.pos-quick-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.pos-quick-btn,.pos-results button span{min-width:0;overflow-wrap:anywhere}
+.pos-check{min-width:0;overflow-wrap:anywhere}
