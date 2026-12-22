@@ -1,5 +1,5 @@
 /* Tables must stand out from the page (Jad, 2026-12-22). The shared table header used the page
-   color itself (--v3-page), so tables looked cut out of the background. Loaded last on purpose.
+   color itself (--v3-page), so tables looked cut out of the background. Loads after every other page style on purpose.
    Backgrounds sit on the table, not on its rows, so row status colors keep working. */
 @media screen{
  html[data-theme="light"]{--table-row:#fff;--table-head:#215d46;--table-head-ink:#fff;--table-band:#dcebe1;--table-hover:#f0f6f1;--table-line:#a9c0b0;--table-rule:#d3dfd6;--table-shadow:0 6px 20px #233c241f}

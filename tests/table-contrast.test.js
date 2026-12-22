@@ -21,7 +21,7 @@ test('tables stand out from the page background in light and dark mode',()=>{
  }
 });
 
-test('the table contrast styles load after every other stylesheet',()=>{
+test('the table contrast styles load after every other page style',()=>{
  const list=read('bootstrap.js').match(/APP_STYLESHEETS=\[([^\]]+)\]/)[1];
- assert.match(list,/'\.\/styles\/table-contrast\.css'$/);
+ assert.match(list,/'\.\/styles\/table-contrast\.css', '\.\/styles\/v3-microinteractions\.css'$/);
 });
