@@ -228,3 +228,10 @@ test('the total and Complete sale sit in a checkout bar that stays on screen',as
  assert.match(css,/html\[data-theme\] \.workspace \.pos-layout>\.pos-basket\{overflow:visible\}/);
  assert.match(app,/setProperty\('--pos-basket-top',top\+'px'\)/);
 });
+
+test('Sell tab search ignores spaces and only auto-adds an exact match',()=>{
+ const src=read('lib/cafeteria-pos.js');
+ assert.match(src,/import \{searchProducts\} from '\.\/pos-search\.js'/);
+ assert.match(src,/matches\.length===1&&!found\.close/);
+ assert.match(src,/No exact match\. Closest products:/);
+});
