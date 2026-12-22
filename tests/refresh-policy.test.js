@@ -165,7 +165,7 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  const from=source.indexOf('// These are tab-local signals.');
  const snippet=source.slice(from);
  const tickers=[],listeners=new Map(),calls=[];
- let now=1,invalidate,connected;
+ let now=1,invalidate,connected,bulk=false;
  const listen=(name,fn)=>listeners.set(name,fn);
  const win={addEventListener:listen};
  const doc={hidden:false,addEventListener:listen};
@@ -181,6 +181,7 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
   api:{getSession:()=>({access_token:'staff',user:{id:'u'}}),request:async(method,path)=>{if(path==='rpc/staff_login_status')return 'active';calls.push('version');return []},invalidateReadCache(){},setReadCacheActive(){}},
   state:{staff:{id:'u'},modal:null,loading:false,tab:'team'},
   canAutoRender:()=>false,idleExpired:()=>false,checkStaffInactivity(){},syncSolarTheme(){},
+  cafeteriaFinances:{bulkApproving:()=>bulk},
   refreshStaffData:async()=>{calls.push('read');return true;}
  };
  new Function(...Object.keys(args),`
@@ -204,6 +205,10 @@ test('Visible idle tabs do not reconnect or bulk refresh; unchanged version chec
  await tick(700001);assert.equal(count('version'),2);assert.equal(count('disconnect'),1);
  doc.hidden=false;listeners.get('visibilitychange')();await tick(700501);await tick(701001);
  assert.equal(count('version'),3);assert.equal(count('read'),2);
+ // Approve all: one signal per day, one refresh after the last day.
+ bulk=true;for(let i=0;i<5;i++){invalidate('cafeteria_day_closings',10+i);await tick(703001+i*2000);}
+ assert.equal(count('read'),2);
+ bulk=false;await tick(713501);await tick(714001);assert.equal(count('read'),3);
 });
 
 
