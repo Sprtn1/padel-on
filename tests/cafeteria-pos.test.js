@@ -52,7 +52,7 @@ test('the sale request carries quantities, the shown total and payment details o
 function memoryStorage(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),m};}
 function harness({canSell=true,canDebt=true,rpc,storage=memoryStorage()}={}){
  const calls=[],toasts=[];let n=0;
- const api={rpc:async(name,args)=>{calls.push([name,args]);return rpc?rpc(name,args):catalog;},listAll:async(t)=>{calls.push(['list',t]);return [{id:'p1',name:'Example account'}];}};
+ const api={rpc:async(name,args)=>{calls.push([name,args]);return rpc?rpc(name,args):catalog;},listAll:async(t)=>{if(t==='cafeteria_pos_open_tabs')return [];calls.push(['list',t]);return [{id:'p1',name:'Example account'}];}};
  const pos=createCafeteriaPos({api,toast:m=>toasts.push(m),rerender:()=>{},owner:()=>'u1',canSell:()=>canSell,canDebt:()=>canDebt,storage,uuid:()=>'sale-'+(++n)});
  return {pos,calls,toasts,storage};
 }
@@ -190,7 +190,7 @@ test('the day sales list is one read, updated locally after this device sells',a
 test('voiding needs a reason and permission and re-reads the day',async()=>{
  const rows=[sale({id:'s1',invoice_no:4})];
  const calls=[];
- const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async()=>{calls.push(['list']);return rows;}},
+ const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async t=>{if(t==='cafeteria_pos_open_tabs')return [];calls.push(['list']);return rows;}},
   toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>true,canVoid:()=>true,storage:memoryStorage()});
  await pos.loadDay('2026-12-21');
  assert.match(pos.salesCard('2026-12-21'),/data-action="pos-void-open"/);
@@ -216,7 +216,7 @@ test('void migration marks the sale and its linked records void, never deletes',
 test('staff can go back and forward through the day’s sales without losing the basket',async()=>{
  const rows=[sale({id:'s1',invoice_no:1}),sale({id:'s2',invoice_no:2}),sale({id:'s3',invoice_no:3,voided_at:'2026-12-21T10:00:00Z',void_reason:'returned'})];
  const calls=[];
- const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async()=>{calls.push(['list']);return rows;}},
+ const pos=createCafeteriaPos({api:{rpc:async(n,a)=>{calls.push([n,a]);return n==='cafeteria_pos_catalog'?catalog:{};},listAll:async t=>{if(t==='cafeteria_pos_open_tabs')return [];calls.push(['list']);return rows;}},
   toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>true,canVoid:()=>true,storage:memoryStorage()});
  await pos.load();
  const d='2026-12-21',ctx={date:d,locked:false},page=()=>pos.page({date:d,locked:false,today:d});
