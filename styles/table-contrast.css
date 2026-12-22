@@ -1,0 +1,26 @@
+/* Tables must stand out from the page (Jad, 2026-12-22). The shared table header used the page
+   color itself (--v3-page), so tables looked cut out of the background. Loads after every other page style on purpose.
+   Backgrounds sit on the table, not on its rows, so row status colors keep working. */
+@media screen{
+ html[data-theme="light"]{--table-row:#fff;--table-head:#215d46;--table-head-ink:#fff;--table-band:#dcebe1;--table-hover:#f0f6f1;--table-line:#a9c0b0;--table-rule:#d3dfd6;--table-shadow:0 6px 20px #233c241f}
+ html[data-theme="dark"]{--table-row:#2a3b34;--table-head:#3d7059;--table-head-ink:#fff;--table-band:#35503f;--table-hover:#31463d;--table-line:#5f8070;--table-rule:#466054;--table-shadow:0 6px 20px #0006}
+
+ html[data-theme] .workspace[data-page] table:not(.heatmap-grid){background:var(--table-row)}
+ /* theme-dark.css paints its navy card color on every table layer; let the table's own color show. */
+ html[data-theme="dark"] .workspace[data-page] table:not(.heatmap-grid) :is(thead,tbody),
+ html[data-theme="dark"] .workspace[data-page] table.po-mobile-card-table tbody tr,
+ html[data-theme="dark"] .workspace[data-page] table.cafe-auto-payments tbody td{background:transparent}
+ html[data-theme] .workspace[data-page] table:not(.heatmap-grid) thead th{background:var(--table-head);color:var(--table-head-ink);border-bottom-color:var(--table-head)}
+ html[data-theme] .workspace[data-page] table:not(.heatmap-grid) tbody td{border-bottom-color:var(--table-rule)}
+ html[data-theme] .workspace[data-page] table.data-table tbody tr:hover td{background:var(--table-hover)}
+ html[data-theme] .workspace[data-page] table.pos-products-table tr.pos-group-row th{background:var(--table-band);border-bottom-color:var(--table-line)}
+ html[data-theme] .workspace[data-page] .panel:has(table:not(.heatmap-grid)){border:1px solid var(--table-line);box-shadow:var(--table-shadow)}
+}
+/* Phones: the same rows become cards, so each card carries the contrast instead of the table. */
+@media screen and (max-width:830px){
+ html[data-theme] .workspace[data-page] table.po-mobile-card-table{background:transparent}
+ html[data-theme] .workspace[data-page] .data-table-wrap:has(>.po-mobile-card-table){background:transparent}
+ html[data-theme] .workspace[data-page] table.po-mobile-card-table tbody tr:not(.pos-group-row){background:var(--table-row);border:1px solid var(--table-line);border-inline-start:4px solid var(--table-head);box-shadow:var(--table-shadow)}
+ html[data-theme] .workspace[data-page] table.po-mobile-card-table tbody tr:not(.pos-group-row) td{background:transparent}
+ html[data-theme] .workspace[data-page] table.pos-products-table tr.pos-group-row th{background:transparent}
+}
