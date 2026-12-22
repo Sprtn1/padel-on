@@ -2167,7 +2167,24 @@ function render(){
   }
  }else if(pageFocus)focusPageHeading();
  mobileFormViewport.refresh();
+ schedulePosBasketFit();
 }
+// Sell tab on a computer: the basket scrolls inside itself and its checkout bar (total +
+// Complete sale) stays on screen. Its height is the room between where the basket starts
+// (or the top bar, once it sticks) and the bottom dock, kept in one CSS variable.
+let posFitFrame=0;
+function schedulePosBasketFit(){
+ if(posFitFrame)return;
+ posFitFrame=requestAnimationFrame(()=>{
+  posFitFrame=0;
+  const basket=document.querySelector('.pos-layout>.pos-basket');
+  if(!basket||innerWidth<=900)return;
+  const top=Math.max(100,Math.round(basket.getBoundingClientRect().top));
+  document.documentElement.style.setProperty('--pos-basket-top',top+'px');
+ });
+}
+addEventListener('scroll',schedulePosBasketFit,{passive:true});
+addEventListener('resize',schedulePosBasketFit);
 function field(name,label,value='',type='text',attr=''){const hint=/\binputmode=/.test(attr)?'':type==='number'?(/step=["']1["']/.test(attr)?' inputmode="numeric"':' inputmode="decimal"'):type==='tel'?' inputmode="tel"':'';return `<label class="form-field"><span>${label}</span><input class="form-input" name="${name}" type="${type}" value="${esc(value)}" ${attr}${hint}/></label>`}
 function selectField(name,label,options,selected){return `<label class="form-field"><span>${label}</span><select class="form-input" name="${name}">${options.map(([val,lbl])=>`<option value="${esc(val)}" ${val===selected?'selected':''}>${esc(lbl)}</option>`).join('')}</select></label>`}
 function textareaField(name,label,value=''){return `<label class="form-field"><span>${label}</span><textarea class="form-input" name="${name}" maxlength="500">${esc(value)}</textarea></label>`}

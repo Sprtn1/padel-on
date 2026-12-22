@@ -215,3 +215,16 @@ test('the scanned sales card can be minimized on Transactions; totals stay and t
  const again=make();await again.loadDay('d');
  assert.doesNotMatch(again.salesCard('d'),/2× Water/,'remembered on this device');
 });
+
+test('the total and Complete sale sit in a checkout bar that stays on screen',async()=>{
+ const h=harness();await h.pos.load();await tick();
+ h.pos.scan('water');
+ const html=page(h.pos);
+ assert.match(html,/<div class="pos-checkout"><div class="pos-total"[^]*Total to take[^]*\$1\.00[^]*pos-complete[^]*Choose how they pay/);
+ assert.ok(html.indexOf('pos-pay-btn')<html.indexOf('pos-checkout'),'payment buttons come before the bar');
+ const css=read('styles/consignment.css'),app=read('app.js');
+ assert.match(css,/\.pos-checkout\{position:sticky;bottom:90px/);
+ assert.match(css,/max-height:max\(200px,calc\(100dvh - var\(--pos-basket-top,100px\) - 96px\)\);overflow-y:auto/);
+ assert.match(css,/html\[data-theme\] \.workspace \.pos-layout>\.pos-basket\{overflow:visible\}/);
+ assert.match(app,/setProperty\('--pos-basket-top',top\+'px'\)/);
+});
