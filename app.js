@@ -278,6 +278,13 @@ const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/c
  canVoid:()=>staffPermission('cafeteria-finances_delete'),
  rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
 }));
+// Open tabs: save a pending change before the phone sleeps; on return, look for tabs
+// other phones opened (at most once a minute, only after the Sell tab was used).
+document.addEventListener('visibilitychange',()=>{
+ if(!state.staff)return;
+ if(document.hidden){void cafeteriaPos.flushTab().catch(()=>{});return;}
+ if(state.tab==='cafeteria-finances'&&cafeteriaPos.getState()?.tabs)void cafeteriaPos.loadTabs();
+});
 function focusPosField(id,caret=null){
  const field=document.getElementById(id);if(!field)return;
  field.focus({preventScroll:true});
@@ -3077,6 +3084,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(handled){
     // Keep the scan box ready for the next item; after a sale, focus Next customer.
     if(act==='pos-quick-clear'){focusPosField('pos-quick-filter');return;}
+    if(['pos-tab-open','pos-tab-rename'].includes(act)){if(document.getElementById('pos-tab-name'))focusPosField('pos-tab-name');return;}
     const after=document.querySelector('.pos-next')?'next':cafeteriaPos.getState()?.scanner?'scan':null;
     if(after==='next')document.querySelector('.pos-next')?.focus({preventScroll:true});
     else if(after==='scan'&&!['pos-pay','pos-complete'].includes(act))focusPosField('pos-scan');
@@ -3590,6 +3598,12 @@ document.addEventListener('submit',async e=>{
    try{await shiftHandover.submit(e.target)}catch(err){toast(err.message||'Could not record handover.',true)}
    return;
   }
+  if(e.target.dataset?.posTab){
+   e.preventDefault();
+   if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
+   try{await cafeteriaPos.submitTab();if(cafeteriaPos.getState()?.scanner)focusPosField('pos-scan');}catch(err){toast(err.message||'Could not save the tab.',true)}
+   return;
+  }
   if(e.target.dataset?.posVoid){
    e.preventDefault();
    if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
@@ -3791,9 +3805,9 @@ document.addEventListener('input',e=>{
   if(caret!==null)input?.setSelectionRange(caret,caret);
   return;
  }
-  if(['pos-scan','pos-quick-filter','pos-received-usd','pos-received-lbp','pos-whish'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
+  if(['pos-scan','pos-quick-filter','pos-received-usd','pos-received-lbp','pos-whish','pos-tab-name'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
    const id=e.target.id,caret=e.target.selectionStart;
-   cafeteriaPos.setField({'pos-scan':'search','pos-quick-filter':'quick-filter','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish'}[id],e.target.value);
+   cafeteriaPos.setField({'pos-scan':'search','pos-quick-filter':'quick-filter','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish','pos-tab-name':'tab-name'}[id],e.target.value);
    focusPosField(id,caret);
    return;
   }

@@ -291,3 +291,19 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-quick-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .pos-quick-search .form-input{min-height:48px;font-size:16px}
 .pos-quick-search .btn{min-height:48px}
+
+/* Open tabs: a basket named after a person or a court that stays open until it is paid. */
+.pos-tabs{display:grid;gap:8px;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.pos-tabs-head{display:flex;align-items:center;gap:8px}
+.pos-tabs-head .pos-label{margin-right:auto}
+.pos-tab-list{display:flex;flex-wrap:wrap;gap:8px}
+.pos-tab-chip{flex:1 1 130px;display:grid;align-content:center;gap:2px;min-height:52px;padding:8px 10px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:10px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;min-width:0}
+.pos-tab-chip strong{font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+.pos-tab-chip small{color:var(--muted);font-size:12px;font-weight:600}
+.pos-tab-chip.active{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.pos-tab-new{border-style:dashed}
+.pos-tab-form{display:grid;gap:6px}
+.pos-tab-form-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+.pos-tab-status{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.pos-basket-tab .pos-basket-head h2{overflow-wrap:anywhere}
+@media(max-width:420px){.pos-tab-form-row{grid-template-columns:minmax(0,1fr) auto}.pos-tab-form-row .btn-light{grid-column:1/-1}}
