@@ -313,3 +313,11 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-sales-card>.cafe-category-top h3{margin-right:auto}
 .pos-sales-min .pos-sales-totals{margin-bottom:0}
 .pos-sale>.btn{justify-self:start;width:auto}
+
+/* Pinned quick-tap products: a small pin at the right of each button, Pinned section on top. */
+.pos-quick-item{position:relative;display:grid;min-width:0}
+.pos-quick-item>.pos-quick-btn{padding-right:34px}
+.pos-pin{position:absolute;top:4px;right:4px;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.35;cursor:pointer}
+.pos-pin:hover,.pos-pin:focus-visible,.pos-quick-item.is-pinned .pos-pin{opacity:1}
+.pos-quick-item.is-pinned .pos-pin{color:var(--green)}
+.pos-quick-pinned .pos-quick-cat{display:flex;align-items:center;gap:4px;color:var(--green)}
