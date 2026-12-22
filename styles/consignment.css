@@ -275,3 +275,14 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-quick-cat{margin:0;font-size:13px;font-weight:800;color:var(--muted);text-transform:none}
 /* Sales card: notes on Debt and Family sales. */
 .pos-sale-note{margin:0;font-size:13px;font-weight:650;color:var(--muted)}
+
+/* Sell tab: scan box and quick-tap products on the left, basket on the right (desktop).
+   On phones the order is scan box, basket, then products (Jad, 2026-12-22). */
+.pos-layout{grid-template-areas:"scan basket" "quick basket";grid-template-rows:auto 1fr}
+.pos-pick-scan{grid-area:scan}
+.pos-pick-quick{grid-area:quick}
+.pos-pick-quick .pos-quick{margin-top:0}
+.pos-layout>.pos-basket{grid-area:basket;align-self:start}
+@media(max-width:900px){
+ .pos-layout{grid-template-areas:"scan" "basket" "quick";grid-template-rows:auto}
+}
