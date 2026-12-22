@@ -197,3 +197,21 @@ test('app wiring: name field, tab form, save before the phone sleeps, cache rule
  assert.match(api,/"rpc\/cafeteria_pos_tab_discard":\["audit_logs"\]/);
  assert.match(read('lib/cafeteria-pos.js'),/listAll\('cafeteria_pos_open_tabs','order=created_at\.asc',\{select:TAB_FIELDS,cache:false\}\)/);
 });
+
+test('the scanned sales card can be minimized on Transactions; totals stay and the choice is remembered',async()=>{
+ const rows=[{id:'s1',entry_date:'d',invoice_no:1,payment:'cash',price_list:'regular',total_cents:200,cash_cents:200,whish_cents:0,debt_cents:0,family_cents:0,total_lbp:0,created_at:'2026-12-22T10:00:00Z',voided_at:null,cafeteria_pos_sale_lines:[{line_no:1,product_name:'Water',quantity:2,unit_price_cents:100,amount_cents:200}]}];
+ const storage=memoryStorage();
+ const make=()=>createCafeteriaPos({api:{rpc:async()=>catalog,listAll:async t=>t==='cafeteria_pos_sales'?rows:[]},toast:()=>{},rerender:()=>{},owner:()=>'u',
+  canSell:()=>false,canView:()=>true,canDebt:()=>false,storage});
+ const pos=make();
+ await pos.loadDay('d');
+ assert.match(pos.salesCard('d'),/2× Water/);
+ assert.match(pos.salesCard('d'),/data-action="pos-sales-toggle" aria-expanded="true">Minimize/);
+ await pos.action({dataset:{posAction:'sales-toggle'}});
+ const small=pos.salesCard('d');
+ assert.doesNotMatch(small,/2× Water/);
+ assert.match(small,/Paid today \(cash \+ Whish\) \$2\.00/);
+ assert.match(small,/Show 1 sale</);
+ const again=make();await again.loadDay('d');
+ assert.doesNotMatch(again.salesCard('d'),/2× Water/,'remembered on this device');
+});
