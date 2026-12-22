@@ -20,3 +20,15 @@
  .po-v3-selection-marker{transition:none!important;animation:none!important}
 }
 @media print{.po-v3-selection-marker{display:none!important}}
+
+/* Lite mode (Settings > This device): fewer GPU-heavy effects for slow computers. */
+html[data-lite="on"]{scroll-behavior:auto!important}
+html[data-lite="on"] *,html[data-lite="on"] *::before,html[data-lite="on"] *::after{
+ animation:none!important;transition:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ filter:none!important;box-shadow:none!important;text-shadow:none!important;
+ will-change:auto!important;scroll-behavior:auto!important}
+html[data-lite="on"] body,html[data-lite="on"] body::before,html[data-lite="on"] body::after,
+html[data-lite="on"] .app-layout,html[data-lite="on"] .app-layout::before,html[data-lite="on"] .app-layout::after{background-image:none!important}
+html[data-lite="on"] body::before,html[data-lite="on"] body::after,html[data-lite="on"] .app-layout::before,html[data-lite="on"] .app-layout::after{display:none!important}
+html[data-lite="on"] .main,html[data-lite="on"] .workspace,html[data-lite="on"] .panel,html[data-lite="on"] .topbar,html[data-lite="on"] .po-mobile-dock,html[data-lite="on"] .sidebar,html[data-lite="on"] .modal,html[data-lite="on"] .modal-card{background-image:none!important}

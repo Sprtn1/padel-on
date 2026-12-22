@@ -111,7 +111,7 @@ try{
  // Verify the actual motion code in a privacy-safe synthetic workspace.
  const engineSource=readFileSync(join(root,'lib/motion-engine.js'),'utf8').replace(/\bexport\s+/g,'');
  const motionSource=engineSource+'\n'+
-  "let dashboardChartAnimated=false,dashboardChartObserver=null;const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');const motionEngine=createMotionEngine({reduced:()=>reducedMotion.matches});function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}\n"+
+  "let dashboardChartAnimated=false,dashboardChartObserver=null;const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');const motionReduced=()=>reducedMotion.matches;const motionEngine=createMotionEngine({reduced:motionReduced});function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}\n"+
   appSource.slice(appSource.indexOf('function animateWorkspaceEntry(){'),appSource.indexOf('function render(){'));
  assert.ok(motionSource.includes('observeDashboardChart'));
  for(const reducedMotion of ['no-preference','reduce']){

@@ -141,6 +141,18 @@ const mobileNavigationViewport=window.matchMedia('(max-width: 830px)');
 const mobileFormViewport=mobileFormViewportModule.installMobileFormViewport(window,document);
 let themeStorage=null;
 try{themeStorage=window.localStorage;}catch{}
+// Lite mode (Jad, 2026-12-22): a per-device switch in Settings for slow counter computers.
+// It turns off blur, shadows, gradients and animations on this browser only.
+const LITE_KEY='padelon_lite_v1';
+let liteOn=false;try{liteOn=themeStorage?.getItem(LITE_KEY)==='1';}catch{}
+function applyLite(){if(liteOn)document.documentElement.dataset.lite='on';else delete document.documentElement.dataset.lite;}
+applyLite();
+function toggleLite(){liteOn=!liteOn;try{liteOn?themeStorage?.setItem(LITE_KEY,'1'):themeStorage?.removeItem(LITE_KEY);}catch{}applyLite();if(liteOn)motionEngine.cancelAll();render();}
+function liteModeCard(){
+ return '<div class="settings-grid"><article class="panel settings-box po-lite-card"><h3>Lite mode</h3><p>For slow or old computers. Turns off blur, shadows, colour effects and animations so pages scroll and open faster. Only this device and this browser change; other staff and phones stay as they are.</p>'+
+  '<p class="po-lite-state" role="status"><strong>'+(liteOn?'On':'Off')+'</strong> on this device</p>'+
+  btn(liteOn?'Turn Lite mode off':'Turn Lite mode on','lite-toggle',liteOn?'btn-light':'btn-primary','aria-pressed="'+liteOn+'"')+'</article></div>';
+}
 let themeOverride=readOverride(themeStorage),currentTheme=readTheme(themeStorage),themeTimer=null;
 // The theme changes in place: do not rerender forms, scroll positions or open dialogs.
 let routeInitialized=false;
@@ -1967,7 +1979,7 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard());
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('device',liteModeCard());
  return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
@@ -2009,7 +2021,8 @@ function enhanceResponsiveTables(root){
 // Lively UI: stagger real components on navigation, not polling. Keep values and court geometry intact.
 let lastAnimatedContentReady=false,dashboardChartAnimated=false,dashboardChartObserver=null;
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
-const motionEngine=motionEngineModule.createMotionEngine({reduced:()=>reducedMotion.matches});
+const motionReduced=()=>reducedMotion.matches||liteOn;
+const motionEngine=motionEngineModule.createMotionEngine({reduced:motionReduced});
 const {MOTION,entryFrames,staggerDelay,routeMotionAllowed,updateRailMarker}=motionEngineModule;
 function playMotion(node,frames,duration,delay=0){return motionEngine.play(node,frames,duration,delay);}
 function animateSyncStatus(node){if(document.hidden)return;playMotion(node?.querySelector('i'),[{opacity:.4,scale:'.7'},{opacity:1,scale:'1'}],microModule.MICRO.status);}
@@ -2036,7 +2049,7 @@ function beginResultInteraction(event){
  interactionMotion.begin(event,app.querySelector('.workspace'),document.activeElement);
 }
 function animateWorkspaceEntry(){
- if(reducedMotion.matches)return;
+ if(motionReduced())return;
  const workspace=app.querySelector('.workspace');
  if(!workspace)return;
  const operational=['court-timetable','cafeteria-finances'].includes(workspace.dataset.page);
@@ -2106,7 +2119,7 @@ function render(){
  const navigationSnapshot=navigationMotion.captureNavigation(app);
  const oldTitle=app.querySelector('.topbar-main')?.textContent;
  const oldSync=app.querySelector('[data-sync-status]')?.dataset.syncStatus;
- const microBefore=pageChanged||reducedMotion.matches||document.hidden||state.modal||state.globalSearchOpen||mobileMenuOpen?null:microModule.captureMicroState(app.querySelector('.workspace'));
+ const microBefore=pageChanged||motionReduced()||document.hidden||state.modal||state.globalSearchOpen||mobileMenuOpen?null:microModule.captureMicroState(app.querySelector('.workspace'));
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
@@ -2121,7 +2134,7 @@ function render(){
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
  lastRenderedMarkup=html;lastRenderedTab=state.tab;lastRenderedModal=state.modal;
- const motionAllowed=!reducedMotion.matches;
+ const motionAllowed=!motionReduced();
  const navigationChanged=routeMotionAllowed({changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted});
  const overlayEntries=overlayMotionModule.overlayEntryFlags({previousModal,nextModal:state.modal,hadModal,hadSearch,searchOpen:state.globalSearchOpen,autoRefresh:autoRefreshRunning,motionAllowed});
  const overlayFrames=[{opacity:.86,translate:mobileNavigationViewport.matches?'0 16px':'0 8px'},{opacity:1,translate:'0 0'}];
@@ -3176,6 +3189,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   openModal('quick-debt-payment',null,{account});break;
  }
  case 'theme-toggle':toggleManualTheme();break;
+ case 'lite-toggle':toggleLite();break;
  case 'sidebar-toggle':toggleDesktopSidebar();break;
  case 'mobile-menu-toggle':setMobileMenuOpen(!mobileMenuOpen);break;
  case 'mobile-menu-close':setMobileMenuOpen(false);break;
