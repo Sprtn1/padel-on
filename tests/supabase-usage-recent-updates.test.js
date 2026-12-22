@@ -24,9 +24,10 @@ async function reread(action){
 
 test('a barcode sale only refreshes the ledger its payment uses',async()=>{
  const sale=payment=>()=>api.rpc('cafeteria_pos_record_sale',{p_payment:payment});
- assert.deepEqual(await reread(sale('cash')),[]);
+ // Cash can add a Grips/Balls/... income entry for section products (2026-12-22).
+ assert.deepEqual(await reread(sale('cash')),['cafeteria_finance_entries']);
  assert.deepEqual(await reread(sale('whish')),['whish_ledger_entries']);
- assert.deepEqual(await reread(sale('split')),['whish_ledger_entries']);
+ assert.deepEqual(await reread(sale('split')),['cafeteria_finance_entries','whish_ledger_entries']);
  assert.deepEqual(await reread(sale('debt')),['cafeteria_debt_entries']);
  assert.deepEqual(await reread(sale('family')),['cafeteria_finance_entries']);
  assert.deepEqual(await reread(sale('something-new')),[...TABLES].sort(),'unknown payments stay conservative');

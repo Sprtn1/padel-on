@@ -42,7 +42,7 @@ test('barcodes are trimmed, validated, deduplicated and capped',()=>{
 
 test('product form values are cleaned before saving',()=>{
  const v=productFormValues({name:'  Kinder   Bueno ',category:' Chocolate ',price:'1.75',quick_tap:'on'},['8000500037560']);
- assert.deepEqual(v,{name:'Kinder Bueno',category:'Chocolate',price_cents:175,cost_cents:null,quick_tap:true,barcodes:['8000500037560']});
+ assert.deepEqual(v,{name:'Kinder Bueno',category:'Chocolate',price_cents:175,cost_cents:null,quick_tap:true,section:null,barcodes:['8000500037560']});
  assert.equal(productFormValues({name:'Water',category:'Drinks',price:'1'}).quick_tap,false);
  assert.throws(()=>productFormValues({name:'',category:'Drinks',price:'1'}),/Product name/);
  assert.throws(()=>productFormValues({name:'x'.repeat(121),category:'Drinks',price:'1'}),/Product name/);
