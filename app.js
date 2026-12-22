@@ -4241,6 +4241,8 @@ async function pumpStaffSync(){
   try{render();refreshPaintPending=false}finally{autoRefreshRunning=false}
  }
  if(!realtimePending||realtimePumping||Date.now()<realtimeDue||allDataRefreshBusy||working||state.loading||state.modal)return;
+ // "Approve all" signals once per day; reload the page once at the end, not after every day.
+ if(cafeteriaFinances.bulkApproving())return;
  const tables=pendingCatchUp?null:[...pendingTables];
  realtimePending=false;pendingTables.clear();pendingCatchUp=false;realtimePumping=true;
  const restore=()=>{if(tables)for(const table of tables)queueStaffSync(table);else queueStaffSync()};
