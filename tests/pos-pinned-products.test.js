@@ -30,7 +30,8 @@ test('staff pin a product with one request, shared through the catalog revision'
   toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>true,storage:memoryStorage(),uuid:()=>'id'});
  await pos.load();
  const html=pos.page({date:'d',locked:false,today:'d'});
- assert.match(html,/pos-quick-pinned[^]*Coffee[^]*Water/);
+ const tiles=html.slice(html.indexOf('pos-tiles'));
+ assert.ok(tiles.indexOf('Pin Coffee')<0&&tiles.indexOf('>Coffee<')<tiles.indexOf('>Water<')&&tiles.indexOf('>Water<')<tiles.indexOf('>Kinder Bueno<'),'pinned products come first');
  assert.match(html,/data-action="pos-pin" data-id="k" aria-pressed="false" aria-label="Pin Kinder Bueno"/);
  await pos.action({dataset:{posAction:'pin',id:'k'}});
  assert.deepEqual(calls.find(c=>c[0]==='cafeteria_pos_set_pinned'),['cafeteria_pos_set_pinned',{p_product_id:'k',p_pinned:true}]);
