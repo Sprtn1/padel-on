@@ -307,3 +307,9 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-tab-status{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .pos-basket-tab .pos-basket-head h2{overflow-wrap:anywhere}
 @media(max-width:420px){.pos-tab-form-row{grid-template-columns:minmax(0,1fr) auto}.pos-tab-form-row .btn-light{grid-column:1/-1}}
+
+/* Scanned sales card: Minimize / Show button next to the total; compact Void buttons. */
+.pos-sales-card>.cafe-category-top{display:flex;align-items:center;gap:10px}
+.pos-sales-card>.cafe-category-top h3{margin-right:auto}
+.pos-sales-min .pos-sales-totals{margin-bottom:0}
+.pos-sale>.btn{justify-self:start;width:auto}
