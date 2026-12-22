@@ -70,6 +70,7 @@ test('Navigation motion is gated by a changed page and respects reduced motion',
  assert.match(app,/const pageChanged=lastRenderedTab!==state\.tab;/);
  assert.match(app,/if\(navigationChanged\)animateWorkspaceEntry\(\);/);
  assert.match(app,/routeMotionAllowed\(\{changed:pageChanged,refresh:autoRefreshRunning,reduced:!motionAllowed,initial:regionChanges.mounted\}\)/);
- assert.match(app,/function animateWorkspaceEntry\(\)\{\s*if\(reducedMotion\.matches\)return;/);
+ assert.match(app,/function animateWorkspaceEntry\(\)\{\s*if\(motionReduced\(\)\)return;/);
+ assert.match(app,/const motionReduced=\(\)=>reducedMotion\.matches\|\|liteOn;/);
  assert.match(app,/const animateLogin=!message&&!app\.querySelector\('\.po-frost-auth'\);/);
 });

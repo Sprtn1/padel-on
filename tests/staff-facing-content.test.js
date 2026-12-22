@@ -17,10 +17,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule','reminderEditor','reminderEditorBusy',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule','reminderEditor','reminderEditorBusy','liteModeCard',
   isolated+'\nreturn settingsPage();');
  return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule,null,false);
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule,null,false,()=>'LITE MODE CARD');
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
