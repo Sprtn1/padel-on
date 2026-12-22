@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
-import {createRepeatGuard,cropBox,cameraErrorMessage,ZXING_FORMATS} from '../lib/pos-camera.js';
+import {createScanGate,cropBox,cameraErrorMessage,ZXING_FORMATS} from '../lib/pos-camera.js';
 import {findByBarcode,barcodeVariants,createCafeteriaProducts} from '../lib/cafeteria-products.js';
 import {createCafeteriaPos} from '../lib/cafeteria-pos.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -12,14 +12,19 @@ const products=[
 ];
 const catalog={revision:3,lbp_rate:90000,lbp_round_to:5000,products};
 
-test('the same barcode held in view adds once; after a pause it counts again',()=>{
- let t=0;const fresh=createRepeatGuard(1500,()=>t);
- assert.equal(fresh('8000500037560'),true);
- t=400;assert.equal(fresh('8000500037560'),false);
- t=1200;assert.equal(fresh('8000500037560'),false); // still in view
- t=1300;assert.equal(fresh('012345678905'),true);    // a different item counts right away
- t=1400;assert.equal(fresh('8000500037560'),true);
- t=3000;assert.equal(fresh('8000500037560'),true);   // out of view long enough
+test('scan gate: 1.5 s pause after each item, no repeats while the item stays in view',()=>{
+ let t=0;const gate=createScanGate({now:()=>t});
+ assert.equal(gate('8000500037560'),true);
+ for(t=100;t<=1400;t+=100)assert.equal(gate('8000500037560'),false); // same item, 13 frames
+ t=500;assert.equal(gate('012345678905'),false);    // another item during the pause
+ t=1600;assert.equal(gate('012345678905'),true);    // after the pause it is added
+ t=1700;assert.equal(gate('0012345678905'),false);  // same item in its EAN-13 form
+ t=2000;assert.equal(gate('8000500037560'),false);  // first item still in view (seen at 1400)
+ // Held in view for a long time with misreads in between: still added only once.
+ for(t=1800;t<=5000;t+=100){assert.equal(gate('012345678905'),false);if(t===3500)gate('999');}
+ // Out of view for 1.5 s and past the pause: the same drink counts again.
+ t=6000;assert.equal(gate('8000500037560'),true);
+ t=6200;assert.equal(gate('8000500037560'),false);
 });
 
 test('frames are cropped to the aim box and kept small',()=>{
