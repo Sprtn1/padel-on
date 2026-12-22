@@ -286,3 +286,8 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 @media(max-width:900px){
  .pos-layout{grid-template-areas:"scan" "basket" "quick";grid-template-rows:auto}
 }
+
+/* Sell tab: search box above the quick-tap products. */
+.pos-quick-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.pos-quick-search .form-input{min-height:48px;font-size:16px}
+.pos-quick-search .btn{min-height:48px}

@@ -3076,6 +3076,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind}},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
    if(handled){
     // Keep the scan box ready for the next item; after a sale, focus Next customer.
+    if(act==='pos-quick-clear'){focusPosField('pos-quick-filter');return;}
     const after=document.querySelector('.pos-next')?'next':cafeteriaPos.getState()?.scanner?'scan':null;
     if(after==='next')document.querySelector('.pos-next')?.focus({preventScroll:true});
     else if(after==='scan'&&!['pos-pay','pos-complete'].includes(act))focusPosField('pos-scan');
@@ -3790,9 +3791,9 @@ document.addEventListener('input',e=>{
   if(caret!==null)input?.setSelectionRange(caret,caret);
   return;
  }
-  if(['pos-scan','pos-received-usd','pos-received-lbp','pos-whish'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
+  if(['pos-scan','pos-quick-filter','pos-received-usd','pos-received-lbp','pos-whish'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
    const id=e.target.id,caret=e.target.selectionStart;
-   cafeteriaPos.setField({'pos-scan':'search','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish'}[id],e.target.value);
+   cafeteriaPos.setField({'pos-scan':'search','pos-quick-filter':'quick-filter','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish'}[id],e.target.value);
    focusPosField(id,caret);
    return;
   }

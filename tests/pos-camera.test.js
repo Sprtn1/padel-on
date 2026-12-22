@@ -152,3 +152,23 @@ test('every active product is a quick-tap button and the form no longer asks',as
  assert.doesNotMatch(form,/type="checkbox" name="quick_tap"/);
  assert.match(form,/<input type="hidden" name="quick_tap" value="on">/);
 });
+
+test('Sell tab: search box filters the quick-tap products by name or category',async()=>{
+ const cat={revision:1,lbp_rate:90000,lbp_round_to:5000,products:[
+  {id:'w',name:'Water 0.5 L',category:'Drinks',price_cents:100,quick_tap:true,archived:false,barcodes:[]},
+  {id:'k',name:'Kinder Bueno',category:'Chocolate',price_cents:175,quick_tap:true,archived:false,barcodes:[]},
+  {id:'s',name:'Sparkling water',category:'Drinks',price_cents:150,quick_tap:true,archived:false,barcodes:[]}]};
+ const pos=createCafeteriaPos({api:{rpc:async()=>cat,listAll:async()=>[]},toast:()=>{},rerender:()=>{},owner:()=>'u',canSell:()=>true,canDebt:()=>false,camera:()=>false,storage:memoryStorage()});
+ await pos.load();
+ const page=()=>pos.page({date:'2026-12-22',locked:false});
+ assert.match(page(),/id="pos-quick-filter"/);
+ pos.setField('quick-filter','WATER');
+ let html=page();
+ assert.match(html,/data-id="w"/);assert.match(html,/data-id="s"/);assert.doesNotMatch(html,/class="pos-quick-btn" data-action="pos-add" data-id="k"/);
+ assert.match(html,/data-action="pos-quick-clear"/);
+ pos.setField('quick-filter','choc');
+ html=page();assert.match(html,/data-id="k"/);assert.doesNotMatch(html,/class="pos-quick-btn" data-action="pos-add" data-id="w"/);
+ pos.setField('quick-filter','zzz');assert.match(page(),/No product matches "zzz"/);
+ await pos.action({dataset:{posAction:'quick-clear'}},{date:'2026-12-22',locked:false});
+ assert.equal(pos.getState().quickFilter,'');
+});
