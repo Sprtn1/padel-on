@@ -3587,8 +3587,9 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('pointercancel',()=>cafeteriaFinances.schedulerCancelDrag());
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!state.modal&&['cafeteria-finances','court-timetable'].includes(state.tab)&&state.staff)
-  cafeteriaFinances.schedulerCloseEditor();
+ if(state.modal||!['cafeteria-finances','court-timetable'].includes(state.tab)||!state.staff)return;
+ if(e.key==='Escape')cafeteriaFinances.schedulerCloseEditor();
+ else cafeteriaFinances.schedulerKeyDown(e);
 });
 document.addEventListener('submit',async e=>{
   if(e.target.dataset?.clubaSave){e.preventDefault();try{await saveClubAUsage(e.target)}catch(err){toast(err.message||'Unable to save ClubA usage.',true)}return;}
