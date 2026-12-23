@@ -13,7 +13,7 @@ test('prices are parsed to integer cents',()=>{
  assert.equal(posMoneyCents('$3.50'),350);
  assert.equal(posMoneyCents('0.05'),5);
  assert.equal(posMoneyCents('12'),1200);
- for(const bad of ['','0','0.00','1.505','-1','abc','1,50','100000.01'])assert.throws(()=>posMoneyCents(bad),bad);
+ for(const bad of ['','0','0.00','1.505','-1','abc','1,500','1,234.50','100000.01'])assert.throws(()=>posMoneyCents(bad),bad);
  assert.equal(formatUsd(350),'$3.50');
 });
 
