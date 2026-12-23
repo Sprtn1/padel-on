@@ -3119,6 +3119,8 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    if(handled){
     const moved=anchored===undefined?undefined:tileTop();
     if(moved!==undefined&&Math.abs(moved-anchored)>1)window.scrollBy({top:moved-anchored,behavior:'instant'});
+    // On a computer the amounts open below the fold of the basket: bring them into view.
+    if(act==='pos-pay'&&innerWidth>900)document.querySelector('.pos-pay-details')?.scrollIntoView({block:'nearest',behavior:'instant'});
     // Keep the scan box ready for the next item; after a sale, focus Next customer.
     if(act==='pos-quick-clear'){focusPosField('pos-quick-filter');return;}
     if(['pos-tab-open','pos-tab-rename'].includes(act)){if(document.getElementById('pos-tab-name'))focusPosField('pos-tab-name');return;}
