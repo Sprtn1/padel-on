@@ -75,3 +75,19 @@ test('the reservation editor flags an override only when the booking itself chan
  assert.match(sql,/enable trigger matchpoint_booking_ownership_guard/);
  assert.doesNotMatch(sql,/external_id\s*=/);
 });
+
+// Regression: converting a synced booking to private training failed when the
+// private client's name equalled the booking name, because no booking field
+// changed and the save left the override flag unset for the ownership guard.
+test('private training conversion always marks a synced booking as locally edited',async()=>{
+ const sql=await readFile(new URL('../supabase/migrations/20261223130000_court_training_same_name_conversion.sql',import.meta.url),'utf8');
+ const base=await readFile(new URL('../supabase/migrations/20261119150000_local_reservations_matchpoint_bulk.sql',import.meta.url),'utf8');
+ const target=sql.match(/old_update text:='([^']+)'/)[1];
+ const save=base.slice(base.indexOf('FUNCTION public.club_private_training_save('));
+ assert.equal(save.split(target).length,2,'the patched update must exist exactly once');
+ assert.match(sql,/external_local_override=CASE WHEN external_source=''matchpoint'' THEN true ELSE external_local_override END/);
+ assert.match(sql,/external_local_edited_at=CASE WHEN external_source=''matchpoint'' THEN now\(\) ELSE external_local_edited_at END/);
+ assert.match(sql,/raise exception 'club_private_training_save no longer matches/);
+ // The guard keeps protecting synced bookings; only the training save changes.
+ assert.doesNotMatch(sql,/disable trigger|FUNCTION public\.guard_matchpoint_booking_ownership/i);
+});
