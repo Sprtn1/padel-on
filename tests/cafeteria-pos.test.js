@@ -33,9 +33,9 @@ test('change is shown in dollars and lira, and short payments are flagged',()=>{
 });
 
 test('split payments need a Whish part below the total',()=>{
- assert.deepEqual(splitParts(300,'1'),{whish:100,cash:200});
+ assert.deepEqual(splitParts(300,'1'),{whish:100,cash:200,need:'cash'});
  assert.match(splitParts(300,'3').error,/less than the total/);
- assert.match(splitParts(300,'').error,/Whish part/);
+ assert.match(splitParts(300,'').error,/cash given or the Whish/);
 });
 
 test('the sale request carries quantities, the shown total and payment details only',()=>{
