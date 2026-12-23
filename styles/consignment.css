@@ -382,3 +382,30 @@ html[data-theme="dark"] :is(.pos-cat.active,.pos-tile-qty){color:#0d2018!importa
 .pos-checkout:not(:has(.pos-complete)){grid-template-columns:1fr}
 /* Phones: the shared panel style clips overflow, which stops the checkout bar from sticking. */
 @media(max-width:900px){html[data-theme] .workspace .pos-layout>.pos-basket{overflow:visible}}
+/* Refund of a scanned sale (Sell tab and Transactions) */
+.pos-sale-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pos-sale-actions .btn,.pos-refund-note .btn{width:auto}
+.pos-refund-form{display:grid;gap:12px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--green) 45%,transparent);background:color-mix(in srgb,var(--green) 6%,transparent)}
+.pos-refund-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pos-refund-head .btn{width:auto}
+.pos-refund-lines{list-style:none;margin:0;padding:0;display:grid}
+.pos-refund-lines li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.pos-refund-lines li>div:first-child{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.pos-refund-lines small{color:var(--muted)}
+.pos-refund-lines .is-returned{opacity:.6}
+.pos-refund-qty{min-width:30px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+.pos-refund-form .pos-qty{flex:none}
+.pos-refund-form .pos-qty-btn{width:44px;height:44px}
+.pos-refund-form .pos-qty-btn:disabled{opacity:.4}
+.pos-refund-choice{display:grid;gap:6px}
+.pos-refund-choice>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pos-refund-foot{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.pos-refund-foot .btn{min-height:44px}
+.pos-refund-foot .pos-total-big strong{font-size:26px}
+.pos-refund-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#f79009 12%,transparent);font-size:13px}
+.pos-refund-note p{margin:0;flex:1 1 200px;overflow-wrap:anywhere}
+.pos-refund-note .pos-void-form{flex:1 1 100%}
+.pos-refund-undone{opacity:.6}
+.pos-refund-older{margin-top:12px;display:grid;gap:8px}
+.pos-refund-older h4{margin:0;font-size:14px}
+@media(max-width:520px){.pos-refund-foot{grid-template-columns:1fr 1fr}.pos-refund-foot .pos-total-big{grid-column:1/-1}}

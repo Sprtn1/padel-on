@@ -785,7 +785,7 @@ function clubFinancialSnapshot(period,scope='month'){
  const sessions=state.privateLoaded&&!state.privateError?validPrivateEntries().filter(e=>e.entry_type==='session'&&inPeriod(e.entry_date)):null;
  const deposits=state.privateLoaded&&!state.privateError?validPrivateEntries().filter(e=>e.entry_type==='deposit'&&inPeriod(e.entry_date)):null;
  const cafeCharges=state.debtLoaded&&!state.debtError?validCafeteriaEntries().filter(e=>e.entry_type==='charge'&&inPeriod(e.entry_date)):null;
- const cafePayments=state.debtLoaded&&!state.debtError?validCafeteriaEntries().filter(e=>e.entry_type==='payment'&&inPeriod(e.entry_date)):null;
+ const cafePayments=state.debtLoaded&&!state.debtError?validCafeteriaEntries().filter(e=>e.entry_type==='payment'&&!e.source_pos_refund_id&&inPeriod(e.entry_date)):null;
  const matchmaking=state.finance.filter(e=>!e.deleted_at&&inPeriod(e.played_on));
  const sum=(items,key)=>items?.reduce((total,row)=>total+Number(row[key]||0),0)??null;
  const privateCharges=sum(sessions,'session_fee_cents'),privatePaid=sum(sessions,'paid_cents'),privateTopups=sum(deposits,'deposit_cents');
@@ -1444,7 +1444,7 @@ function debtDailyPanel(){
   const account=person&&!person.deleted_at
    ?btn('View account','debt-day-open-account','btn-light btn-xs',`data-id="${esc(person.id)}"`)
    :'<span class="tiny">Unavailable</span>';
-  return `<tr><td><strong>${esc(person?.name||'Unknown account')}</strong></td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td class="num"><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${esc(e.notes||'—')}</td><td>${account}</td></tr>`;
+  return `<tr><td><strong>${esc(person?.name||'Unknown account')}</strong></td><td>${e.entry_type==='charge'?tag('New debt','amber'):e.source_pos_refund_id?tag('Refund','green'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td class="num"><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${esc(e.notes||'—')}</td><td>${account}</td></tr>`;
  }).join('');
  const controls=`<div class="debt-daily-nav">
  <button type="button" class="btn btn-light btn-icon" data-action="debt-day-prev" aria-label="Previous day" title="Previous day">${icon('chevronLeft')}</button>
@@ -1453,7 +1453,7 @@ function debtDailyPanel(){
  ${btn('Today','debt-day-today','btn-light',day===limit?'disabled':'')}</div>`;
  return `<article class="panel debt-daily-panel">
  <div class="debt-daily-heading"><div><div class="eyebrow">Daily cafeteria activity</div><h2>Entries for ${niceDay(day,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</h2><p>Review purchases and payments across all cafeteria accounts for the selected date.</p></div>${controls}</div>
- <div class="debt-daily-summary"><div><span>Entries</span><strong>${totals.count}</strong></div><div><span>New debt</span><strong>${amount(totals.charges)}</strong></div><div><span>Payments</span><strong>${amount(totals.payments)}</strong></div><div><span>Net debt change</span><strong>${totals.net>0?'+':totals.net<0?'−':''}${amount(Math.abs(totals.net))}</strong></div></div>
+ <div class="debt-daily-summary"><div><span>Entries</span><strong>${totals.count}</strong></div><div><span>New debt</span><strong>${amount(totals.charges)}</strong></div><div><span>Payments</span><strong>${amount(totals.payments)}</strong>${totals.refunds?`<small>+ ${amount(totals.refunds)} refunds</small>`:''}</div><div><span>Net debt change</span><strong>${totals.net>0?'+':totals.net<0?'−':''}${amount(Math.abs(totals.net))}</strong></div></div>
  <div class="data-table-wrap"><table class="data-table debt-daily-table"><thead><tr><th>Person</th><th>Type</th><th>Amount</th><th>Notes</th><th>Account</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="panel-empty">No cafeteria debt entries recorded for this date.</td></tr>'}</tbody></table></div>
  </article>`;
 }
@@ -1463,7 +1463,7 @@ function debtPage(){
  const all=state.debtPeople.filter(p=>!p.deleted_at),owed=all.reduce((sum,p)=>sum+Math.max(0,debtOutstanding(p.id)),0);
  const credit=all.reduce((sum,p)=>sum+Math.max(0,-debtOutstanding(p.id)),0);
  const open=all.filter(p=>debtOutstanding(p.id)>0);
- const paidTotal=state.debtEntries.filter(e=>e.entry_type==='payment'&&!e.voided_at).reduce((sum,e)=>sum+Number(e.amount_cents),0);
+ const paidTotal=state.debtEntries.filter(e=>e.entry_type==='payment'&&!e.voided_at&&!e.source_pos_refund_id).reduce((sum,e)=>sum+Number(e.amount_cents),0);
  const selected=all.find(p=>p.id===state.debtSelected)||all[0]||null;
  const header=heading('Cafeteria / running balances','Cafeteria Debts','Track unpaid purchases, partial payments, and prepaid cafeteria credit in one account.',btn(`${icon('plus')} New Person`,'debt-new-person','btn-primary',ready?'':'disabled')+(ready?btn(`${icon('download')} Export Statement`,'debt-export','btn-light',selected?'':'disabled'):''));
  if(!ready)return `${header}<article class="panel"><div class="empty-prompt"><strong>${state.debtLoading?'Loading cafeteria debt records…':state.debtError?'Unable to load cafeteria debts':'Loading cafeteria debts…'}</strong><span>${state.debtError?esc(state.debtError):'Track cafeteria purchases, payments, and outstanding balances.'}</span>${state.debtError?btn('Retry','debt-retry','btn-light'):''}</div></article>`;
@@ -1486,7 +1486,7 @@ function debtPage(){
  <div class="debt-info-text">${balance>0?'Unpaid balance. Partial payments are accepted.':balance<0?'Prepaid credit will be used for future purchases.':'No outstanding balance.'}</div>
  <div class="panel-head"><div><h2>Purchases & payments</h2><p>${history.length} recorded transactions · latest first</p></div></div>
  <div class="data-table-wrap"><table class="data-table debt-transactions"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Remaining after</th><th>Notes</th><th>Correction</th></tr></thead><tbody>
- ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
+ ${history.map(({e,running})=>`<tr><td>${niceDay(e.entry_date)}</td><td>${e.entry_type==='charge'?tag('New debt','amber'):e.source_pos_refund_id?tag('Refund','green'):tag('Payment','green')+' <small>'+esc(e.payment_channel==='whish'?'Whish':e.payment_channel==='cash'?'Cash':'Unspecified')+'</small>'}</td><td><strong class="${e.entry_type==='payment'?'debt-clear':'debt-owing'}">${e.entry_type==='payment'?'−':'+'}${amount(e.amount_cents)}</strong></td><td>${debtBalanceLabel(running)}</td><td>${esc(e.notes||'—')}</td><td>${state.staff?.role==='admin'?btn('Void','debt-void','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="panel-empty">No cafeteria transactions yet.</td></tr>'}
  </tbody></table></div></article>`;
  return `${prefix}${accountViewControls("debts",selected)}<div class="debt-layout${accountViewClass("debts",selected)}">${directory}${details}</div>`;
 }
@@ -1496,7 +1496,7 @@ function debtExport(){
  if(!person||!state.debtLoaded||state.debtError)throw Error('Select a person with loaded history.');
  const rows=[['PADEL ON','Cafeteria Debt Statement'],['Person',person.name],[],['Purchase / Payment Date','Type','Payment method','Amount USD','Signed Balance USD (negative means credit)','Notes']];
  let balance=0;
- for(const e of debtPersonTransactions(person.id)){balance+=e.entry_type==='charge'?Number(e.amount_cents):-Number(e.amount_cents);rows.push([e.entry_date,e.entry_type,e.entry_type==='payment'?(e.payment_channel||'unspecified'):'',(Number(e.amount_cents)/100).toFixed(2),(balance/100).toFixed(2),e.notes]);}
+ for(const e of debtPersonTransactions(person.id)){balance+=e.entry_type==='charge'?Number(e.amount_cents):-Number(e.amount_cents);rows.push([e.entry_date,e.entry_type,e.entry_type==='payment'?(e.source_pos_refund_id?'refund':e.payment_channel||'unspecified'):'',(Number(e.amount_cents)/100).toFixed(2),(balance/100).toFixed(2),e.notes]);}
  rows.push([],['Final status',debtBalanceLabel(balance)],['Signed balance USD',(balance/100).toFixed(2)]);
  downloadCSV(rows,'padel-on-cafeteria-'+person.name.replace(/[^a-z0-9_-]+/gi,'-')+'.csv');
 }
@@ -3115,7 +3115,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
    // under the finger, so a second tap never lands on another product.
    const tileTop=()=>[...document.querySelectorAll('.pos-tiles .pos-quick-btn')].find(b=>b.dataset.id===id)?.getBoundingClientRect().top;
    const anchored=['pos-add','pos-dec'].includes(act)&&target.closest('.pos-tiles')?tileTop():undefined;
-   const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind}},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
+   const handled=await cafeteriaPos.action({dataset:{posAction:act.slice(4),id,kind:target.dataset.kind},closest:selector=>target.closest(selector)},{date:cafeteriaFinances.getDate(),locked:cafeteriaFinances.dayLocked()});
    if(handled){
     const moved=anchored===undefined?undefined:tileTop();
     if(moved!==undefined&&Math.abs(moved-anchored)>1)window.scrollBy({top:moved-anchored,behavior:'instant'});
@@ -3649,6 +3649,13 @@ document.addEventListener('submit',async e=>{
    e.preventDefault();
    if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
    try{await cafeteriaPos.submitVoid(e.target,cafeteriaFinances.getDate())}catch(err){toast(err.message||'Could not void the sale.',true)}
+   return;
+  }
+  if(e.target.dataset?.posRefund||e.target.dataset?.posRefundUndo){
+   e.preventDefault();
+   if(state.tab!=='cafeteria-finances'||!state.staff){toast('Authorized staff only.',true);return;}
+   const undo=Boolean(e.target.dataset.posRefundUndo);
+   try{await cafeteriaPos[undo?'submitUndoRefund':'submitRefund'](e.target,cafeteriaFinances.getDate())}catch(err){toast(err.message||(undo?'Could not undo the refund.':'Could not save the refund.'),true)}
    return;
   }
   if(e.target.dataset?.productsSave){
