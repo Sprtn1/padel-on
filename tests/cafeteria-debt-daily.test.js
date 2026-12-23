@@ -21,12 +21,12 @@ test('Daily debt view combines customers, filters dates, ignores voids and sorts
 });
 test('Daily totals separate charges and payments in cents without counting voids',()=>{
  assert.deepEqual(summarizeDebtDay(getDebtDayEntries(entries,'2026-10-25')),{
-  count:3,charges:950,payments:900,net:50
+  count:3,charges:950,payments:900,refunds:0,net:50
  });
  assert.deepEqual(summarizeDebtDay(getDebtDayEntries(entries,'2026-10-24')),{
-  count:1,charges:1250,payments:0,net:1250
+  count:1,charges:1250,payments:0,refunds:0,net:1250
  });
- assert.deepEqual(summarizeDebtDay([]),{count:0,charges:0,payments:0,net:0});
+ assert.deepEqual(summarizeDebtDay([]),{count:0,charges:0,payments:0,refunds:0,net:0});
 });
 test('Cafeteria daily panel has date controls, table and retained account history',()=>{
  const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
