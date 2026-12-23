@@ -1,0 +1,8 @@
+{
+  "name": "padel-on-staging",
+  "private": true,
+  "type": "module",
+  "description": "Builds the fake-data staging copy. Not used by the live site.",
+  "scripts": {"build": "node build.mjs"},
+  "dependencies": {"@electric-sql/pglite": "0.6.4"}
+}

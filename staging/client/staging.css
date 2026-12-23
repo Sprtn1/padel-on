@@ -1,0 +1,8 @@
+/* The two additions of the staging copy: a notice line and one-tap sign-in. */
+.staging-bar{display:flex;align-items:center;justify-content:center;gap:12px;min-height:36px;padding:4px 12px;background:#3b2a05;color:#ffe9b8;font:500 13px/1.3 Inter,system-ui,sans-serif}
+.staging-bar button{flex:none;min-height:28px;padding:2px 10px;border:1px solid #a88433;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
+.staging-bar button:hover{background:#5a420d}
+.staging-bar button:focus-visible{outline:2px solid #ffe9b8;outline-offset:2px}
+.staging-sign-in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 20px}
+.staging-sign-in p{grid-column:1/-1;margin:0;font-size:14px}
+.staging-sign-in .btn{justify-content:center;padding-inline:8px;white-space:normal}
