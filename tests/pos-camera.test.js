@@ -92,14 +92,14 @@ test('Products page: the camera fills the barcode of the open product',async()=>
   isAdmin:()=>true,rerender:()=>{},owner:()=>'u',camera:()=>camera});
  const store=make(true);await store.load();
  await store.action({dataset:{productsAction:'new'}});
- assert.match(store.page(),/data-action="products-camera"/);
+ assert.match(store.editor().content,/data-action="products-camera"/);
  const input={value:'',closest:()=>null};
  const doc={getElementById:id=>id==='products-barcode-input'?input:null};
  assert.equal(store.addScannedBarcode(' 5449000000996 ',doc),'5449000000996');
  assert.deepEqual(store.getState().form.barcodes,['5449000000996']);
  assert.throws(()=>store.addScannedBarcode('8000500037560',doc),/already belongs to "Kinder Bueno"/);
  const off=make(false);await off.load();await off.action({dataset:{productsAction:'new'}});
- assert.doesNotMatch(off.page(),/products-camera/);
+ assert.doesNotMatch(off.editor().content,/products-camera/);
 });
 
 test('long quick-tap names can wrap after slashes and stay inside their button',async()=>{
@@ -115,7 +115,7 @@ test('product form: existing categories are tap buttons that fill the field (iPh
  const store=createCafeteriaProducts({api:{rpc:async()=>payload},heading:(a,b,c='',d='')=>'<h1>'+b+'</h1>'+d,icon:()=>'',toast:()=>{},
   isAdmin:()=>true,rerender:()=>{},owner:()=>'u',camera:()=>false});
  await store.load();await store.action({dataset:{productsAction:'new'}});
- const html=store.page();
+ const html=store.editor().content;
  assert.match(html,/data-action="products-category" data-kind="Chocolate"/);
  assert.match(html,/data-action="products-category" data-kind="Drinks"/);
  const input={value:''};const picks=['Drinks','Chocolate'].map(kind=>({dataset:{kind},classList:{toggle(c,on){this.on=on;}},setAttribute(){}}));
@@ -148,7 +148,7 @@ test('every active product is a quick-tap button and the form no longer asks',as
  const payload={revision:1,lbp_rate:90000,lbp_round_to:5000,member_pct:80,products};
  const store=createCafeteriaProducts({api:{rpc:async()=>payload},heading:(a,b,c='',d='')=>'<h1>'+b+'</h1>'+d,icon:()=>'',toast:()=>{},isAdmin:()=>true,rerender:()=>{},owner:()=>'u',camera:()=>false});
  await store.load();await store.action({dataset:{productsAction:'new'}});
- const form=store.page();
+ const form=store.editor().content;
  assert.doesNotMatch(form,/type="checkbox" name="quick_tap"/);
  assert.match(form,/<input type="hidden" name="quick_tap" value="on">/);
 });

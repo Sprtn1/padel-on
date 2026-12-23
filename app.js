@@ -265,7 +265,10 @@ const consignmentInventory=lazyWorkspace('consignment','Consignment Inventory',(
 const cafeteriaProducts=lazyWorkspace('cafeteria-products','Cafeteria Products',()=>import('./lib/cafeteria-products.js'),m=>m.createCafeteriaProducts({
  api,heading,icon,toast,
  isAdmin:()=>state.staff?.role==='admin',owner:()=>api.getSession()?.user?.id,
- rerender:()=>{if(state.tab==='cafeteria-products'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
+ rerender:()=>{if(state.tab==='cafeteria-products'&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
+ // Add/Edit product is a pop-up. On a computer a new product starts in the barcode box, ready for the scanner.
+ showEditor:()=>{openModal('product-form');if(cafeteriaProducts.getState().form?.isNew&&!mobileNavigationViewport.matches)cafeteriaProducts.focusBarcode();},
+ hideEditor:()=>{if(state.modal?.type==='product-form')closeModal({force:true});}
 }));
 const shiftHandover=lazyWorkspace('cafeteria-finances','Shift Handover & Cash Check',()=>import(`./lib/cafeteria-shift-handover.js?v=${assetVersion}`),m=>m.createCafeteriaShiftHandover({
  api,amount,today,toast,
@@ -2362,6 +2365,7 @@ function privateClientModal(type,m){
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
 }
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
+ case 'product-form':{const form=cafeteriaProducts.editor();if(!form)return '';({title,subtitle,content}=form);break;}
  case 'report-export':{
   const doc=reportDocument(Boolean(m.comparisonOnly));title=m.comparisonOnly?'Export full comparison':'Generate report';subtitle=doc.start+' to '+doc.end+(doc.comparison?' vs '+doc.comparison.start+' to '+doc.comparison.end:'')+' · Beirut time';
   content='<div class="po-report-export"><p>Choose a file format and the sections to include. All files are generated from the same verified report data.</p><fieldset><legend>File format</legend><div class="po-export-formats">'+[['pdf','PDF','Branded, paginated management report'],['xlsx','Excel','Formatted worksheets and filters'],['csv','CSV','Structured UTF-8 data for analysis']].map(([id,label,detail])=>'<label><input type="radio" name="report-format" value="'+id+'" '+(id==='pdf'?'checked':'')+'><strong>'+label+'</strong><small>'+detail+'</small></label>').join('')+'</div></fieldset><fieldset><legend>Included sections</legend><div class="po-export-sections">'+doc.sections.map(s=>'<label><input type="checkbox" name="report-section" value="'+esc(s.id)+'" '+(s.rows.length?'checked':'')+'><span>'+esc(s.title)+'</span><small>'+(s.rows.length?s.rows.length+' rows':'Empty')+'</small></label>').join('')+'</div></fieldset><div class="modal-actions">'+btn('Cancel','close-modal','btn-light')+btn('Generate file','report-export-generate','btn-primary')+'</div></div>';break;
@@ -2461,7 +2465,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
  case 'confirm-delete':{title=m.entity==='finance'?'Remove Financial Record':'Void Team Match';subtitle='This change will be recorded in the history.';danger=true;content=`<p class="hint">${m.entity==='finance'?'The record will stop contributing to monthly revenue.':'The game will stop counting against team members’ weekly allowances.'} Are you sure?</p><form id="modal-form" data-save="confirm-delete">${formActions('Confirm',true)}</form>`;break;}
  case 'member-history':{const p=state.members.find(x=>x.id===m.id);const d=state.historyWeek;title=p?.name||'History';subtitle=`Week: ${weekLabel(d)}`;const gamesForWeek=state.historyWeek!==weekStart(today())?state.historyData?.games||[]:state.games;const logs=gamesForWeek.filter(x=>x.member_id===m.id&&!x.voided_at&&x.played_on>=d&&x.played_on<=addDays(d,6)).sort((a,b)=>b.played_on.localeCompare(a.played_on));const init=state.balances.find(x=>x.member_id===m.id&&x.week_start===d);content=`<div class="notice">${icon('info')} ${status(p,d).used} game(s) counted this week${init?.used?` · includes ${init.used} starting game(s)`:''}.</div>${logs.length?logs.map(g=>`<div class="activity-line"><div class="activity-avatar">${icon('calendar')}</div><div class="activity-copy"><strong>${niceDay(g.played_on)}</strong><small>${g.benefit_type==='free'?'Free game':'Half-price game'}</small></div></div>`).join(''):'<div class="panel-empty">No game entries during this week.</div>'}<div class="modal-actions">${btn('Close','close-modal','btn-light')}</div>`;break;}
  }
- return `<div class="modal-backdrop ${m.type==='other-history'?'ob-history-backdrop':m.type==='quick-debt-payment'?'po-debt-modal-backdrop':''}" id="modal-backdrop"><div class="modal ${m.type==='other-history'?'ob-history-drawer':m.type==='edit-other'?'ob-edit-modal':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close')}</button></div><div class="modal-body">${content}</div></div></div>`
+ return `<div class="modal-backdrop ${m.type==='other-history'?'ob-history-backdrop':m.type==='quick-debt-payment'?'po-debt-modal-backdrop':''}" id="modal-backdrop"><div class="modal ${m.type==='other-history'?'ob-history-drawer':m.type==='edit-other'?'ob-edit-modal':m.type==='product-form'?'pos-product-modal':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close')}</button></div><div class="modal-body">${content}</div></div></div>`
 }
 function formActions(text,danger=false){return `<div class="modal-actions">${btn('Cancel','close-modal','btn-light')}<button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}" id="save-button">${esc(text)}</button></div>`}
 function openModal(type,id=null,more={}){
@@ -2472,7 +2476,10 @@ function closeModal({force=false,restoreFocus=true}={}){
   if(!window.confirm('The last transaction has not been confirmed. Check the account history before starting another payment. Close anyway?'))return false;
   force=true;
  }
- if(!force&&!formMotionModule.shouldDismiss({working,dirty:formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
+ const productForm=state.modal?.type==='product-form';
+ if(!force&&productForm&&cafeteriaProducts.isSaving())return false;
+ if(!force&&!formMotionModule.shouldDismiss({working,dirty:productForm?cafeteriaProducts.hasUnsavedChanges():formMotion.needsDiscard(state.modal),confirmDiscard:()=>window.confirm('Discard unsaved changes?')}))return false;
+ if(productForm)cafeteriaProducts.closeEditor();
  state.modal=null;formMotion.reset();
  const root=document.getElementById('modal-root');if(root)root.innerHTML='';
  lastRenderedModal=null;lastRenderedMarkup=null;updateNavigationInert();
@@ -3599,7 +3606,8 @@ document.addEventListener('click',async e=>{
  const summary=e.target.closest('summary');const disclosure=summary?.parentElement;
  if(e.isTrusted&&disclosure?.matches('details:is(.cafe-fold,.private-client-notes,.tm-member-notes,.whish-group-details,.order-removed)')&&!disclosure.open)explicitDisclosures.add(disclosure);
  beginResultInteraction(e);
- if(e.target.id==='modal-backdrop'){closeModal();return;}
+ // A stray tap beside the product pop-up must not close it: only ×, Cancel, Escape or Save do.
+ if(e.target.id==='modal-backdrop'){if(state.modal?.type!=='product-form')closeModal();return;}
  const tab=e.target.closest('[data-tab]');if(tab){
   if(tab.closest('.po-mobile-dock')&&tab.dataset.tab===state.tab)return;
   try{await navigateToTab(tab.dataset.tab);}catch(err){toast(err.message||'Navigation failed',true);}
@@ -3859,6 +3867,7 @@ document.addEventListener('input',e=>{
    focusPosField(id,caret);
    return;
   }
+  if(state.modal?.type==='product-form'&&e.target.form?.dataset.productsSave==='product')cafeteriaProducts.typed(e.target.form);
   if(e.target.id==='products-cost'&&state.tab==='cafeteria-products'&&state.staff){cafeteriaProducts.costTyped(e.target);return;}
   if(e.target.id==='products-search'&&state.tab==='cafeteria-products'&&state.staff){
    const cursor=e.target.selectionStart;
