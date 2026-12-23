@@ -83,3 +83,14 @@ test('the pop-up cannot be closed while its save is running',async()=>{
 test('tapping outside the product pop-up does nothing',()=>{
  assert.match(app,/e\.target\.id==='modal-backdrop'\)\{if\(state\.modal\?\.type!=='product-form'\)closeModal\(\);return;\}/);
 });
+
+test('a comma from an iPhone number keypad works as the decimal point: the L.L. price shows and saves',async()=>{
+ let saved=null;
+ const {store}=harness((n,a)=>{saved=a;return {id:'b'};});
+ await store.load();await act(store,'edit',{id:'b'});
+ const typed=price=>{const f=form({name:'Kinder Bueno',category:'Chocolate',cost:'',price},'b');store.typed(f);return f;};
+ typed('2.15');assert.match(store.editor().content,/= 200,000 L\.L\./);
+ const f=typed('2,15');assert.match(store.editor().content,/= 200,000 L\.L\./);
+ await store.submit(f);
+ assert.equal(saved.p_price_cents,215);
+});
