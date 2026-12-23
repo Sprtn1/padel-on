@@ -73,6 +73,12 @@
 .pos-rate-card small{display:block;margin-top:6px;color:var(--muted)}
 .btn-link{border:0;background:none;padding:0;color:var(--green);font-weight:750;text-decoration:underline;cursor:pointer}
 .workspace .inv-summary:has(.pos-rate-card){grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Add/Edit product pop-up: two columns on a computer, one on a phone (shared dialog in #modal-root). */
+html[data-theme] #modal-root .pos-product-modal{width:min(100%,680px)}
+.pos-product-form .pos-editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px 12px;margin-top:0}
+.pos-product-form .pos-editor-grid .form-field{margin:0}
+.pos-product-form .pos-editor-grid>:is(label:first-child,.pos-category-field,.pos-suggest){grid-column:1/-1}
+.pos-product-form .pos-category-field{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 @media(max-width:720px){
  .pos-editor-grid{grid-template-columns:1fr}
  .workspace .inv-summary:has(.pos-rate-card){grid-template-columns:repeat(2,minmax(0,1fr))}

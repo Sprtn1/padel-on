@@ -198,7 +198,7 @@ test('cost is optional, 1.5 × cost is suggested, and the admin keeps the final 
  const {form}=fakeForm({name:'Chips',category:'Snacks',cost:'1.00',price:'',quick_tap:''},{productsSave:'product',id:h.store.getState().form.id});
  await h.store.action({dataset:{productsAction:'use-suggested'},closest:()=>form});
  assert.equal(h.store.getState().form.draft.price,'1.50');
- assert.match(h.store.page(),/Suggested price[\s\S]*\$1\.50/);
+ assert.match(h.store.editor().content,/Suggested price[\s\S]*\$1\.50/);
  const save=fakeForm({name:'Chips',category:'Snacks',cost:'1.00',price:'1.75',quick_tap:''},{productsSave:'product',id:h.store.getState().form.id}).form;
  await h.store.submit(save);
  const call=h.calls.find(c=>c[0]==='cafeteria_product_save')[1];
