@@ -45,6 +45,18 @@ test('typing a name still shows results, once the typing pauses',async()=>{
  assert.equal(h.count.typing,2);
 });
 
+test('an unknown barcode is reported and does not stay in the box for the next scan',async()=>{
+ const h=await harness();
+ h.type('search','9999999999999');
+ assert.throws(()=>h.pos.scan('9999999999999'),/Unknown barcode 9999999999999/);
+ assert.equal(h.pos.getState().search,'');
+ h.type('search',CODE);h.pos.scan(CODE);
+ assert.deepEqual(h.pos.getState().basket,[{id:'w',qty:1}]);
+ // A mistyped name stays, so staff can correct it.
+ assert.throws(()=>h.pos.scan('zzzzzz'),/No product matches/);
+ assert.equal(h.pos.getState().search,'zzzzzz');
+});
+
 test('other fields are drawn at once and signing out drops a waiting redraw',async()=>{
  const h=await harness();
  h.pos.setField('received-usd','5');
