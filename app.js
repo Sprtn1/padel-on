@@ -291,7 +291,14 @@ const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/c
  canDebt:()=>staffPermission('debts_view')&&staffPermission('debts_add'),
  canView:()=>staffPermission('cafeteria-finances_view'),
  canVoid:()=>staffPermission('cafeteria-finances_delete'),
- rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()}
+ rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
+ // Drawn shortly after typing in a search box pauses: keep the cursor where it was.
+ redrawTyping:()=>{
+  if(state.tab!=='cafeteria-finances'||!api.getSession()?.access_token||autoRefreshRunning)return;
+  const field=document.activeElement,id=field?.id,caret=field?.selectionStart??null;
+  render();
+  if(['pos-scan','pos-quick-filter'].includes(id))focusPosField(id,caret);
+ }
 }));
 // Open tabs: save a pending change before the phone sleeps; on return, look for tabs
 // other phones opened (at most once a minute, only after the Sell tab was used).
@@ -3864,7 +3871,8 @@ document.addEventListener('input',e=>{
   if(['pos-scan','pos-quick-filter','pos-received-usd','pos-received-lbp','pos-whish','pos-tab-name'].includes(e.target.id)&&state.tab==='cafeteria-finances'&&state.staff){
    const id=e.target.id,caret=e.target.selectionStart;
    cafeteriaPos.setField({'pos-scan':'search','pos-quick-filter':'quick-filter','pos-received-usd':'received-usd','pos-received-lbp':'received-lbp','pos-whish':'whish','pos-tab-name':'tab-name'}[id],e.target.value);
-   focusPosField(id,caret);
+   // The two search boxes are drawn once typing pauses, so they still have the cursor.
+   if(!['pos-scan','pos-quick-filter'].includes(id))focusPosField(id,caret);
    return;
   }
   if(state.modal?.type==='product-form'&&e.target.form?.dataset.productsSave==='product')cafeteriaProducts.typed(e.target.form);
@@ -4106,6 +4114,9 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();
   const value=e.target.value;
   try{cafeteriaPos.scan(value)}catch(err){toast(err.message,true)}
+  // The typed code was never drawn, so an unchanged page would leave it in the box.
+  const box=document.getElementById('pos-scan'),search=cafeteriaPos.getState()?.search??'';
+  if(box&&box.value!==search)box.value=search;
   focusPosField('pos-scan');
   return;
  }
