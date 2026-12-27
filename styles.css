@@ -912,3 +912,12 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .reminders-actions{margin:0}
 .reminders-composer p{font-size:12px;color:var(--muted);margin:0}
 @media(max-width:650px){.reminders-row{padding:12px}.reminders-row-main{grid-template-columns:minmax(70px,.8fr) minmax(0,1.8fr);gap:9px}.reminders-row-main>.btn{justify-self:end}.reminders-stats{gap:6px}.reminders-stats .ck-detail-box{padding:10px}.reminders-stats span{font-size:10px}.reminders-fields{grid-template-columns:1fr}.reminders-filters .btn{font-size:12px;min-height:42px}.reminders-actions>.btn{flex:1}}
+
+/* Coaches and matchmakers in Settings */
+.people-list{margin:4px 0 16px}
+.people-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--stroke)}
+.people-row>div{flex:1;min-width:0}
+.people-row strong,.people-row small{display:block;overflow-wrap:anywhere}
+.people-row small{margin-top:3px;font-size:12px;color:var(--muted)}
+.people-row.inactive strong{opacity:.65}
+.workspace[data-page="settings"] .people-settings .people-row .btn{width:auto;margin:0;flex:none}
