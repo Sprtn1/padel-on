@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import * as clubPeopleModule from '../lib/club-people.js';
 import {getMatchmakingFinance,getMatchmakingCurrentStreak} from '../lib/logic.js';
 
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
@@ -52,8 +53,8 @@ test('Rendered matchmaking commission cards and rows distinguish fixed rates fro
  const render=(person,rows)=>{
   const finance=getMatchmakingFinance(rows,'2026-11');
   const date='2026-11-29';
-  const names=['state','selectedMatchmaker','financials','personStreak','esc','heading','btn','icon','tag','commissionModeLabel','monthLabel','monthKey','today','summaryCard','amount','payableCommissionCard','commissionSettlementPanel','niceDay'];
-  const args=[{matchmakers:[person],staff:{role:'admin'},month:'2026-11'},()=>person,()=>finance,()=>getMatchmakingCurrentStreak(rows,date,person),String,()=>'',()=>'',()=>'',v=>v,p=>p.commission_mode==='fixed'?'Fixed '+p.commission_bps/100+'%':'Streak',String,d=>d.slice(0,7),()=>date,(label,value,detail)=>'<div class="card">'+label+' | '+value+' | '+detail+'</div>',c=>'$'+(c/100).toFixed(2),()=>'',()=>'',String];
+  const names=['state','selectedMatchmaker','financials','personStreak','esc','heading','btn','icon','tag','commissionModeLabel','monthLabel','monthKey','today','summaryCard','amount','payableCommissionCard','commissionSettlementPanel','niceDay','clubPeopleModule','commissionSettlement'];
+  const args=[{matchmakers:[person],staff:{role:'admin'},month:'2026-11'},()=>person,()=>finance,()=>getMatchmakingCurrentStreak(rows,date,person),String,()=>'',()=>'',()=>'',v=>v,p=>p.commission_mode==='fixed'?'Fixed '+p.commission_bps/100+'%':'Streak',String,d=>d.slice(0,7),()=>date,(label,value,detail)=>'<div class="card">'+label+' | '+value+' | '+detail+'</div>',c=>'$'+(c/100).toFixed(2),()=>'',()=>'',String,clubPeopleModule,()=>({carryOut:0})];
   return new Function(...names,app.slice(start,end)+'\nreturn financePage();')(...args);
  };
  const person={id:'p',name:'Test matchmaker',active:true,commission_mode:'fixed',commission_bps:2000};

@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -54,7 +54,8 @@ const [
  import(`./lib/mobile-form-viewport.js?v=${assetVersion}`),
  import('./lib/top-days-report.js'),
  import(`./lib/court-heatmap.js?v=${assetVersion}`),
- import(`./lib/report-breakdown.js?v=${assetVersion}`)
+ import(`./lib/report-breakdown.js?v=${assetVersion}`),
+ import(`./lib/club-people.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1734,7 +1735,7 @@ function privateClientsPage(){
  const credit=stats.filter(x=>x.balance>0).reduce((sum,x)=>sum+x.balance,0);
  const owed=stats.filter(x=>x.balance<0).reduce((sum,x)=>sum-x.balance,0);
  const activeSessions=state.privateEntries.filter(r=>r.entry_type==='session'&&!r.voided_at);
- const controls=btn(`${icon('plus')} Add Client`,'private-add-client','btn-primary')+(ready?btn(`${icon('download')} Export Client CSV`,'private-export','btn-light',!selected?'disabled':''):'');
+ const controls=btn(`${icon('plus')} Add Client`,'private-add-client','btn-primary')+(ready&&state.staff?.role==='admin'?btn('Manage Coaches','manage-people','btn-light'):'')+(ready?btn(`${icon('download')} Export Client CSV`,'private-export','btn-light',!selected?'disabled':''):'');
  const headline=heading('Client coaching','Private Sessions','Track client IDs, coaching sessions, payments, prepaid credit, and outstanding balances.',controls);
  if(!ready)return `${headline}<div class="panel"><div class="panel-body"><div class="empty-prompt"><strong>${state.privateLoading?'Loading private sessions…':state.privateError?'Private Sessions unavailable':'Loading client records…'}</strong><span>${state.privateError?esc(state.privateError):'Client and coach records are visible only to authorized staff.'}</span>${state.privateError?btn('Try again','private-retry','btn-light'):''}</div></div></div>`;
  const view=workspaceMode('private-clients'),tabs=pageWorkspaceTabs('private-clients');
@@ -1910,12 +1911,12 @@ function financePage(){
  const person=selectedMatchmaker();if(!person)return '<div class="panel-empty">No matchmaking personnel configured.</div>';
  const f=financials();
  const streak=personStreak(person),currentRate=streak.currentCommissionBps/100,fixed=person.commission_mode==='fixed';
- const tabs=state.matchmakers.filter(p=>p.active||p.id===person.id).map(p=>`<button type="button" class="matchmaker-tab ${p.id===person.id?'selected':''}" data-action="select-matchmaker" data-id="${esc(p.id)}" aria-pressed="${p.id===person.id}">${esc(p.name)}</button>`).join('');
+ const tabs=clubPeopleModule.visibleMatchmakers(state.matchmakers,person.id,p=>commissionSettlement(state.month,p).carryOut).map(p=>`<button type="button" class="matchmaker-tab ${p.id===person.id?'selected':''}" data-action="select-matchmaker" data-id="${esc(p.id)}" aria-pressed="${p.id===person.id}">${esc(p.name)}</button>`).join('');
  const incomplete=person.name.startsWith('Legacy matchmaker')?`<div class="notice warn">${icon('alert')} Ask an administrator to update this matchmaker’s name.</div>`:'';
  return `${heading('Matchmaking / commissions','Revenue & Commission',`Monthly revenue and commissions for ${esc(person.name)}.`,btn(`${icon('plus')} Add Matchmaking Game`,'add-nazih','btn-primary')+btn(`${icon('download')} Export CSV`,'export-finance','btn-light'))}
  <div class="matchmaker-switch"><div class="matchmaker-switch-label">Select matchmaker</div><div class="matchmaker-tabs" role="group" aria-label="Choose matchmaking person">${tabs}</div></div>
  ${incomplete}
- <div class="toolbar po-v3-commission-controls"><div class="inline-info">${tag(commissionModeLabel(person),'gray')}${state.staff?.role==='admin'?btn('Edit Commission','edit-matchmaker-commission','btn-light',`data-id="${esc(person.id)}"`):''}</div></div>
+ <div class="toolbar po-v3-commission-controls"><div class="inline-info">${tag(commissionModeLabel(person),'gray')}${state.staff?.role==='admin'?btn('Edit Commission','edit-matchmaker-commission','btn-light',`data-id="${esc(person.id)}"`)+btn('Manage Matchmakers','manage-people','btn-light'):''}</div></div>
  <div class="toolbar"><div class="money-note">Matchmaking game amounts · full court total, Cash + Whish combined · ${esc(person.name)}</div><div class="month-control"><button data-action="prev-month" title="Previous month" aria-label="Previous month">${icon('chevronLeft')}</button><strong>${monthLabel(state.month)}</strong><button data-action="next-month" ${state.month>=monthKey(today())?'disabled':''} title="Next month" aria-label="Next month">${icon('chevronRight')}</button></div></div>
  <section class="finance-grid four-up matchmaking-streak-grid">${summaryCard('Revenue collected',amount(f.total),esc(person.name)+' · this month','wallet',true)}${summaryCard('Commission this month',amount(f.fee),'Sum of each game’s applicable rate','coins')}${payableCommissionCard(state.month,person)}${summaryCard('Current commission',currentRate+'%',fixed?'Rate applicable today · per matchmaker':('Streak: '+streak.currentStreak+' day'+(streak.currentStreak===1?'':'s')+' · '+(streak.continuesToday?(streak.lastActiveDay===today()?'Active today':'Can continue today'):'Starts again on next game')),'spark')}</section>
  ${commissionSettlementPanel(state.month,person)}
@@ -1963,7 +1964,7 @@ function adminAccountManagementCards(section='all'){
 function canUseOrderLists(){return Boolean(api.getSession()?.access_token&&['admin','staff'].includes(state.staff?.role)&&(staffPermission('order-counter_view')||staffPermission('reem-items_view')));}
 function matchmakerCommissionSettings(){
  if(state.staff?.role!=='admin')return '';
- return `<article id="po-settings-commissions" class="panel settings-box"><h3>Matchmaking commissions</h3><p>Set an independent commission policy for each matchmaker. New policies apply to newly recorded games.</p>${state.matchmakers.map(p=>`<div class="toolbar"><div><strong>${esc(p.name)}</strong><div class="hint">${esc(commissionModeLabel(p))}</div></div>${btn('Edit','edit-matchmaker-commission','btn-light',`data-id="${esc(p.id)}"`)}</div>`).join('')||'<div class="notice">No matchmakers loaded.</div>'}<div class="notice">Streak: 15% · 15% · 20% · 20% · 25% · 25% · 30%. Fixed: the same chosen percentage for each new game.</div></article>`;
+ return clubPeopleModule.peopleSettings({coaches:state.privateCoaches,coachesReady:state.privateLoaded,coachesError:state.privateError,matchmakers:state.matchmakers,commissionLabel:commissionModeLabel},{esc,btn,tag});
 }
 function syncDiagnosticsCard(){
  if(state.staff?.role!=='admin'||!api.getNetworkDiagnostics)return '';
@@ -2332,7 +2333,7 @@ function privateClientModal(type,m){
    if(!entry)throw Error('Linked session is unavailable. Refresh first.');
    const edit=m.mode==='edit',cancel=m.mode==='cancel';
    const label=edit?'Edit completed session':cancel?'Cancel reservation':'Undo confirmation';
-   const coachOptions=state.privateCoaches.filter(c=>c.active).map(c=>[c.id,c.name+' · '+c.category]);
+   const coachOptions=state.privateCoaches.filter(c=>c.active||c.id===entry.coach_id).map(c=>[c.id,c.name+' · '+c.category+(c.active?'':' (inactive)')]);
    const content=`<form id="modal-form" data-save="correct-private-training">
     <div class="notice ${edit?'':'warn'}">${edit?'Updates the linked session and timetable fee/coach together. The posting date and payment stay unchanged.':cancel?'Cancels the local court reservation and reverses the unpaid session charge. MatchPoint must be cancelled separately if necessary.':'Reverses the unpaid session charge and restores the booking to awaiting completion, so it can be edited or confirmed again.'} Closed financial days must be reopened first.</div>
     ${edit?selectField('coach_id','Coach',coachOptions,entry.coach_id)+field('session_fee','Session fee ($)',(Number(entry.session_fee_cents)/100).toFixed(2),'number','required min="0" step="0.01"'):''}
@@ -2449,6 +2450,8 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
   content=`<form id="modal-form" data-save="save-other">${field('played_on','Game date',today(),'date',`required max="${today()}" min="${addDays(today(),-30)}"`)}${choices}${textareaField('notes','Notes (optional)')}${formActions('Record Game')}</form>`;break;
  }
  case 'matchmaker-commission': {const p=state.matchmakers.find(x=>x.id===m.id);if(state.staff?.role!=='admin'||!p)throw Error('Administrator access required.');title='Edit Commission';subtitle=p.name;content=`<form id="modal-form" data-save="save-matchmaker-commission">${selectField('commission_mode','Commission type',[['streak','Streak'],['fixed','Fixed percentage']],p.commission_mode||'streak')}${field('commission_rate','Fixed percentage (used only in fixed mode)',Number(p.commission_bps??2000)/100,'number','required min="0" max="100" step="0.01"')}<div class="notice">Existing games keep their assigned policy. Switching to streak starts a new streak.</div>${formActions('Save Commission')}</form>`;break;}
+ case 'coach': {const p=state.privateCoaches.find(x=>x.id===m.id);if(state.staff?.role!=='admin'||m.id&&!p)throw Error('Administrator access required.');title=p?'Edit Coach':'Add Coach';subtitle=p?.name||'';content=clubPeopleModule.coachForm(p,p?clubPeopleModule.upcomingCoachSessions(state.privateBookings,p.id,today()):0,{field,selectField,formActions});break;}
+ case 'matchmaker': {const p=state.matchmakers.find(x=>x.id===m.id);if(state.staff?.role!=='admin'||m.id&&!p)throw Error('Administrator access required.');title=p?'Edit Matchmaker':'Add Matchmaker';subtitle=p?.name||'';content=clubPeopleModule.matchmakerForm(p,{field,selectField,formActions});break;}
  case 'finance': {const person=selectedMatchmaker();const rec=state.finance.find(x=>x.id===m.id);if(rec?.source_reservation_id)throw Error('Edit this game in the Court Timetable.');if(rec&&person&&rec.matchmaker_id!==person.id)throw Error('Selected person does not own this record.');title=rec?'Edit Matchmaking Game':'Add Matchmaking Game';subtitle=(person?person.name+' · ':'')+'Revenue collected from the other players (USD).';content=`<form id="modal-form" data-save="save-finance"><div class="form-cols">${field('played_on','Game date',rec?.played_on||today(),'date',`required max="${today()}"`)}${field('amount','Amount received ($)',rec?Number(rec.amount_cents/100).toFixed(2):'','number','required min="0" max="1000000000" step="0.01" placeholder="45.00"')}</div>${field('players','Other players (optional)',rec?.players||'','text','maxlength="255"')}${textareaField('notes','Notes (optional)',rec?.notes||'')}${formActions(rec?'Save Changes':'Save Revenue')}</form>`;break;}
 
  case 'edit-member': {const p=state.members.find(x=>x.id===m.id);title=p?'Edit Team Member':'Add Team Member';subtitle='Only administrators can modify the team roster.';content=`<form id="modal-form" data-save="save-member">${field('name','Full name',p?.name||'','text','required maxlength="100" minlength="2"')}${selectField('team_category','Team category',TEAM_GROUPS,p?.team_category||'team')}<div class="form-cols">${field('weekly_allowance','Weekly allowance',p?.weekly_allowance??0,'number','min="0" max="30" required')}${selectField('active','Status',[['true','Active'],['false','Inactive']],p?.active===false?'false':'true')}</div>${selectField('unlimited','Free game rule',[['false','Weekly allowance'],['true','Unlimited free games']],p?.unlimited?'true':'false')}${formActions(p?'Save Member':'Create Member')}</form>`;break;}
@@ -2477,7 +2480,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
 function formActions(text,danger=false){return `<div class="modal-actions">${btn('Cancel','close-modal','btn-light')}<button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}" id="save-button">${esc(text)}</button></div>`}
 function openModal(type,id=null,more={}){
  if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
- state.modal={type,id,...(['team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
+ state.modal={type,id,...(['coach','matchmaker','team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal({force=false,restoreFocus=true}={}){
  if(!force&&!working&&state.modal?.financialAttempt){
   if(!window.confirm('The last transaction has not been confirmed. Check the account history before starting another payment. Close anyway?'))return false;
@@ -2710,7 +2713,7 @@ async function loadData(resetTab=false,{background=false,tables=null,profileOnly
    readDataset('team_games','games',`played_on=gte.${since}`,options),
    readDataset('reset_events','resets',`week_start=gte.${since}`,options),
    readDataset('other_players','special','',options),readDataset('other_games','specialGames',`played_on=gte.${addDays(today(),-36)}`,options),
-   readDataset('matchmakers','matchmakers','',options).then(list=>[...list].sort((a,b)=>a.id.localeCompare(b.id))).catch(()=>[]),
+   readDataset('matchmakers','matchmakers','',options).then(list=>clubPeopleModule.sortMatchmakers(list)).catch(()=>[]),
    historyRequest
   ]);
   if(generation!==sharedLoadGeneration||!api.getSession()?.access_token||api.getSession()?.user?.id!==auth.user.id||idleLogoutStarted)return;
@@ -2744,7 +2747,8 @@ async function runMutation(task,success='Saved successfully',refresh=null){
   await task();
   if(api.getSession()?.user?.id!==owner)return;
   closeModal({force:true,restoreFocus:false});toast(success);
-  if(refresh&&state.tab===tab){
+  if(refresh?.kind==='local')render();
+  else if(refresh&&state.tab===tab){
    // Account/ledger saves never need the shared team and matchmaking datasets.
    // Cold account data uses the existing complete-load fallback.
    if(refresh.kind==='private'){
@@ -2843,7 +2847,7 @@ async function recordAccountFinancialIntent(modal,name,payload,duplicate,descrip
 function mutationSuccessMessage(form){
  const messages={
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
-  'save-other-player':'Player saved','save-matchmaker-commission':'Commission settings saved','save-finance':'Payment recorded','save-settlement':'Settlement recorded',
+  'save-other-player':'Player saved','save-matchmaker-commission':'Commission settings saved','save-coach':'Coach saved','save-matchmaker':'Matchmaker saved','save-finance':'Payment recorded','save-settlement':'Settlement recorded',
   'save-private-client':'Private client saved','save-private-session':'Private session recorded',
   'save-private-deposit':'Deposit recorded','close-private-balance':'Private balance closed',
   'save-debt-person':'Cafeteria account saved','save-debt-charge':'Charge recorded',
@@ -3018,6 +3022,17 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
   if(player.status==='alternating_free_paid'&&data.game_type!==alternatingBenefitNext(player))
    throw Error('The next game type has changed. Reopen this form.');
   await api.rpc('record_other_game',{p_game_id:m.requestId,p_player_id:m.id,p_played_on:data.played_on,p_game_type:data.game_type,p_notes:data.notes||''});break;
+ }
+ // The saved row comes back from the server, so the lists update without reading them again.
+ case 'save-coach':{
+  if(state.staff?.role!=='admin')throw Error('Administrator access required.');
+  const row=await api.rpc('club_coach_save',clubPeopleModule.coachPayload(data,state.privateCoaches,m.id||m.requestId,!m.id));
+  state.privateCoaches=clubPeopleModule.replacePerson(state.privateCoaches,row);cafeteriaFinances.forgetPeople();break;
+ }
+ case 'save-matchmaker':{
+  if(state.staff?.role!=='admin')throw Error('Administrator access required.');
+  const row=await api.rpc('club_matchmaker_save',clubPeopleModule.matchmakerPayload(data,state.matchmakers,m.id||m.requestId,!m.id));
+  state.matchmakers=clubPeopleModule.sortMatchmakers(clubPeopleModule.replacePerson(state.matchmakers,row));cafeteriaFinances.forgetPeople();break;
  }
  case 'save-matchmaker-commission':{
    if(state.staff?.role!=='admin'||!state.matchmakers.some(p=>p.id===m.id))throw Error('Administrator access required.');
@@ -3587,6 +3602,9 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'record-other':if(!staffPermission('other_view')||!staffPermission('other_add'))throw Error('Recording Other Benefits games is not permitted.');openModal('other-game',id);break;
   case 'view-other-history':await openOtherHistory(id);break;
  case 'edit-matchmaker-commission':if(state.staff?.role!=='admin')throw Error('Administrator access required.');openModal('matchmaker-commission',id);break;
+ case 'new-coach':case 'edit-coach':if(state.staff?.role!=='admin')throw Error('Administrator access required.');openModal('coach',act==='new-coach'?null:id);break;
+ case 'new-matchmaker':case 'edit-matchmaker':if(state.staff?.role!=='admin')throw Error('Administrator access required.');openModal('matchmaker',act==='new-matchmaker'?null:id);break;
+ case 'manage-people':if(state.staff?.role!=='admin')throw Error('Administrator access required.');await navigateToTab('settings');if(state.tab==='settings'){pageViews.settings='commissions';render();focusWorkspaceView();}break;
   case 'select-matchmaker':if(!state.matchmakers.some(p=>p.id===id))throw Error('Unknown matchmaker.');state.matchmakerId=id;render();break;
  case 'add-nazih':openModal('finance');break;
  case 'edit-nazih':if(state.finance.some(row=>row.id===id&&row.source_reservation_id))throw Error('Edit this game in the Court Timetable.');openModal('finance',id);break;
@@ -4182,6 +4200,7 @@ async function refreshStaffData(tables=null){
   !staffSyncIsActive()||allDataRefreshBusy)return false;
  allDataRefreshBusy=true;autoRefreshRunning=true;
  try{
+  if(tables?.some(t=>t==='private_coaches'||t==='matchmakers'))cafeteriaFinances.forgetPeople();
   // Run the shared tables and each independent page feed concurrently.
   // listAll's in-flight coalescer merges overlapping reads of the same table.
   // Keep each page feed up to date after a change while staff are active.
