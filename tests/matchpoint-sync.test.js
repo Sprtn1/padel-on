@@ -69,6 +69,29 @@ test('worker inserts one amount-free record even if another feed repeats the cou
  assert(requests.filter(r=>r.url.pathname.includes('/rest/v1/')).every(r=>r.options.headers['X-Api-Token']===undefined));
 });
 
+test('an unmapped court warning names the booking and court even with PascalCase provider fields',async()=>{
+ const env={
+  MATCHPOINT_HOST:'https://matchpoint.example.com',MATCHPOINT_API_TOKEN:'secret',MATCHPOINT_FEEDS:'bookings',
+  MATCHPOINT_COURT_MAP_JSON:JSON.stringify({'Court 1':{sport:'padel',court:'C1'}}),
+  SUPABASE_URL:'https://example.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'private-key'
+ };
+ const stateWrites=[];
+ const response=data=>({ok:true,status:200,text:async()=>JSON.stringify(data),json:async()=>data});
+ const fetcher=async(url,options={})=>{
+  const path=new URL(url).pathname;
+  if(path.startsWith('/api/query/'))return response({Ok:true,HasMore:false,Data:[
+   {Id:784,ResourceName:'Pickle Court',Date:'2026-11-16',StartTime:'18:00',EndTime:'19:00',Status:'ACTIVE',Participants:[]}]});
+  if(path.endsWith('/matchpoint_claim_query_request'))return response(true);
+  if(path.endsWith('/matchpoint_sync_status')){
+   if(options.method==='PATCH')stateWrites.push(JSON.parse(options.body));
+   return response([{id:1}]);
+  }
+  return response([]);
+ };
+ await runMatchPointSync({env,fetcher,now:new Date('2026-11-15T17:30:00+02:00'),logger:{log:()=>{},warn:()=>{}}});
+ assert.match(stateWrites[0].last_error,/Unmapped bookings:784 court Pickle Court/);
+});
+
 test('cooldown avoids a second API pass in the same local half-hour',async()=>{
  const now=new Date('2026-11-15T17:40:00+02:00');
  const env={

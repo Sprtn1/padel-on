@@ -1,4 +1,4 @@
-import {loadCourtMap,normalizeMatchPointRecord,pickNonDuplicate,uniqueCourtSlot,overlapsCourtSlot,minutesForClock,previousDate} from '../lib/matchpoint-normalize.js';
+import {loadCourtMap,matchPointField,normalizeMatchPointRecord,pickNonDuplicate,uniqueCourtSlot,overlapsCourtSlot,minutesForClock,previousDate} from '../lib/matchpoint-normalize.js';
 import {parseMatchPointPage} from '../lib/matchpoint-response.js';
 
 function beirutToday(now=new Date()){
@@ -186,7 +186,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
   for(const record of fetched[kind]){
    try{
     const row=normalizeMatchPointRecord(kind,record,map);
-    if(!row){warnings.push('Unmapped '+kind+':'+record?.id+' court '+String(record?.resourceName||''));continue;}
+    if(!row){warnings.push('Unmapped '+kind+':'+matchPointField(record,'id')+' court '+String(matchPointField(record,'resourceName')||''));continue;}
     items.push(row);
    }catch(e){warnings.push(String(e.message||e))}
   }
