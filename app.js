@@ -1532,6 +1532,12 @@ function privateEntryDelta(entry){
  return debtReminderModule.privateLedgerDelta(entry);
 }
 
+// A clearing changes what the client owes or holds without any money moving.
+function privateClearedLabel(entry){
+ const debt=Number(entry.deposit_cents||0);
+ return (debt?'Debt':'Credit')+' of '+amount(debt||entry.session_fee_cents)+' cleared (not a '+(debt?'payment':'refund')+')';
+}
+
 function privateClientBalance(client){
  return Number(client.opening_balance_cents||0)+privateAccountIndex.balance(state.privateEntries,client.id);
 }
@@ -1780,7 +1786,7 @@ function privateClientsPage(){
  const latestBundle=activePrivateBundle(bundles),bundleExpiry=privateBundleExpiry(latestBundle,today(),selected.bundle_freeze_history);
  const details=`<div class="private-detail">
  <div class="private-detail-header"><div><div class="eyebrow">${esc(selected.client_code||'ID NOT ASSIGNED')}</div><h2>${esc(selected.name)}</h2><details class="private-client-notes" data-private-client-notes ${state.privateNotesOpen?'open':''}><summary>Internal notes</summary><p>${selected.notes?esc(selected.notes):'No internal notes saved.'}</p></details><p>${selected.contact?esc(selected.contact):'Client account'} · ${sessions.length} session${sessions.length===1?'':'s'}</p></div><div class="private-balance-box ${balance<0?'negative':''}"><small>${balance<0?'Outstanding':'Account credit'}</small><strong>${amount(Math.abs(balance))}</strong></div></div>
- <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active&&bundleExpiry?.status!=='frozen'?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0&&bundleExpiry?.status!=='frozen'?'':`disabled title="No available credit or bundle frozen"`):''}</div>
+ <div class="private-client-actions">${btn(`${icon('plus')} Record Session`,'private-record-session','btn-primary',selected.active&&bundleExpiry?.status!=='frozen'?'':'disabled')}${btn('Add Balance','private-add-balance','btn-light',selected.active?'':'disabled')}${btn('Edit Client','private-edit-client','btn-light')}${state.staff?.role==='admin'?btn('Close Balance','private-close-balance','btn-danger',balance>0&&bundleExpiry?.status!=='frozen'?'':`disabled title="No available credit or bundle frozen"`)+btn('Clear Balance','private-clear-balance','btn-light',balance!==0&&bundleExpiry?.status!=='frozen'?'':`disabled title="Balance is zero or bundle frozen"`):''}</div>
  <div class="private-account-note">Balance = opening balance + top-ups + paid amounts − session fees. Scheduled private trainings only affect balances after a completed session is recorded. Bundles count completed sessions independently of the dollar balance.</div>
  ${latestBundle?`<div class="notice"><strong>${latestBundle.size}-session bundle · ${latestBundle.sessions}/${latestBundle.size} completed</strong><p>${latestBundle.sessions===latestBundle.size?'Bundle complete':Math.max(0,latestBundle.size-latestBundle.sessions)+' sessions remaining'}. Payments do not reset this count.</p>${bundleExpiry?`<small>Started ${esc(bundleExpiry.start)} · expires ${esc(bundleExpiry.expires)} · grace ends ${esc(bundleExpiry.graceEnds)}</small>${bundleExpiry.status==='frozen'?`<p><strong>Frozen since ${esc(bundleExpiry.freeze.active.frozen_on)}</strong> · ${esc(bundleExpiry.freeze.active.reason)}${bundleExpiry.freeze.active.expected_return?' · Expected return '+esc(bundleExpiry.freeze.active.expected_return):''}</p>`:''}${privateFreezeButton(selected,latestBundle,bundleExpiry)}${bundleExpiry.freeze?.periods.length?`<details><summary>Freeze history</summary>${bundleExpiry.freeze.periods.map(p=>`<p>${esc(p.frozen_on)} → ${esc(p.resumed_on||'Still frozen')} · ${esc(p.reason)}</p>`).join('')}</details>`:''}`:''}</div>`:'' }
  ${debtReminderMarkup(selected.name,false,true)}
@@ -1788,7 +1794,7 @@ function privateClientsPage(){
  <div class="panel-head private-ledger-head"><div><h2>Session & payment history · Bundles</h2><p>${entries.length} recorded entries · ${sessions.length} sessions</p></div>${btn('View all sessions','private-client-history','btn-light btn-xs','data-id="'+esc(selected.id)+'"')}</div>
  ${Number(selected.opening_balance_cents||0)!==0?`<div class="notice"><strong>Opening balance: ${privateBalanceLabel(Number(selected.opening_balance_cents))}</strong><p>Carried-over balance; individual historical sessions are only listed if they were recorded in this system.</p></div>`:''}
  <div class="data-table-wrap"><table class="data-table private-ledger-table"><thead><tr><th>Date</th><th>Type / coach</th><th>Charge</th><th>Paid / top-up</th><th>Balance</th><th>Action</th></tr></thead><tbody>
- ${bundles.length?bundles.map(group=>privateBundleHeading(group)+group.rows.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':e.entry_type==='bundle_expire'?'Expired credit cleared (non-cash)':'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'||e.entry_type==='bundle_expire'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'&&e.entry_type!=='bundle_expire'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
+ ${bundles.length?bundles.map(group=>privateBundleHeading(group)+group.rows.map(({entry:e,remaining:v})=>`<tr><td>${niceDay(e.entry_date,{month:'short',day:'numeric',year:'numeric'})}</td><td><strong>${e.entry_type==='session'?'Private session':e.entry_type==='deposit'?'Balance top-up':e.entry_type==='bundle_expire'?'Expired credit cleared (non-cash)':e.entry_type==='balance_clear'?privateClearedLabel(e):'Balance closed'}</strong><br/><small>${e.entry_type==='session'?esc(privateCoachName(e.coach_id)):esc(e.notes||(e.entry_type==='deposit'?'Deposit':e.entry_type==='balance_clear'?'No money received or returned':'Credit returned to client'))}</small>${e.entry_type==='session'&&e.notes?`<br/><small>${esc(e.notes)}</small>`:''}</td><td>${e.entry_type==='session'||e.entry_type==='balance_close'||e.entry_type==='bundle_expire'?amount(e.session_fee_cents):'—'}</td><td>${e.entry_type==='deposit'?amount(e.deposit_cents):e.entry_type==='session'?amount(e.paid_cents):'—'}</td><td class="${v<0?'private-negative':''}">${privateBalanceLabel(v)}</td><td>${state.staff?.role==='admin'&&e.entry_type!=='bundle_expire'?btn('Void','private-void-entry','btn-danger btn-xs',`data-id="${e.id}"`):'<span class="tiny">Recorded</span>'}</td></tr>`).join('')).join(''):'<tr><td colspan="6" class="panel-empty">No sessions or payments recorded yet.</td></tr>'}
  </tbody></table></div>
  </div>`;
  return `${prefix}${accountViewControls("private-clients",selected)}<div class="private-layout${accountViewClass("private-clients",selected)}">${panel}<article class="panel po-private-account-panel">${details}</article></div>`;
@@ -1801,7 +1807,7 @@ function exportPrivateClientCSV(){
  let running=Number(c.opening_balance_cents||0);
  for(const e of privateClientEntries(c.id)){
   running+=privateEntryDelta(e);
-  rows.push([e.entry_date,e.entry_type,e.entry_type==='session'?privateCoachName(e.coach_id):'',(Number(e.session_fee_cents)/100).toFixed(2),(Number(e.paid_cents)/100).toFixed(2),(Number(e.deposit_cents)/100).toFixed(2),(running/100).toFixed(2),e.bundle_size||'',e.bundle_id||'',e.notes]);
+  rows.push([e.entry_date,e.entry_type==='balance_clear'?privateClearedLabel(e):e.entry_type,e.entry_type==='session'?privateCoachName(e.coach_id):'',(Number(e.session_fee_cents)/100).toFixed(2),(Number(e.paid_cents)/100).toFixed(2),(Number(e.deposit_cents)/100).toFixed(2),(running/100).toFixed(2),e.bundle_size||'',e.bundle_id||'',e.notes]);
  }
  rows.push([],['ENDING BALANCE USD',(running/100).toFixed(2)]);
  downloadCSV(rows,'padel-on-client-'+String(c.client_code||c.id).replace(/[^A-Za-z0-9_-]/g,'-')+'.csv');
@@ -2379,13 +2385,23 @@ function privateClientModal(type,m){
   ${formActions('Close Balance',true)}</form>`;
   return {title:'Close Client Balance',subtitle:(client.name||'')+' · '+amount(credit),content,danger:true};
  }
+ if(type==='private-clear-balance'){
+  if(!client||!m.balance)throw Error('This client has no balance to clear.');
+  const debt=m.balance<0,total=amount(Math.abs(m.balance));
+  const content=`<div class="notice warn">${debt?`${esc(client.name)} owes ${total}. The debt will be cleared and the balance set to zero.`:`${esc(client.name)} has ${total} of credit. It will be removed without a refund and the balance set to zero.`}</div>
+  <div class="notice">This is not a ${debt?'payment':'refund'}. It will not appear in cash, Whish, Cafeteria Finances or Reports. ${debt?'If the client paid, use Add Balance instead.':'If you are giving the money back, use Close Balance instead.'}</div>
+  <form id="modal-form" data-save="clear-private-balance">
+  ${textareaField('notes','Reason (optional)')}
+  ${formActions('Clear '+total,true)}</form>`;
+  return {title:'Clear Balance',subtitle:client.name+' · '+(debt?'Owes ':'Credit ')+total,content,danger:true};
+ }
  const entry=state.privateEntries.find(e=>e.id===m.id);
  const impacted=state.privateClients.find(c=>c.id===entry?.client_id);
  const effect=entry&&impacted?privateClientBalance(impacted)-privateEntryDelta(entry):null;
  const detail=entry?`<div class="notice"><strong>${esc(impacted?.name||'Private client')}</strong> · ${esc(entry.entry_date)} · ${esc(entry.entry_type)} · Balance change: ${amount(-privateEntryDelta(entry))}${effect!==null?' · Result: '+esc(privateBalanceLabel(effect)):''}</div>`:'';
  const content=`${detail}<div class="notice warn">Voiding this entry removes its effect on the client balance. The original entry will stay in history. If linked to a timetable training, the unpaid session is reopened for confirmation.</div>
  <form id="modal-form" data-save="void-private-entry">${textareaField('reason','Correction reason')}${formActions('Void Entry',true)}</form>`;
- return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':'Cancel incorrect balance top-up',content,danger:true};
+ return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':entry?.entry_type==='balance_clear'?'Restore the cleared balance':'Cancel incorrect balance top-up',content,danger:true};
 }
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
  case 'product-form':{const form=cafeteriaProducts.editor();if(!form)return '';({title,subtitle,content}=form);break;}
@@ -2424,7 +2440,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
   const dialog=debtModal(m.type,m);
   title=dialog.title;subtitle=dialog.subtitle;content=dialog.content;danger=Boolean(dialog.danger);break;
  }
- case 'private-freeze-bundle':case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':case 'private-training-correction':{
+ case 'private-freeze-bundle':case 'private-client':case 'private-session':case 'private-deposit':case 'private-close-balance':case 'private-void':case 'private-clear-balance':case 'private-training-correction':{
   const details=privateClientModal(m.type,m);
   title=details.title;subtitle=details.subtitle;content=details.content;danger=Boolean(details.danger);break;
  }
@@ -2495,7 +2511,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
 function formActions(text,danger=false){return `<div class="modal-actions">${btn('Cancel','close-modal','btn-light')}<button type="submit" class="btn ${danger?'btn-danger':'btn-primary'}" id="save-button">${esc(text)}</button></div>`}
 function openModal(type,id=null,more={}){
  if(!state.modal){const node=document.activeElement;modalReturnTarget=node?{id:node.id,action:node.dataset?.action,record:node.dataset?.id,tab:state.tab}:null;}
- state.modal={type,id,...(['coach','matchmaker','team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
+ state.modal={type,id,...(['coach','matchmaker','team','quick-team','other-game','finance','private-session','private-deposit','private-close-balance','private-clear-balance','debt-person','debt-charge','debt-payment','quick-debt-payment'].includes(type)?{requestId:crypto.randomUUID()}:{}),...(['finance','settlement'].includes(type)?{personId:selectedMatchmaker()?.id||null}:{}),...more};render();const opened=state.modal;setTimeout(()=>{if(state.modal!==opened)return;const dialog=document.querySelector('#modal-root .modal');const focusTarget=mobileNavigationViewport.matches?dialog?.querySelector('.modal-close'):dialog?.querySelector('.form-input:not([type="hidden"]):not(:disabled)')||dialog?.querySelector('.modal-close');focusTarget?.focus({preventScroll:true});updateQuickPreview();validatePrivateClientIdInput();},0)}
 function closeModal({force=false,restoreFocus=true}={}){
  if(!force&&!working&&state.modal?.financialAttempt){
   if(!window.confirm('The last transaction has not been confirmed. Check the account history before starting another payment. Close anyway?'))return false;
@@ -2867,7 +2883,7 @@ function mutationSuccessMessage(form){
   'save-member':'Team member saved','save-quick':'Game recorded','save-other':'Benefit use recorded',
   'save-other-player':'Player saved','save-matchmaker-commission':'Commission settings saved','save-coach':'Coach saved','save-matchmaker':'Matchmaker saved','save-finance':'Payment recorded','save-settlement':'Settlement recorded',
   'save-private-client':'Private client saved','save-private-session':'Private session recorded',
-  'save-private-deposit':'Deposit recorded','close-private-balance':'Private balance closed',
+  'save-private-deposit':'Deposit recorded','close-private-balance':'Private balance closed','clear-private-balance':'Balance cleared without a payment',
   'save-debt-person':'Cafeteria account saved','save-debt-charge':'Charge recorded',
   'save-debt-payment':'Payment recorded','void-debt-entry':'Entry voided','void-private-entry':'Entry voided',
   'confirm-delete':'Team member removed','save-admin-account-manage':'Account updated'
@@ -3001,6 +3017,11 @@ async function saveForm(form){const f=new FormData(form),data=Object.fromEntries
    const client=state.privateClients.find(c=>c.id===m.clientId&&!c.deleted_at);
    if(!client||privateClientBalance(client)<=0)throw Error('This client has no credit to close.');
    await api.rpc('private_close_balance',{p_entry_id:m.requestId,p_client_id:m.clientId,p_entry_date:data.entry_date,p_notes:data.notes?.trim()||'Account balance closed'});
+   break;
+ }
+ case 'clear-private-balance':{
+   if(state.staff?.role!=='admin')throw Error('Only an administrator can clear a client balance.');
+   await api.rpc('private_clear_balance',{p_entry_id:m.requestId,p_client_id:m.clientId,p_expected_balance:m.balance,p_notes:data.notes?.trim()||''});
    break;
  }
  case 'correct-private-training':{
@@ -3524,6 +3545,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const client=state.privateClients.find(c=>c.id===state.privateSelected&&!c.deleted_at);
   if(!client||privateClientBalance(client)<=0)throw Error('This client has no credit to close.');
   openModal('private-close-balance',null,{clientId:client.id});break;
+ }
+ case 'private-clear-balance':{
+  if(state.staff?.role!=='admin')throw Error('Only an administrator can clear a client balance.');
+  const client=state.privateClients.find(c=>c.id===state.privateSelected&&!c.deleted_at),balance=client?privateClientBalance(client):0;
+  if(!balance)throw Error('This client has no balance to clear.');
+  openModal('private-clear-balance',null,{clientId:client.id,balance});break;
  }
  case 'private-void-entry':if(state.staff?.role!=='admin')throw Error('Only admins can correct financial entries.');if(!state.privateEntries.some(e=>e.id===id))throw Error('Entry not found.');openModal('private-void',id);break;
  case 'private-export':exportPrivateClientCSV();break;
