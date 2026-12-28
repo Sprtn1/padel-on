@@ -4,6 +4,12 @@ const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":
 const response=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const failure=(message:string,status=400)=>response({message},status);
 const fields="id,email,role,display_name,is_owner,suspended,page_permissions,created_at";
+const recoveryAlphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+// 20 characters from 32 symbols = 100 random bits. Shown once; only the hash is kept.
+const newRecoveryCode=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>recoveryAlphabet[b%32]).join("");
+const sha256=async(text:string)=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+// The token was already verified by Auth; this only reads its login level.
+const loginLevel=(jwt:string)=>{try{return JSON.parse(atob(jwt.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).aal;}catch{return null;}};
 const usernamePattern=/^[a-zA-Z0-9._-]{1,64}$/;
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{headers});
@@ -17,9 +23,46 @@ Deno.serve(async(req)=>{
   const {data:identity,error:authError}=await admin.auth.getUser(jwt);
   if(authError||!identity.user)return failure("Sign in required",401);
   const {data:actor,error:actorError}=await admin.from("staff_profiles").select(fields).eq("id",identity.user.id).maybeSingle();
-  if(actorError||actor?.role!=="admin"||actor.suspended)return failure("Administrator access required",403);
+  if(actorError||!actor||actor.suspended)return failure("Staff access required",403);
+  const twoStep=(identity.user.factors||[]).some(f=>f.status==="verified");
+  if(twoStep&&loginLevel(jwt)!=="aal2")return failure("Sign in again with your two-step code",403);
   admin=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false},global:{headers:{"x-padelon-audit-actor":actor.id}}});
   const input=await req.json();
+  const samePassword=async(currentPassword:unknown)=>{
+   const anonKey=Deno.env.get("SUPABASE_ANON_KEY");
+   if(!anonKey||typeof currentPassword!=="string"||!currentPassword||!identity.user.email)return false;
+   const verifier=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data:verified,error}=await verifier.auth.signInWithPassword({email:identity.user.email,password:currentPassword});
+   if(error||verified.user?.id!==actor.id)return false;
+   // Revoke only the temporary reauthentication session, not the original session.
+   await verifier.auth.signOut({scope:"local"});
+   return true;
+  };
+  const audit=async(target:string,event:string)=>{const {error}=await admin.rpc("record_staff_account_event",{p_actor:actor.id,p_target:target,p_event:event});if(error)console.error("Account audit failed",event,error.code);};
+  // Own-account actions, open to every active staff member.
+  if(input.action==="my_account"){
+   const {data,error}=await admin.from("staff_recovery_codes").select("created_at").eq("staff_id",actor.id).maybeSingle();
+   if(error)return failure("Could not load your account",500);
+   return response({two_step:twoStep,recovery_created_at:data?.created_at||null});
+  }
+  if(input.action==="own_password"){
+   const next=typeof input.password==="string"?input.password:"";
+   if(next.length<12||next.length>128)return failure("Password must contain 12 to 128 characters");
+   if(!await samePassword(input.current_password))return failure("Current password is not correct",403);
+   const {error}=await admin.auth.admin.updateUserById(actor.id,{password:next});
+   if(error)return failure("The new password was not accepted. Choose a different one.",409);
+   await audit(actor.id,"PASSWORD_CHANGED");
+   return response({ok:true,reauthenticate:true});
+  }
+  if(input.action==="recovery_code"){
+   if(!await samePassword(input.current_password))return failure("Current password is not correct",403);
+   const code=newRecoveryCode();
+   const {error}=await admin.from("staff_recovery_codes").upsert({staff_id:actor.id,code_hash:await sha256(code),created_at:new Date().toISOString()});
+   if(error)return failure("Could not create a recovery code",500);
+   await audit(actor.id,"RECOVERY_CODE_CREATED");
+   return response({code:code.match(/.{5}/g)!.join("-")});
+  }
+  if(actor.role!=="admin")return failure("Administrator access required",403);
   if(input.action==="list"){
    const {data,error}=await admin.from("staff_profiles").select(fields).order("email");
    if(error)return failure("Could not load staff users",500);
@@ -38,10 +81,36 @@ Deno.serve(async(req)=>{
    if(typeof input.id!=="string"||typeof input.suspended!=="boolean")return failure("Invalid suspension request");
    const {data:target,error}=await admin.from("staff_profiles").select(fields).eq("id",input.id).maybeSingle();
    if(error||!target)return failure("Account not found",404);
-   if(target.is_owner||target.id===actor.id||target.role!=="staff")return failure("Only staff accounts can be suspended here",403);
-   const {data:updated,error:updateError}=await admin.from("staff_profiles").update({suspended:input.suspended}).eq("id",target.id).eq("is_owner",false).eq("role","staff").select("id").maybeSingle();
+   if(target.is_owner||target.id===actor.id||(target.role!=="staff"&&!actor.is_owner))return failure("Only the Owner can suspend an administrator",403);
+   const {data:updated,error:updateError}=await admin.from("staff_profiles").update({suspended:input.suspended}).eq("id",target.id).eq("is_owner",false).eq("role",target.role).select("id").maybeSingle();
    if(updateError||!updated)return failure("Could not change account status",409);
    return response({ok:true});
+  }
+  if(input.action==="role"){
+   if(!actor.is_owner)return failure("Only the Owner can change roles",403);
+   if(typeof input.id!=="string"||!["admin","staff"].includes(input.role))return failure("Invalid role request");
+   const {data,error}=await admin.rpc("staff_owner_set_role",{p_actor:actor.id,p_target:input.id,p_role:input.role});
+   if(error||data!==true)return failure("Role not changed. Refresh and check that the account is active.",409);
+   return response({ok:true});
+  }
+  if(input.action==="transfer_ownership"){
+   if(!actor.is_owner)return failure("Only the Owner can hand over ownership",403);
+   if(typeof input.id!=="string")return failure("Invalid account");
+   if(!await samePassword(input.current_password))return failure("Current password is not correct",403);
+   const {data,error}=await admin.rpc("staff_owner_transfer",{p_actor:actor.id,p_target:input.id});
+   if(error||data!==true)return failure("Ownership not changed. Choose an active administrator.",409);
+   return response({ok:true});
+  }
+  if(input.action==="remove_two_step"){
+   if(typeof input.id!=="string")return failure("Invalid account");
+   const {data:target,error}=await admin.from("staff_profiles").select(fields).eq("id",input.id).maybeSingle();
+   if(error||!target)return failure("Account not found",404);
+   if(target.is_owner||target.id===actor.id||(target.role!=="staff"&&!actor.is_owner))return failure("This account is protected",403);
+   const {data:list,error:listError}=await admin.auth.admin.mfa.listFactors({userId:target.id});
+   if(listError)return failure("Could not read two-step login",500);
+   for(const factor of list.factors){const {error:removeError}=await admin.auth.admin.mfa.deleteFactor({id:factor.id,userId:target.id});if(removeError)return failure("Could not remove two-step login",500);}
+   if(list.factors.length)await audit(target.id,"TWO_STEP_REMOVED");
+   return response({ok:true,removed:list.factors.length});
   }
   if(!["create","update"].includes(input.action))return failure("Invalid action");
   const username=typeof input.username==="string"?input.username.trim().toLowerCase():"";
@@ -67,15 +136,7 @@ Deno.serve(async(req)=>{
   const ownerSelf=target.is_owner&&actor.is_owner&&target.id===actor.id;
   if(!ownerSelf&&(target.is_owner||target.id===actor.id||(target.role!=="staff"&&!actor.is_owner)))return failure("This account is protected",403);
   if(ownerSelf){
-   const anonKey=Deno.env.get("SUPABASE_ANON_KEY");
-   if(!anonKey)return failure("Reauthentication unavailable",503);
-   const currentPassword=typeof input.current_password==="string"?input.current_password:"";
-   if(!currentPassword)return failure("Enter your current password",400);
-   const verifier=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
-   const {data:verified,error:verifyError}=await verifier.auth.signInWithPassword({email:actor.email,password:currentPassword});
-   if(verifyError||verified.user?.id!==actor.id)return failure("Current password verification failed",403);
-   // Revoke only the temporary reauthentication session, not the original session.
-   await verifier.auth.signOut({scope:"local"});
+   if(!await samePassword(input.current_password))return failure("Current password verification failed",403);
   }
   const domain=target.email.split("@")[1];
   if(!domain)return failure("Invalid account email",500);
@@ -99,7 +160,7 @@ Deno.serve(async(req)=>{
     return failure("Login update failed. Check the username or password.",409);
    }
   }
-  if(password){const {error:auditError}=await admin.rpc("record_staff_password_change",{p_actor:actor.id,p_target:target.id});if(auditError)console.error("Password change audit failed",auditError.code);}
+  if(password)await audit(target.id,"PASSWORD_CHANGED");
   return response({ok:true,reauthenticate:ownerSelf&&(email!==target.email||Boolean(password))});
  }catch{return failure("Account service could not complete the request",500);}
 });

@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -55,7 +55,8 @@ const [
  import('./lib/top-days-report.js'),
  import(`./lib/court-heatmap.js?v=${assetVersion}`),
  import(`./lib/report-breakdown.js?v=${assetVersion}`),
- import(`./lib/club-people.js?v=${assetVersion}`)
+ import(`./lib/club-people.js?v=${assetVersion}`),
+ import(`./lib/account-access.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1990,7 +1991,7 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('device',liteModeCard());
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('account',view==='account'?accountAccessModule.myAccountHTML(accountAccess.snapshot(),state.staff,{esc,btn,field,tag}):'')+section('device',liteModeCard());
  return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
@@ -2500,9 +2501,9 @@ function closeModal({force=false,restoreFocus=true}={}){
  }
  return true;
 }
-function renderAuth(message=''){
+function renderAuth(message='',view='login'){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
+ accountAccess.reset();resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2515,7 +2516,9 @@ function renderAuth(message=''){
  motionEngine.reset();cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=0;railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
  workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
- app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
+ const notice=message?`<div class="auth-error" role="alert">${esc(message)}</div>`:'';
+ const authBody=view==='two-step'?accountAccessModule.twoStepLoginForm({field,icon}).replace('{message}',()=>notice):view==='recover'?accountAccessModule.recoverForm({field,icon}).replace('{message}',()=>notice):`<h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><button type="button" class="btn btn-light po-forgot" data-auth-view="recover">Forgot password?</button>`;
+ app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div>${authBody}<div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
 let debtDataPending=null,privateDataPending=null;
@@ -2680,7 +2683,7 @@ async function loadData(resetTab=false,{background=false,tables=null,profileOnly
    if(!profiles.length||profiles[0].suspended){
     let status=profiles[0]?.suspended?'suspended':'missing';
     if(!profiles.length){try{status=await api.request('GET','rpc/staff_login_status')}catch{status='unknown';}}
-    denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');
+    denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':status==='two-step'?'Two-step login is on for this account. Sign in again with your code.':'This account does not have staff access. Contact an administrator.');
     return;
    }
    const permissionsChanged=state.staff&&JSON.stringify(state.staff.page_permissions||{})!==JSON.stringify(profiles[0].page_permissions||{});
@@ -3228,6 +3231,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'theme-toggle':toggleManualTheme();break;
  case 'lite-toggle':toggleLite();break;
+ case 'account-retry':void accountAccess.load(true);break;
+ case 'recovery-hide':accountAccess.hideCode();break;
+ case 'recovery-copy':{const code=accountAccess.snapshot().code;if(!code)break;try{await navigator.clipboard.writeText(code);toast('Recovery code copied');}catch{toast('Copy is not available. Write the code down.',true);}break;}
+ case 'two-step-cancel':accountAccess.cancelTwoStep();break;
+ case 'two-step-start':target.disabled=true;try{await accountAccess.startTwoStep();}finally{if(target.isConnected)target.disabled=false;}break;
+ case 'two-step-remove':if(!window.confirm('Turn off two-step login? Only your password will be needed.'))break;target.disabled=true;try{await accountAccess.removeTwoStep();toast('Two-step login is off');}finally{if(target.isConnected)target.disabled=false;}break;
  case 'sidebar-toggle':toggleDesktopSidebar();break;
  case 'mobile-menu-toggle':setMobileMenuOpen(!mobileMenuOpen);break;
  case 'mobile-menu-close':setMobileMenuOpen(false);break;
@@ -3385,7 +3394,7 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   const opts=operationalLayoutModule.workspaceOptions(state.tab,{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
   if(!opts.some(([key])=>key===target.dataset.view)||workspaceMode(state.tab)===target.dataset.view)break;
   pageViews[state.tab]=target.dataset.view;
-  render();focusWorkspaceView();ensureReportViewData();break;
+  accountAccess.hideCode();render();focusWorkspaceView();ensureReportViewData();if(state.tab==='settings'&&target.dataset.view==='account')void accountAccess.load();break;
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
@@ -3748,7 +3757,7 @@ document.addEventListener('submit',async e=>{
  }
  if(e.target.id==='login-form'){
  e.preventDefault();if(working)return;working=true;const f=new FormData(e.target);const button=e.target.querySelector('[type=submit]');button.disabled=true;button.textContent='Signing in…';
- try{await api.login(f.get('email'),f.get('password'));beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message||'Unable to sign in. Please try again.')}finally{working=false;if(button.isConnected){button.disabled=false;button.innerHTML='Sign In '+icon('arrow');}}return;
+ try{const signedIn=await api.login(f.get('email'),f.get('password'));if(signedIn.twoStep){renderAuth('','two-step');document.querySelector('#two-step-login-form input')?.focus();return;}beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message||'Unable to sign in. Please try again.')}finally{working=false;if(button.isConnected){button.disabled=false;button.innerHTML='Sign In '+icon('arrow');}}return;
  }
  if(e.target.id==='modal-form'){
  e.preventDefault();
@@ -3798,6 +3807,7 @@ function logsPage(){
  '<div class="logs-pagination">'+btn('Previous','logs-prev','btn-light',w.offset===0||w.loading?'disabled':'')+'<span>Page '+(Math.floor(w.offset/50)+1)+'</span>'+btn('Next','logs-next','btn-light',!w.more||w.loading?'disabled':'')+'</div><p class="logs-footnote">Older activity may have limited details or use the current name of a related account. System events without a verified staff identity are labeled accordingly.</p></article>';
 }
 
+const accountAccess=accountAccessModule.createAccountAccess({api,changed:()=>{if(state.tab==='settings'&&state.staff&&workspaceMode('settings')==='account')render();}});
 const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
 function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
 async function loadUsersWorkspace(){
@@ -3833,20 +3843,72 @@ function usersPage(){
  const rows=usersWorkspace.rows.map(u=>{
   const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
   const allowed=(u.is_owner&&state.staff.is_owner&&u.id===state.staff.id)||(!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner));
-  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small>'+(u.suspended?'<br><span class="hint">Suspended</span>':'')+'</td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>'+(u.role==='staff'&&Object.hasOwn(u,'suspended')?' <button type="button" class="btn btn-light" data-staff-user-suspend="'+esc(u.id)+'">'+(u.suspended?'Restore access':'Suspend access')+'</button>':''):'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
+  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small>'+(u.suspended?'<br><span class="hint">Suspended</span>':'')+'</td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>'+(accountAccessModule.canSuspend(u,state.staff)?' <button type="button" class="btn btn-light" data-staff-user-suspend="'+esc(u.id)+'">'+(u.suspended?'Restore access':'Suspend access')+'</button>':''):'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
  }).join('');
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
- const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. Your Owner status cannot change.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
+ const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. To hand over ownership, edit an administrator below.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Court occupancy requires Reports, Court Timetable and Cafeteria Finances view access. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?accountAccessModule.roleControlsHTML(selected,state.staff,{esc,field}):'')+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Court occupancy requires Reports, Court Timetable and Cafeteria Finances view access. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
 }
+// Sign-in help, My account and Owner role controls.
+document.addEventListener('click',async e=>{
+ const auth=e.target.closest?.('[data-auth-view]');
+ if(auth&&!state.staff){api.cancelTwoStepLogin();renderAuth('',auth.dataset.authView);return;}
+ const button=e.target.closest?.('[data-staff-role-action]');
+ if(!button||button.disabled||state.tab!=='users')return;
+ const target=usersWorkspace.rows.find(u=>u.id===button.dataset.id),action=button.dataset.staffRoleAction,sid=api.getSession()?.user?.id;
+ if(!target)return;
+ const name=target.display_name||target.email;
+ const [question,payload,done]={
+  'make-admin':['Make '+name+' an administrator? They will see and change everything except the Owner account.',{action:'role',role:'admin'},name+' is now an administrator'],
+  'make-staff':['Remove administrator access from '+name+'? Check their page permissions next.',{action:'role',role:'staff'},name+' is now staff'],
+  'remove-two-step':['Remove two-step login from '+name+'? They will sign in with their password only.',{action:'remove_two_step'},'Two-step login removed']
+ }[action]||[];
+ if(!payload||!window.confirm(question))return;
+ button.disabled=true;
+ try{await api.functionCall('staff-user-management',{...payload,id:target.id});if(api.getSession()?.user?.id!==sid)return;toast(done);await loadUsersWorkspace();}
+ catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account update failed',true);}
+ finally{if(button.isConnected)button.disabled=false;}
+});
+const ACCOUNT_FORMS=new Set(['two-step-login-form','recover-form','own-password-form','recovery-code-form','two-step-confirm-form','transfer-owner-form']);
+document.addEventListener('submit',async e=>{
+ const form=e.target;if(!ACCOUNT_FORMS.has(form.id))return;
+ e.preventDefault();
+ const button=form.querySelector('[type=submit]');if(button.disabled)return;
+ const data=Object.fromEntries(new FormData(form)),sid=api.getSession()?.user?.id;
+ button.disabled=true;
+ try{
+  switch(form.id){
+   case 'two-step-login-form':await api.finishTwoStepLogin(accountAccessModule.twoStepCode(data.code));beginStaffSession();await loadData(true);break;
+   case 'recover-form':{
+    const result=await api.recoverAccount({email:data.email,code:accountAccessModule.recoveryCode(data.code),password:accountAccessModule.newPassword(data.password,data.password_again)});
+    renderAuth();toast(result.two_step_removed?'Password changed. Sign in, then create a new recovery code.':'Password changed, but two-step login is still on. Ask the Owner to remove it.',!result.two_step_removed);break;
+   }
+   case 'own-password-form':
+    await api.functionCall('staff-user-management',{action:'own_password',current_password:data.current_password,password:accountAccessModule.newPassword(data.password,data.password_again)});
+    if(api.getSession()?.user?.id!==sid)return;
+    await handleAction({dataset:{action:'signout'}});toast('Password changed. Sign in with the new password.');break;
+   case 'recovery-code-form':await accountAccess.createCode(data.current_password);break;
+   // Sign in again so every open connection uses the stronger session.
+   case 'two-step-confirm-form':await accountAccess.confirmTwoStep(data.code);await handleAction({dataset:{action:'signout'}});toast('Two-step login is on. Sign in with your password, then your code.');break;
+   case 'transfer-owner-form':{
+    const target=usersWorkspace.rows.find(u=>u.id===form.dataset.id);if(!target)return;
+    if(!window.confirm('Make '+(target.display_name||target.email)+' the Owner? You cannot undo this yourself.'))return;
+    await api.functionCall('staff-user-management',{action:'transfer_ownership',id:target.id,current_password:data.current_password});
+    if(api.getSession()?.user?.id!==sid)return;
+    usersWorkspace.editing=null;await loadData();await loadUsersWorkspace();toast('Ownership handed over');break;
+   }
+  }
+ }catch(err){toast(err.message||'Account update failed',true);}
+ finally{if(button.isConnected)button.disabled=false;}
+});
 document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
  if(suspend&&state.tab==='users'&&state.staff?.role==='admin'){
-  const u=usersWorkspace.rows.find(row=>row.id===suspend.dataset.staffUserSuspend);if(!u||u.role!=='staff'||u.is_owner||suspend.disabled)return;
+  const u=usersWorkspace.rows.find(row=>row.id===suspend.dataset.staffUserSuspend);if(!accountAccessModule.canSuspend(u,state.staff)||suspend.disabled)return;
   const next=!u.suspended;if(!window.confirm((next?'Suspend access for ':'Restore access for ')+(u.display_name||u.email)+'?'))return;
   suspend.disabled=true;const sid=api.getSession()?.user?.id;
-  try{await api.functionCall('staff-user-management',{action:'suspend',id:u.id,suspended:next});if(api.getSession()?.user?.id!==sid)return;toast(next?'Staff access suspended':'Staff access restored');await loadUsersWorkspace();}catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account status update failed',true);}finally{if(suspend.isConnected)suspend.disabled=false;}return;
+  try{await api.functionCall('staff-user-management',{action:'suspend',id:u.id,suspended:next});if(api.getSession()?.user?.id!==sid)return;toast(next?'Access suspended':'Access restored');await loadUsersWorkspace();}catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account status update failed',true);}finally{if(suspend.isConnected)suspend.disabled=false;}return;
  }
  if(state.tab!=='users'||state.staff?.role!=='admin'||(!edit&&!cancel))return;
  usersWorkspace.editing=edit?edit.dataset.staffUserEdit:null;render();
@@ -4339,7 +4401,7 @@ async function checkStaffVersions(){
    // when the stream is empty, using the existing periodic version check.
    const status=await api.request('GET','rpc/staff_login_status');
    if(epoch!==revisionEpoch||api.getSession()?.user?.id!==auth.user?.id)return;
-   if(status!=='active'){denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');return;}
+   if(status!=='active'){denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':status==='two-step'?'Two-step login is on for this account. Sign in again with your code.':'This account does not have staff access. Contact an administrator.');return;}
   }
   applyRevision(revisions.reconcile(rows));api.setReadCacheActive?.(true);revisionFailures=0;
  }catch(err){

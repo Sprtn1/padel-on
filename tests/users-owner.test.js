@@ -17,10 +17,10 @@ test('Users appears directly after Reports in Management & System, only for admi
 test('Staged backend validates caller identity and protects owner before any target change',()=>{
  const edge=read('../supabase/functions/staff-user-management/index.ts');
  assert.match(edge,/auth\.getUser\(jwt\)/);
- assert.match(edge,/actor\?\.role!=="admin"/);
+ assert.match(edge,/if\(actor\.role!=="admin"\)return failure\("Administrator access required",403\)/);
  assert.match(edge,/target\.is_owner\|\|target\.id===actor\.id/);
  assert.match(edge,/role:"staff",display_name:displayName,is_owner:false/);
- assert.ok(edge.indexOf('if(target.is_owner')<edge.indexOf('auth.admin.updateUserById'));
+ assert.ok(edge.indexOf('if(!ownerSelf&&(target.is_owner')>0&&edge.indexOf('if(!ownerSelf&&(target.is_owner')<edge.lastIndexOf('auth.admin.updateUserById(target.id'));
  const migration=read('../supabase/migrations/20261208181000_staff_user_owner_identity.sql');
  assert.match(migration,/create unique index staff_single_owner/);
  assert.match(migration,/revoke insert, update, delete, truncate/);

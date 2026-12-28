@@ -31,5 +31,5 @@ test('Hamburger icon is visibly distinct from the generic information fallback',
  assert.match(icon('menu'),/M4 6h16M4 12h16M4 18h16/);
 });
 test('Authentication resets the mobile drawer and scrolling lock',()=>{
- assert.match(src('../app.js'),/function renderAuth\(message=''\)\{\s*mobileMenuOpen=false;document.body.classList.remove\('mobile-menu-open'\)/);
+ assert.match(src('../app.js'),/function renderAuth\(message='',view='login'\)\{\s*mobileMenuOpen=false;document.body.classList.remove\('mobile-menu-open'\)/);
 });
