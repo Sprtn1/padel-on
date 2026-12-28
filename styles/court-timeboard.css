@@ -5,15 +5,15 @@
  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;border:1px solid #d7e5dc;
  border-radius:12px;background:#fff;scrollbar-width:thin}
 .cafe-timeboard-scroll:focus-visible{outline:2px solid #238d60;outline-offset:2px}
-.cafe-timeboard{display:grid;grid-template-columns:72px repeat(3,minmax(215px,1fr));
- grid-template-rows:48px 1024px;min-width:744px;padding-bottom:19px}
+.cafe-timeboard{display:grid;grid-template-columns:72px repeat(var(--courts,3),minmax(215px,1fr));
+ grid-template-rows:48px var(--board-height,1024px);min-width:calc(99px + 215px*var(--courts,3));padding-bottom:19px}
 .cafe-timeboard-corner,.cafe-timeboard-court-head{box-sizing:border-box;display:flex;flex-direction:column;
  justify-content:center;gap:2px;text-align:center;padding:8px 6px;background:#edf5f0;color:#355b44;
  border-right:1px solid #d6e5dc;border-bottom:1px solid #d1e1d6}
 .cafe-timeboard-corner{position:sticky;left:0;z-index:5;font-size:10px;font-weight:800;letter-spacing:.9px}
 .cafe-timeboard-court-head strong{font-size:13px;color:#264d37}
 .cafe-timeboard-court-head small{font-size:10px;color:#779483}
-.cafe-timeboard-axis{height:1024px;position:sticky;left:0;z-index:4;
+.cafe-timeboard-axis{height:var(--board-height,1024px);position:sticky;left:0;z-index:4;
  background:#f6f9f7;border-right:1px solid #d6e5dc;
  border-top:1px solid #d8e6dc}
 .cafe-timeboard-hour{position:absolute;left:0;right:0;display:block;
@@ -22,7 +22,7 @@
  white-space:nowrap;pointer-events:none}
 .cafe-timeboard-hour:first-child{transform:translateY(-12%)}
 .cafe-timeboard-hour:last-child{transform:translateY(-80%)}
-.cafe-timeboard-court{height:1024px;min-width:0;position:relative;
+.cafe-timeboard-court{height:var(--board-height,1024px);min-width:0;position:relative;
  border-right:1px solid #d6e5dc;border-top:1px solid #d8e6dc;
  background-color:#fff;
  background-image:repeating-linear-gradient(to bottom,
@@ -65,16 +65,16 @@
 .cafe-hour-details>summary{cursor:pointer;color:#27784d;font-size:11px;font-weight:750;padding:8px 2px}
 .cafe-hour-details .cafe-hour-panel{margin-top:4px}
 @media(max-width:830px){
- .cafe-timeboard-scroll::after{content:'Swipe sideways to see C2 and C3';display:block;
+ .cafe-timeboard-scroll::after{content:'Swipe sideways to see every court';display:block;
   position:sticky;left:0;width:max-content;max-width:100%;font-size:10px;
   background:#fff;color:#819789;padding:6px 10px;pointer-events:none}
- .cafe-timeboard{grid-template-columns:63px repeat(3,minmax(195px,1fr));min-width:648px}
+ .cafe-timeboard{grid-template-columns:63px repeat(var(--courts,3),minmax(195px,1fr));min-width:calc(63px + 195px*var(--courts,3))}
  .cafe-timeboard-hour{font-size:9px;padding-left:6px}
  .cafe-timeboard-booking{padding:4px 5px}
 }
 @media print{
  .cafe-timeboard-scroll{overflow:visible;border:0}
- .cafe-timeboard{min-width:0;grid-template-columns:60px repeat(3,minmax(0,1fr))}
+ .cafe-timeboard{min-width:0;grid-template-columns:60px repeat(var(--courts,3),minmax(0,1fr))}
  .cafe-timeboard-scroll::after{display:none!important}
  .cafe-timeboard-booking{box-shadow:none}
 }

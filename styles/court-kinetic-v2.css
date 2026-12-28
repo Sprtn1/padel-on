@@ -181,7 +181,10 @@ button,input,select,textarea{font-family:Inter,system-ui,-apple-system,sans-seri
  .cafe-scheduler[data-selected-court] .cafe-timeboard-court-head:not([data-court]),.cafe-scheduler[data-selected-court] .cafe-timeboard-court:not([data-court]){display:none}
  .cafe-scheduler[data-selected-court="C1"] .cafe-timeboard [data-court]:not([data-court="C1"]),
  .cafe-scheduler[data-selected-court="C2"] .cafe-timeboard [data-court]:not([data-court="C2"]),
- .cafe-scheduler[data-selected-court="C3"] .cafe-timeboard [data-court]:not([data-court="C3"]){display:none}
+ .cafe-scheduler[data-selected-court="C3"] .cafe-timeboard [data-court]:not([data-court="C3"]),
+ .cafe-scheduler[data-selected-court="C4"] .cafe-timeboard [data-court]:not([data-court="C4"]),
+ .cafe-scheduler[data-selected-court="C5"] .cafe-timeboard [data-court]:not([data-court="C5"]),
+ .cafe-scheduler[data-selected-court="C6"] .cafe-timeboard [data-court]:not([data-court="C6"]){display:none}
  .ck-detail-overlay{align-items:flex-end}
  .ck-detail-drawer{width:100%;height:auto;max-height:86dvh;border:0;border-top:1px solid #d8e5e6;border-radius:20px 20px 0 0;transform:translateY(0)}
  .ck-detail-overlay.is-closing .ck-detail-drawer{transform:translateY(100%)}

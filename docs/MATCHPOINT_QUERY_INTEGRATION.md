@@ -322,3 +322,7 @@ Inspect `cron.job`, `cron.job_run_details`, Edge Function logs,
 The successful timestamp indicates actual import completion, not just a
 successful scheduler command. A lost request or provider error can still
 delay a booking update; no retry spends quota twice in the same slot.
+
+## Court names are edited in the app
+
+After the first connection, administrators change the MatchPoint court names in **Settings > Club setup**. Running the configuration workflow again keeps the names saved there; `MATCHPOINT_COURT_MAP_JSON` is used only when no connection exists yet.

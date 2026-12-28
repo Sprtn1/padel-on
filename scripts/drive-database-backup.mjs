@@ -159,6 +159,9 @@ async function main(){
   if(isMonday)cleanOldAuditRows(dir,signature);
   else console.log('Audit cleanup skipped (only runs Monday with ENABLE_AUDIT_PRUNE=true).');
   rotate(config,process.env.DRIVE_FOLDER_ID);
+  // Clears the backup alert in the app. The backup itself is already safe.
+  try{queryAudit(dir,'SELECT padelon_internal.record_backup();');}
+  catch{console.warn('The backup is complete, but the app could not be told about it.');}
   console.log(`Complete snapshot folder: ${stamp}`);
  }finally{
   rmSync(dir,{recursive:true,force:true});

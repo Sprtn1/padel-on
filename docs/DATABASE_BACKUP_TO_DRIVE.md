@@ -44,3 +44,7 @@ pg_restore --dbname="$NEW_TEST_DATABASE_URL" --data-only --no-owner --no-acl aud
 ```
 
 A logical PostgreSQL dump does not capture Google Drive permissions, Supabase API keys, database-role passwords, or Storage object bytes. Restoring managed Supabase schemas might require a Supabase-specific restore sequence. These limits should be tested before relying on this for disaster recovery.
+
+## Backup alert in the app
+
+After both files are uploaded and checked, the job calls `padelon_internal.record_backup()`. If 36 hours pass without that call, administrators see a warning in the app.

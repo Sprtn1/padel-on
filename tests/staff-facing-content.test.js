@@ -7,7 +7,7 @@ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const cashbook=readFileSync(new URL('../lib/cafeteria-finances.js',import.meta.url),'utf8');
 const tournament=readFileSync(new URL('../lib/tournament-management.js',import.meta.url),'utf8');
 
-function renderSettings(role){
+function renderSettings(role,{owner=false,settingsAllowed=true}={}){
  const start=app.indexOf('function reminderTemplatesCard(){');
  const end=app.indexOf('function renderPage(){',start);
  assert.ok(start>=0&&end>start);
@@ -17,10 +17,10 @@ function renderSettings(role){
  const button=label=>'<button>'+label+'</button>';
  const icon=()=> '';
  const execute=new Function('state','canUseOrderLists','heading','btn','icon',
-  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule','reminderEditor','reminderEditorBusy','liteModeCard',
+  'matchmakerCommissionSettings','adminAccountManagementCards','syncDiagnosticsCard','workspaceMode','pageWorkspaceTabs','whatsappExtensionModule','reminderEditor','reminderEditorBusy','liteModeCard','staffPermission','clubSettings','dataExportModule',
   isolated+'\nreturn settingsPage();');
- return execute({staff:{role}},()=>true,heading,button,icon,
-  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule,null,false,()=>'LITE MODE CARD');
+ return execute({staff:{role,is_owner:owner}},()=>true,heading,button,icon,
+  ()=>'ADMIN COMMISSION DATA',()=> 'ADMIN CUSTOMER ACCOUNTS',()=> 'ADMIN SYNC DIAGNOSTICS',()=>role==='admin'?'club':'ordering',()=>'<nav></nav>',whatsappExtensionModule,null,false,()=>'LITE MODE CARD',()=>settingsAllowed,{alerts:()=>({})},{exportHTML:()=>'DOWNLOAD ALL DATA'});
 }
 
 test('Staff Settings only show tools staff can use, not disabled administrator controls',()=>{
@@ -37,6 +37,12 @@ test('Staff Settings only show tools staff can use, not disabled administrator c
  assert.doesNotMatch(html,/ADMIN SYNC DIAGNOSTICS/);
  assert.doesNotMatch(html,/Shared WhatsApp reminder templates/);
  assert.doesNotMatch(html,/migration required/i);
+});
+test('Only the Owner sees the data download, and staff without Settings keep only the basics',()=>{
+ assert.match(renderSettings('admin',{owner:true}),/DOWNLOAD ALL DATA/);
+ assert.doesNotMatch(renderSettings('admin'),/DOWNLOAD ALL DATA/);
+ const basic=renderSettings('staff',{settingsAllowed:false});
+ assert.doesNotMatch(basic,/Download Chrome extension/);assert.match(basic,/LITE MODE CARD/);
 });
 test('Administrator Settings preserve the member, reset and account controls',()=>{
  const html=renderSettings('admin');

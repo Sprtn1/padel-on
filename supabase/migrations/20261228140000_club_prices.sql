@@ -1,7 +1,7 @@
 -- Prices administrators can change in Settings. Recorded sales keep the price they were made at.
 begin;
 create table public.club_settings(
- id text primary key check (id in ('prices')),
+ id text primary key check (id in ('prices','setup','alerts')),
  value jsonb not null check (jsonb_typeof(value)='object'),
  revision integer not null default 1,
  updated_at timestamptz not null default clock_timestamp(),
@@ -17,8 +17,9 @@ insert into public.club_settings(id,value) values('prices','{
  "pickleball2":{"60":900,"90":1200,"120":1500},
  "pickleball4":{"60":600,"90":750,"120":900},
  "racket_rental":200}');
-create trigger padelon_action_history after insert or update or delete on public.club_settings
- for each row execute function padelon_internal.capture_staff_action();
+-- Alerts change by themselves, so they are not staff actions.
+create trigger padelon_action_history after insert or update on public.club_settings
+ for each row when (new.id<>'alerts') execute function padelon_internal.capture_staff_action();
 create trigger padelon_staff_sync after insert or update or delete or truncate on public.club_settings
  for each statement execute function padelon_internal.notify_staff_data_change();
 
@@ -93,7 +94,7 @@ begin
  if v_new=v_old or v_new like '%<>200%' then raise exception 'Unexpected record entry function'; end if;
  execute v_new;
  v_old:=pg_get_functiondef('public.list_staff_activity_feed(integer,text,text,text,date,date)'::regprocedure);
- v_new:=replace(v_old,' when entity=''matchmakers'' then concat(',' when entity=''club_settings'' then ''Changed the club prices''
+ v_new:=replace(v_old,' when entity=''matchmakers'' then concat(',' when entity=''club_settings'' then case entity_id when ''prices'' then ''Changed the club prices'' when ''matchpoint'' then ''Changed the MatchPoint court names'' when ''export'' then ''Downloaded all club data'' else ''Changed the club setup'' end
  when entity=''matchmakers'' then concat(');
  if v_new=v_old then raise exception 'Unexpected activity feed function'; end if;
  execute v_new;
