@@ -21,3 +21,11 @@ Owner can edit own username, display name and password after current-password re
 ## Expanded staff permissions
 
 The production database migration adds domain-specific read policies and function guards. Staff can be restricted per page and applicable action, including booking management, recording, editing, voiding, and confirming. Missing values preserve legacy permissions. Existing administrator-only operations remain administrator-only; permissions do not promote staff. The Owner is unrestricted. Reports/overview/activity/settings are client presentation controls, not separate database tables; complete financial reports and overview totals require the underlying data scopes. Browser-local exports cannot prevent copying already-visible data. Shared transactions can require multiple permission scopes; use the manifest for the specific RPC mapping. The two ordering catalogs are independently protected at row level. Existing sessions reload when the permission profile changes.
+
+## Account control (December 28, 2026)
+
+The Owner can make staff administrators, return administrators to staff, suspend administrators, and hand ownership to an active administrator (current password required; the previous Owner becomes an administrator). Ordinary administrators still manage staff only.
+
+Every active account has Settings > My account: change password, create one single-use recovery code (only its hash is stored), and turn on two-step login with an authenticator app. "Forgot password?" on the sign-in page uses the recovery code and also removes two-step login. No email is sent. Two-step login is enforced in `is_staff()`, `is_admin()` and `staff_has_permission()`.
+
+Deploy in this order: migration `20261228100000_account_control.sql`, then Edge Functions `staff-user-management` (JWT verification on) and `account-recovery` (JWT verification **off**, because the caller cannot sign in), then the frontend.

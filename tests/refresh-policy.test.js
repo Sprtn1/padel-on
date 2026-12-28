@@ -41,6 +41,7 @@ function mockAllPageClock(){
   loadPrivateClients:record('private'),
   loadDebtData:record('debts'),
   loadDebtReminders:record('debt-reminders'),
+  loadClubSettings:record('club-settings'),
   clubInsights:{loadOverview:record('financial-overview')},
   loadReport:record('reports'),
   fetchPeriod:async(...a)=>{seen.push(['historical-week',...a]);return {matches:[]}},

@@ -15,7 +15,7 @@
 .cafe-scheduler-stats>div{background:#f7f9fc;border-color:#e2e9ef;border-radius:11px}
 .cafe-scheduler-stats b{color:#1b4f3b}
 .cafe-scheduler .cafe-timeboard-scroll{border:1px solid #dfe7ee;border-radius:12px;background:#fff;box-shadow:0 2px 12px rgba(16,45,48,.025)}
-.cafe-scheduler .cafe-timeboard{grid-template-rows:56px 1024px}
+.cafe-scheduler .cafe-timeboard{grid-template-rows:56px var(--board-height,1024px)}
 .cafe-scheduler .cafe-timeboard-corner,.cafe-scheduler .cafe-timeboard-court-head{background:#f7f9fc;color:#3b5265;border-color:#e2e9f1}
 .cafe-scheduler .cafe-timeboard-corner{font-size:9px;line-height:1.35;letter-spacing:.5px}
 .cafe-scheduler .cafe-timeboard-court-head{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;padding:9px 12px;gap:9px}

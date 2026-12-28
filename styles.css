@@ -921,3 +921,14 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .people-row small{margin-top:3px;font-size:12px;color:var(--muted)}
 .people-row.inactive strong{opacity:.65}
 .workspace[data-page="settings"] .people-settings .people-row .btn{width:auto;margin:0;flex:none}
+.po-forgot{margin-top:10px}.auth-card .toolbar{margin-top:12px}.po-recovery-code{font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.5px;word-break:break-all}.po-two-step-qr{display:block;background:#fff;padding:10px;border-radius:10px;margin:10px 0}
+.club-price-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.club-check{display:flex;align-items:center;gap:9px;min-height:40px;font-size:13px}.club-check input{width:18px;height:18px;flex:none}
+.club-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-bottom:12px}
+.club-court-map{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;margin-bottom:8px}
+#matchpoint-courts{margin-top:20px}#matchpoint-courts .btn-primary{margin-top:12px;display:block}
+.club-alerts .notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding:11px 15px}
+.club-alerts .notice p{margin:2px 0 0}.club-alerts .notice>div:first-child{flex:1 1 240px;min-width:0}.club-alerts .btn+.btn{margin-left:8px}
+.club-guides details{border-bottom:1px solid var(--stroke)}.club-guides summary{padding:13px 0;font-weight:650;font-size:13px;cursor:pointer}
+.club-guides ol{margin:0 0 14px;padding-left:20px;font-size:13px;line-height:1.7}
+.club-alerts{margin-bottom:22px}.settings-box .form-hint{display:block;font-size:12px;line-height:1.6;color:var(--muted)}

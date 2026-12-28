@@ -12,8 +12,9 @@ test('ledger shortcuts match existing categories without new financial classific
 
 test('internal workspaces default to account directories and do not expose admin settings to staff',()=>{
  assert.equal(workspaceMode('private-clients','invalid'),'clients');assert.equal(workspaceMode('debts','invalid'),'accounts');
- assert.deepEqual(workspaceOptions('settings',{admin:false,ordering:true}).map(x=>x[0]),['ordering','whatsapp','device']);
- assert.deepEqual(workspaceOptions('settings',{admin:false,ordering:false}).map(x=>x[0]),['whatsapp','device']);
+ assert.deepEqual(workspaceOptions('settings',{admin:false,ordering:true}).map(x=>x[0]),['ordering','whatsapp','account','device','help']);
+ assert.deepEqual(workspaceOptions('settings',{admin:false,ordering:false}).map(x=>x[0]),['whatsapp','account','device','help']);
+ assert.deepEqual(workspaceOptions('settings',{admin:false,ordering:false,basic:true}).map(x=>x[0]),['account','device','help']);
  assert.equal(workspaceMode('settings','accounts',{admin:false,ordering:true}),'ordering');
 });
 test('each workspace has one active button and valid actions',()=>{

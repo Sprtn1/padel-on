@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule, clubSettingsModule, clubSetupModule, dataExportModule, clubAlertsModule, clubHelpModule, clubConfig, courtSportsModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -55,13 +55,25 @@ const [
  import('./lib/top-days-report.js'),
  import(`./lib/court-heatmap.js?v=${assetVersion}`),
  import(`./lib/report-breakdown.js?v=${assetVersion}`),
- import(`./lib/club-people.js?v=${assetVersion}`)
+ import(`./lib/club-people.js?v=${assetVersion}`),
+ import(`./lib/account-access.js?v=${assetVersion}`),
+ import(`./lib/club-settings.js?v=${assetVersion}`),
+ import(`./lib/club-setup.js?v=${assetVersion}`),
+ import(`./lib/data-export.js?v=${assetVersion}`),
+ import(`./lib/club-alerts.js?v=${assetVersion}`),
+ import(`./lib/club-help.js?v=${assetVersion}`),
+ import('./lib/club-config.js'),
+ import('./lib/club-court-sports.js')
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
 const {icon} = iconsModule;
 const {tabs,renderNavigation,navSectionForTab} = navigationModule;
 const {readSidebarCollapsed,storeSidebarCollapsed,sidebarToggleLabel} = sidebarModule;
+const {courtTitle}=courtSportsModule;
+const CLUB_TOOL_ACTIONS=new Set(['club-alert-hide','club-alert-help','matchpoint-courts-load','problem-reports-load','problem-report-solve','club-export']);
+// Bundle sizes in order, without the "other" count.
+function bundlePlans(counts){return Object.entries(counts).filter(([size])=>size!=='other');}
 const {hashForTab,canAccessTab:baseCanAccessTab,resolveTabFromHash:baseResolveTabFromHash} = routeModule;
 const STAFF_PAGE_PERMISSIONS=Object.freeze({"court-timetable":["view","manage","confirm"],"reminders":["view"],"cafeteria-finances":["view","add","edit","delete","confirm"],"debts":["view","add","edit","delete"],"private-clients":["view","add","edit","delete","confirm","freeze"],"team":["view","add","delete"],"other":["view","add"],"finance":["view","add","edit"],"tournament":["view","add","edit","confirm"],"consignment":["view"],"order-counter":["view","add"],"reem-items":["view","add"],"cluba-usage":["view","add"],"dashboard":["view"],"activity":["view"],"reports":["view","export"],"settings":["view"]});
 const STAFF_TABLE_SCOPES=Object.freeze({"padel_court_reservations":"court-timetable_view","matchpoint_sync_status":"court-timetable_view","cafeteria_day_closings":"cafeteria-finances_view","cafeteria_finance_days":"cafeteria-finances_view","cafeteria_finance_entries":"cafeteria-finances_view","cafeteria_shift_handovers":"cafeteria-finances_view","whish_ledger_entries":"cafeteria-finances_view","whish_wallet_settings":"cafeteria-finances_view","court_payment_cash_movements":"cafeteria-finances_view","court_payment_splits":"cafeteria-finances_view","cafeteria_debt_entries":"debts_view","cafeteria_debt_people":"debts_view","private_clients":"private-clients_view","private_coaches":"private-clients_view","private_ledger_entries":"private-clients_view","initial_balances":"team_view","reset_events":"team_view","team_games":"team_view","team_matches":"team_view","team_members":"team_view","matchmakers":"finance_view","nazih_games":"finance_view","nazih_settlements":"finance_view","tournament_activity_events":"tournament_view","tournament_registration_status":"tournament_view","tournaments":"tournament_view","other_players":"other_view","other_games":"other_view","consignment_items":"consignment_view"});
@@ -76,7 +88,7 @@ function staffPermission(key){
  if(key==='reminders_view')return permissions[key]===true&&permissions['court-timetable_view']!==false;
  return permissions[key]!==false&&permissions[key.replace(/_[^_]+$/,'_view')]!==false;
 }
-function canAccessTab(tab,role){return baseCanAccessTab(tab,role,staffPermission('reminders_view'))&&(tab!=='top-days'||topDaysAccess())&&(tab!=='court-heatmap'||courtOccupancyAccess())&&(!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
+function canAccessTab(tab,role){return baseCanAccessTab(tab,role,staffPermission('reminders_view'))&&(tab!=='top-days'||topDaysAccess())&&(tab!=='court-heatmap'||courtOccupancyAccess())&&(tab==='settings'||!Object.hasOwn(STAFF_PAGE_PERMISSIONS,tab)||staffPermission(tab+'_view'));}
 function firstAllowedStaffTab(role){return Object.keys(STAFF_PAGE_PERMISSIONS).sort((a,b)=>a==='dashboard'?-1:b==='dashboard'?1:0).find(tab=>canAccessTab(tab,role))||'dashboard';}
 function resolveTabFromHash(hash,role){const tab=baseResolveTabFromHash(hash,role,staffPermission('reminders_view'));return canAccessTab(tab,role)?tab:firstAllowedStaffTab(role);}
 function completeReportAccess(){return ['reports','court-timetable','cafeteria-finances','debts','private-clients','team','other','finance','consignment'].every(page=>staffPermission(page+'_view'));}
@@ -106,8 +118,10 @@ let modalReturnTarget=null;
 const explicitDisclosures=new WeakSet();
 const accountViews={debts:'directory','private-clients':'directory'};
 const pageViews={'private-clients':'clients',debts:'accounts',reports:'overview',settings:'club'};
-function pageWorkspaceTabs(page){return operationalLayoutModule.workspaceTabs(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
-function workspaceMode(page){return operationalLayoutModule.workspaceMode(page,pageViews[page],{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});}
+// Everyone reaches My account, This device and Help. Without the Settings permission, nothing else.
+function workspacePermissions(){return {admin:state.staff?.role==='admin',ordering:canUseOrderLists(),basic:!staffPermission('settings_view')};}
+function pageWorkspaceTabs(page){return operationalLayoutModule.workspaceTabs(page,pageViews[page],workspacePermissions());}
+function workspaceMode(page){return operationalLayoutModule.workspaceMode(page,pageViews[page],workspacePermissions());}
 function focusWorkspaceView(){window.scrollTo({top:0,behavior:'instant'});const section=app.querySelector('.po-workspace-content:not([hidden])');if(section)playMotion(section,[{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],220);}
 
 const directoryScroll=nativeWorkspaceModule.createDirectoryScrollMemory();
@@ -491,7 +505,7 @@ async function navigateToTab(tab){
  if(state.globalSearchOpen)clearHistoricalSearch();
  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
  if(tab!==state.tab&&Object.hasOwn(accountViews,tab)){accountViews[tab]='directory';directoryScroll.clear(tab);}
- if(tab!==state.tab&&Object.hasOwn(pageViews,tab))pageViews[tab]=operationalLayoutModule.workspaceMode(tab,'',{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
+ if(tab!==state.tab&&Object.hasOwn(pageViews,tab))pageViews[tab]=operationalLayoutModule.workspaceMode(tab,'',workspacePermissions());
  if(tab!==state.tab&&Object.hasOwn(orderViews,tab))orderViews[tab]='catalog';
  if(tab==='logs'&&state.tab!==tab)resetLogsWorkspace();
  if(tab==='cluba-usage'&&state.tab!==tab)resetClubAUsage();
@@ -630,7 +644,7 @@ function historyCandidate(source,r){
   const whish=source.table==='whish_ledger_entries',category=String(r.category||r.entry_type||'').replace(/_/g,' ');
   return {kind:'transaction',id:r.id,title:r.name||category||'Transaction',sub:[r.entry_date,whish?'Whish':category,amount(Number(r.amount_cents))].filter(Boolean).join(' · '),date:r.entry_date,keywords:category,amountCents:Number(r.amount_cents),source:whish?'whish':'cashbook'};
  }
- if(source.kind==='reservation')return {kind:'reservation',id:r.id,title:r.customer_name||'Reservation',sub:[r.business_date,r.sport||'padel','Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date:r.business_date,phone:r.external_phone,sport:r.sport||'padel'};
+ if(source.kind==='reservation')return {kind:'reservation',id:r.id,title:r.customer_name||'Reservation',sub:[r.business_date,r.sport||'padel',courtTitle(r.court_number),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date:r.business_date,phone:r.external_phone,sport:r.sport||'padel'};
  if(source.kind==='matchmaking'){
   const settlement=source.table==='nazih_settlements',person=state.matchmakers.find(p=>p.id===r.matchmaker_id)?.name||'Matchmaker';
   return {kind:'matchmaking',id:r.id,title:settlement?person+' · Commission settlement':r.players||person+' · Matchmaking game',sub:[settlement?(r.paid_on||r.month_key):r.played_on,person,settlement?r.status:'Court revenue',amount(Number(settlement?r.amount_paid_cents:r.amount_cents))].filter(Boolean).join(' · '),date:settlement?(r.paid_on||r.month_key):r.played_on,amountCents:Number(settlement?r.amount_paid_cents:r.amount_cents),period:settlement?r.month_key:r.played_on,matchmakerId:r.matchmaker_id,keywords:'matchmaking commission',source:source.table};
@@ -696,7 +710,7 @@ function globalSearchCandidates(){
  for(const r of reservations.values()){
   const client=state.privateLoaded?state.privateClients.find(c=>c.id===r.private_client_id):null;
   const title=r.customer_name||client?.name||'Reservation',sport=r.sport||'padel',date=r.business_date;
-  out.push({kind:'reservation',id:r.id,title,sub:[date,sport,'Court '+String(r.court_number||'').replace(/^C/i,''),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,phone:r.external_phone,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
+  out.push({kind:'reservation',id:r.id,title,sub:[date,sport,courtTitle(r.court_number),String(r.booking_start_time||'').slice(0,5),r.status].filter(Boolean).join(' · '),date,sport,phone:r.external_phone,keywords:'court reservation '+(r.booking_type||'')+' '+(client?.name||'')});
  }
  for(const r of (Array.isArray(cached.transactions)?cached.transactions:[]).filter(r=>r.id&&!r.voided_at)){
   out.push(historyCandidate({kind:'transaction',table:'cafeteria_finance_entries'},{...r,entry_date:r.entry_date||cached.date}));
@@ -775,7 +789,7 @@ function updateSyncIndicator(status){
 }
 function shell(){
  const name=state.staff?.display_name||state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout po-v3-bottom-shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="po-v3-header-brand"><span class="po-v3-brand-mark" aria-hidden="true"><img src="./assets/logo.svg?v=${assetVersion}" alt="" width="28" height="18"/></span><strong>Padel On</strong></div><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace po-v3-editorial ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="All workspaces"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout po-v3-bottom-shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="po-v3-header-brand"><span class="po-v3-brand-mark" aria-hidden="true"><img src="./assets/logo.svg?v=${assetVersion}" alt="" width="28" height="18"/></span><strong>Padel On</strong></div><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace po-v3-editorial ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${clubAlertsHTML()}${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="All workspaces"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -859,7 +873,7 @@ function dashboardAgenda(){
  const content=rows===null?'<p class="po-agenda-empty">'+(snapshot.date!==day?'Loading today’s reservations…':snapshot.status==='unavailable'?'Reservation information is unavailable.':'Loading today’s reservations…')+'</p>':
   rows.length?'<ol class="po-agenda-list">'+rows.slice(0,5).map(row=>{
    const type=row.type==='block'?'Court block':row.type==='private_training'?'Training':row.status==='tentative'?'Tentative':'Reservation';
-   return '<li><div class="po-agenda-time"><strong>'+esc(dashboardLayoutModule.agendaTime(row.start))+'</strong><small>'+esc(dashboardLayoutModule.agendaTime(row.end))+'</small></div><div class="po-agenda-copy"><strong>'+esc(row.name)+'</strong><small>'+esc((sportNames[row.sport]||row.sport)+' · Court '+row.court+' · '+type)+'</small></div></li>';
+   return '<li><div class="po-agenda-time"><strong>'+esc(dashboardLayoutModule.agendaTime(row.start))+'</strong><small>'+esc(dashboardLayoutModule.agendaTime(row.end))+'</small></div><div class="po-agenda-copy"><strong>'+esc(row.name)+'</strong><small>'+esc((sportNames[row.sport]||row.sport)+' · '+courtTitle(row.court)+' · '+type)+'</small></div></li>';
   }).join('')+'</ol>'+(rows.length>5?'<p class="po-agenda-note">'+(rows.length-5)+' more entries in the timetable.</p>':''):'<p class="po-agenda-empty">No planned reservations or blocks recorded for today.</p>';
  return '<section class="panel po-dashboard-agenda"><div class="panel-head"><div><h2>Today’s court agenda</h2><p>Planned bookings and blocks · start-time order</p></div><button type="button" class="link" data-tab="court-timetable">Full timetable '+icon('arrow')+'</button></div>'+content+'</section>';
 }
@@ -867,7 +881,7 @@ function dashboardOccupancy(){
  const occupancy=dashboardLayoutModule.plannedCourtOccupancy(dashboardAgendaStore.snapshot(),today());
  return '<article class="panel po-v3-occupancy"><div class="panel-head"><div><div class="eyebrow">Court usage</div><h2>Occupancy</h2></div><button class="link" data-tab="court-timetable" aria-label="Open court timetable">'+icon('arrow')+'</button></div>'+
  (occupancy?'<div class="po-v3-occupancy-body"><div class="po-v3-ring" style="--occupied:'+occupancy.percent+'%" role="img" aria-label="'+occupancy.percent+' percent of planned court capacity occupied"><div><strong>'+occupancy.percent+'%</strong><small>scheduled</small></div></div><div class="po-v3-court-list">'+occupancy.courts.map(c=>'<div class="po-v3-court-row" data-motion-court="'+esc(c.sport+'-'+c.court)+'"><span>'+esc(c.label)+'</span><b>'+c.percent+'%</b><span class="po-v3-court-track"><i style="width:'+c.percent+'%"></i></span></div>').join('')+'</div></div>':'<div class="panel-empty">Today’s court schedule is not available yet.</div>')+
- '<p class="po-v3-occupancy-note">09:00 to 01:00 · scheduled bookings and blocks, not paid play.</p></article>';
+ '<p class="po-v3-occupancy-note">'+clubConfig.openingHours()+' · scheduled bookings and blocks, not paid play.</p></article>';
 }
 function overviewBundleExpiryPanel(){
  if(!staffPermission('private-clients_view'))return '';
@@ -1097,8 +1111,8 @@ function occupancyReportPage(snapshot){
  const table=(label,rows,first)=>'<article class="panel"><div class="panel-head"><h2>'+label+'</h2></div><div class="data-table-wrap"><table class="data-table"><thead><tr><th>'+first+'</th><th>Booked</th><th>Blocked only</th><th>Unbooked*</th><th>Occupancy</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.label)+'</strong></td><td>'+hrs(r.booked)+'</td><td>'+hrs(r.blocked)+'</td><td>'+hrs(free(r))+'</td><td><strong>'+rate(r)+'</strong></td></tr>').join('')+'</tbody></table></div></article>';
  const peak=view.hourly.reduce((a,b)=>b.booked>a.booked?b:a,view.hourly[0]);
  const bars='<article class="panel po-report-trend"><div class="panel-head"><div><h2>Hourly booking demand</h2><p>'+ (peak?.booked?'Highest booked occupancy: '+esc(peak.label)+' · '+rate(peak):'No booked time in this period.')+'</p></div></div><div class="po-report-trend-list">'+view.hourly.map(r=>'<div class="po-report-trend-row"><span>'+esc(r.label)+'</span><div><i style="--bar:'+courtOccupancyModule.occupancyRate(r)+'%"></i><small>'+rate(r)+'</small></div></div>').join('')+'</div></article>';
- return title+toolbar+'<section class="finance-grid four-up">'+summaryCard('Booked occupancy',rate(t),'Booked court hours ÷ total capacity','activity',true)+summaryCard('Booked hours',hrs(t.booked),'Union of recorded booking time','calendar')+summaryCard('Blocked only',hrs(t.blocked),'Non-booked blocked court time','calendar')+summaryCard('Total capacity',hrs(t.capacity),'16 hours per court per business day','grid')+'</section>'+
- '<div class="notice">* Unbooked is time without a recorded booking or block, not verified availability. Includes the full 09:00–01:00 schedule, even for today. Historical ledger bookings and scheduled reservations are combined without double-counting time.'+(view.excluded?' '+view.excluded+' record(s) could not be placed because of missing/invalid times, court assignment or time outside the timetable.':'')+'</div>'+
+ return title+toolbar+'<section class="finance-grid four-up">'+summaryCard('Booked occupancy',rate(t),'Booked court hours ÷ total capacity','activity',true)+summaryCard('Booked hours',hrs(t.booked),'Union of recorded booking time','calendar')+summaryCard('Blocked only',hrs(t.blocked),'Non-booked blocked court time','calendar')+summaryCard('Total capacity',hrs(t.capacity),(clubConfig.clubSetup().close-clubConfig.clubSetup().open)/60+' hours per court per business day','grid')+'</section>'+
+ '<div class="notice">* Unbooked is time without a recorded booking or block, not verified availability. Includes the full '+clubConfig.openingHours()+' schedule, even for today. Historical ledger bookings and scheduled reservations are combined without double-counting time.'+(view.excluded?' '+view.excluded+' record(s) could not be placed because of missing/invalid times, court assignment or time outside the timetable.':'')+'</div>'+
  table('By sport',view.sports,'Sport')+table('By court',view.courts,'Court')+bars+table('Daily breakdown',view.daily,'Business date');
 }
 function reportPeriodValue(compare=false){
@@ -1225,7 +1239,7 @@ function reportAnalyticsHTML(start,end,financial){
  const cards=items=>'<section class="finance-grid four-up">'+items.map(([label,value,note])=>summaryCard(label,value,note,'activity')).join('')+'</section>';
  const privateHTML=privateData?cards([
  ['Recorded sessions',privateData.sessions,'Non-voided ledger sessions'],['Clients trained',privateData.clients,'Unique clients in period'],['Session charges',amount(privateData.charges),'Not cash receipts'],['Payments at sessions',amount(privateData.sessionPayments),'All payment methods'],['Balance top-ups',amount(privateData.topups),'Not additional session revenue'],['Credit returned',amount(privateData.refunds),'Recorded balance closures'],['Repeat clients',privateData.repeatClients,'At least two sessions in period']])+table('Coach performance',['Coach','Category','Sessions','Clients','Charges','Paid at session'],privateData.coaches.map(c=>[c.name,c.category,c.sessions,c.clients,amount(c.charges),amount(c.sessionPayments)]),'Charges belong to the recorded coach; not coach take-home pay.')+
- table('Session plan mix',['Plan','Recorded sessions'],[['6-session',privateData.bundleCounts[6]],['12-session',privateData.bundleCounts[12]],['Other / unclassified',privateData.bundleCounts.other]],'Uses explicit bundle metadata, never estimates bundles from payment amounts.')+
+ table('Session plan mix',['Plan','Recorded sessions'],[...bundlePlans(privateData.bundleCounts).map(([size,count])=>[size+'-session',count]),['Other / unclassified',privateData.bundleCounts.other]],'Uses explicit bundle metadata, never estimates bundles from payment amounts.')+
  table('Private daily activity',['Date','Sessions','Charges','Paid at session','Top-ups','Refunds'],privateData.daily.filter(d=>d.date<=today()).map(d=>[d.date,d.sessions,amount(d.charges),amount(d.sessionPayments),amount(d.topups),amount(d.refunds)]))+
  (bundles?table('Current bundle status',['Status','Plans'],[['Active',bundles.active],['Near expiry',bundles.expiring],['Grace period',bundles.grace],['Needs review',bundles.review],['Frozen',bundles.frozen]],'Current snapshot as of '+today()+', not a historical period-end balance.'):''):'<div class="notice">Private Sessions records are loading or unavailable.</div>';
  const cafe=financial?reportAnalyticsModule.summarizeCafeteriaAnalytics(financial):null;
@@ -1334,7 +1348,7 @@ function buildPeriodReportSections(compare=false,includeAccounts=true){
  const privateAnalytics=privateAnalyticsForRange(start,end),cafeAnalytics=reportAnalyticsModule.summarizeCafeteriaAnalytics(t);
  if(privateAnalytics){
   sections.push(metrics('private-analytics','Private Sessions performance',[
-   ['Recorded sessions',privateAnalytics.sessions,'count'],['Unique clients',privateAnalytics.clients,'count'],['Repeat clients',privateAnalytics.repeatClients,'count'],['Session charges',U(privateAnalytics.charges),'USD'],['Payments at sessions',U(privateAnalytics.sessionPayments),'USD'],['Balance top-ups',U(privateAnalytics.topups),'USD'],['Credit returned',U(privateAnalytics.refunds),'USD'],['6-session bundle sessions',privateAnalytics.bundleCounts[6],'count'],['12-session bundle sessions',privateAnalytics.bundleCounts[12],'count'],['Other / unclassified sessions',privateAnalytics.bundleCounts.other,'count']
+   ['Recorded sessions',privateAnalytics.sessions,'count'],['Unique clients',privateAnalytics.clients,'count'],['Repeat clients',privateAnalytics.repeatClients,'count'],['Session charges',U(privateAnalytics.charges),'USD'],['Payments at sessions',U(privateAnalytics.sessionPayments),'USD'],['Balance top-ups',U(privateAnalytics.topups),'USD'],['Credit returned',U(privateAnalytics.refunds),'USD'],...bundlePlans(privateAnalytics.bundleCounts).map(([size,count])=>[size+'-session bundle sessions',count,'count']),['Other / unclassified sessions',privateAnalytics.bundleCounts.other,'count']
   ],'Non-voided ledger activity. Charges, receipts and returned credit are separate.'));
   sections.push(S('private-coach-analytics','Private coaching by coach',[C('Coach','text',2),C('Category','text',.8),C('Sessions','number'),C('Clients','number'),C('Charges (USD)','usd'),C('Paid at session (USD)','usd')],privateAnalytics.coaches.map(c=>[c.name,c.category,c.sessions,c.clients,U(c.charges),U(c.sessionPayments)]),'Recorded session activity, not coach compensation.'));
  }
@@ -1617,7 +1631,7 @@ function privateBundleSelect(client,kind,attributes=''){
  const options=privateBundleChoices(client,kind),only=options.length===1;
  if(only)return '<input type="hidden" name="bundle_choice" value="'+esc(options[0].value)+'" '+attributes+'><small class="form-hint">'+esc(options[0].label)+'</small>';
  return '<label class="form-field"><span>Session bundle</span><select name="bundle_choice" class="form-input" required '+attributes+'>'+
-  (only?'':'<option value="">Choose 6 sessions, 12 sessions, or Other</option>')+
+  (only?'':'<option value="">Choose a bundle, or Other</option>')+
   options.map(o=>'<option value="'+esc(o.value)+'"'+(only?' selected':'')+'>'+esc(o.label)+'</option>').join('')+
   '</select></label>';
 }
@@ -1990,7 +2004,7 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('device',liteModeCard());
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+(state.staff.is_owner?dataExportModule.exportHTML({btn}):'')+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('prices',view==='prices'?clubSettingsModule.pricesHTML(clubSettings.prices(),{esc}):'')+section('setup',view==='setup'?clubSetupModule.setupHTML(clubSettings.setup(),{esc})+'<article class="panel settings-box" id="matchpoint-courts">'+clubSetupModule.matchpointCourtsHTML(matchpointCourts,{esc,btn})+'</article>':'')+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+(admin||staffPermission('settings_view')?section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard()):'')+section('account',view==='account'?accountAccessModule.myAccountHTML(accountAccess.snapshot(),state.staff,{esc,btn,field,tag}):'')+section('device',liteModeCard())+section('help',view==='help'?clubHelpModule.helpHTML({admin,canOpen:tab=>canAccessTab(tab,state.staff?.role),page:lastWorkPage,openReports:clubSettings.alerts().reports?.count||0,reports:problemReports},{esc,btn}):'');
  return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
@@ -2006,7 +2020,7 @@ function renderPage(){
  if(!initialSharedDataReady&&refreshPolicy.needsSharedData(state.tab))
   return '<div class="heading-row"><div><div class="eyebrow">Club workspace</div><h1>'+esc(titleFor())+'</h1></div></div>'+
    '<section class="panel" role="status" style="padding:20px">'+esc(initialSharedDataError||'Loading current club records…')+'</section>';
- switch(state.tab){case'top-days':return topDaysPage();case'court-heatmap':return courtHeatmapPage();case'reminders':return remindersPage.page();case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — 09:00 to 01:00 Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'cafeteria-products':return cafeteriaProducts.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.page(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.page(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
+ switch(state.tab){case'top-days':return topDaysPage();case'court-heatmap':return courtHeatmapPage();case'reminders':return remindersPage.page();case'cluba-usage':return clubAUsagePage();case'dashboard':return dashboard();case'court-timetable':return heading('Facility schedule','Court Timetable','Reservations, blocked slots and private training — '+clubConfig.openingHours()+' Beirut business day.')+'<div class="ck-timetable-page">'+cafeteriaFinances.schedulerPage()+'</div>';case'cafeteria-finances':return cafeteriaFinances.page();case'cafeteria-payments':return state.staff?.role==='admin'?'<nav class="po-section-shortcuts" aria-label="Administration sections"><button type="button" data-action="workspace-section-jump" data-section="po-payment-workspace">'+icon('wallet')+' Payments</button><button type="button" data-action="workspace-section-jump" data-section="po-task-workspace">'+icon('list')+' To Do List</button></nav><section id="po-payment-workspace">'+cafeteriaPayments.page()+'</section><section id="po-task-workspace">'+cafeteriaTodo.page()+'</section>':dashboard();case'debts':return debtPage();case'consignment':return consignmentInventory.page();case'cafeteria-products':return cafeteriaProducts.page();case'team':return teamPage();case'other':return otherPage();case'finance':return financePage();case'tournament':return tournamentManagement.page();case'private-clients':return privateClientsPage();case'activity':return activityPage();case'reports':return reportsPage();case'users':return usersPage();case'logs':return logsPage();case'settings':return settingsPage();case'order-counter':return canUseOrderLists()?orderWorkspace('order-counter',orderCounter.page(state.staff?.id||state.staff?.email)):settingsPage();case'reem-items':return canUseOrderLists()?orderWorkspace('reem-items',reemItems.page(state.staff?.id||state.staff?.email)):settingsPage();default:return dashboard()}}
 let lastRenderedMarkup=null,lastRenderedTab=null,lastRenderedModal=null;
 // Mobile card conversion is presentation-only. Preserve every DOM node, form and action.
 function enhanceResponsiveTables(root){
@@ -2111,6 +2125,7 @@ function observeDashboardChart(){
 }
 function render(){
  if(state.staff&&!canAccessTab(state.tab,state.staff.role))state.tab=firstAllowedStaffTab(state.staff.role);
+ if(state.staff&&state.tab!=='settings')lastWorkPage=titleFor();
  if(routeInitialized&&state.staff){syncBrowserRoute(state.tab);document.title='PADEL ON · '+titleFor();}
  // The scheduler patches booking nodes without remounting the static
  // 09:00–01:00 grid, date, sport switch, or horizontal scroll state.
@@ -2500,9 +2515,9 @@ function closeModal({force=false,restoreFocus=true}={}){
  }
  return true;
 }
-function renderAuth(message=''){
+function renderAuth(message='',view='login'){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
- resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
+ accountAccess.reset();forgetClubTools();resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
  orderViews['order-counter']='catalog';orderViews['reem-items']='catalog';
@@ -2515,7 +2530,9 @@ function renderAuth(message=''){
  motionEngine.reset();cancelAnimationFrame(selectionResizeFrame);selectionResizeFrame=0;railResize?.disconnect();observedRail=null;cancelAnimationFrame(markerFrame);markerFrame=0;
  workspaceRenderer.reset();
  lastRenderedMarkup=null;lastRenderedTab=null;lastRenderedModal=null;interactionMotion.reset();
- app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div><h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
+ const notice=message?`<div class="auth-error" role="alert">${esc(message)}</div>`:'';
+ const authBody=view==='two-step'?accountAccessModule.twoStepLoginForm({field,icon}).replace('{message}',()=>notice):view==='recover'?accountAccessModule.recoverForm({field,icon}).replace('{message}',()=>notice):`<h2>Welcome back</h2><p class="sub">Sign in with your PADEL ON staff account.</p>${!api.configured?'<div class="auth-error" role="alert">Unable to connect. Please contact an administrator.</div>':''}${message?`<div class="auth-error" role="alert">${esc(message)}</div>`:''}<form id="login-form">${field('email','Email address','','email','required autocomplete="email"')}${field('password','Password','','password','required autocomplete="current-password"')}<button class="btn btn-primary" ${!api.configured?'disabled':''} type="submit">Sign In ${icon('arrow')}</button></form><button type="button" class="btn btn-light po-forgot" data-auth-view="recover">Forgot password?</button>`;
+ app.innerHTML=`<main class="auth-wrap po-frost-auth${animateLogin?' po-auth-enter':''}"><section class="auth-lead"><div class="po-auth-court" aria-hidden="true"><span></span><i></i></div><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><div class="po-auth-kicker">CLUB OPERATIONS / STAFF PORTAL</div><h1>Everything in play.<br/><em>All in one place.</em></h1><p>Manage court reservations, club finances, coaching, teams and tournaments from your staff workspace.</p><div class="po-auth-modules" aria-hidden="true"><span>${icon('calendar')} Courts</span><span>${icon('wallet')} Finances</span><span>${icon('users')} Coaching</span></div></section><section class="auth-card"><div class="auth-top-actions"><div class="eyebrow">Private club workspace</div>${themeButton()}</div>${authBody}<div class="auth-foot">Authorized PADEL ON staff only</div></section></main>`;
  noteInitialViewRendered();
 }
 let debtDataPending=null,privateDataPending=null;
@@ -2680,7 +2697,7 @@ async function loadData(resetTab=false,{background=false,tables=null,profileOnly
    if(!profiles.length||profiles[0].suspended){
     let status=profiles[0]?.suspended?'suspended':'missing';
     if(!profiles.length){try{status=await api.request('GET','rpc/staff_login_status')}catch{status='unknown';}}
-    denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');
+    denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':status==='two-step'?'Two-step login is on for this account. Sign in again with your code.':'This account does not have staff access. Contact an administrator.');
     return;
    }
    const permissionsChanged=state.staff&&JSON.stringify(state.staff.page_permissions||{})!==JSON.stringify(profiles[0].page_permissions||{});
@@ -2688,6 +2705,7 @@ async function loadData(resetTab=false,{background=false,tables=null,profileOnly
    if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});app.innerHTML='<main class="auth-wrap"><p>Updating account access…</p></main>';window.location.reload();return;}
   }
   if(profileOnly)return true;
+  if(clubSettingsOwner!==auth.user.id)void loadClubSettings();
   if(resetTab||!routeInitialized){
    state.tab=resolveTabFromHash(window.location.hash,state.staff?.role);
    routeInitialized=true;
@@ -3083,6 +3101,7 @@ function exportFinance(){
  downloadCSV(rows,`padel-on-matchmaking-${slug}-${state.month}.csv`);
 }
 async function handleAction(target,event){const act=target.dataset.action,id=target.dataset.id;
+ if(CLUB_TOOL_ACTIONS.has(act)){try{await clubToolAction(target);}catch(err){toast(err.message||'Action failed',true);}return;}
  if(act==='heatmap-refresh'){await courtHeatmap.load(true);return;}
  if(act?.startsWith('top-days-')){
   if(act==='top-days-refresh'){await topDays.load(true);return;}
@@ -3228,6 +3247,12 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  }
  case 'theme-toggle':toggleManualTheme();break;
  case 'lite-toggle':toggleLite();break;
+ case 'account-retry':void accountAccess.load(true);break;
+ case 'recovery-hide':accountAccess.hideCode();break;
+ case 'recovery-copy':{const code=accountAccess.snapshot().code;if(!code)break;try{await navigator.clipboard.writeText(code);toast('Recovery code copied');}catch{toast('Copy is not available. Write the code down.',true);}break;}
+ case 'two-step-cancel':accountAccess.cancelTwoStep();break;
+ case 'two-step-start':target.disabled=true;try{await accountAccess.startTwoStep();}finally{if(target.isConnected)target.disabled=false;}break;
+ case 'two-step-remove':if(!window.confirm('Turn off two-step login? Only your password will be needed.'))break;target.disabled=true;try{await accountAccess.removeTwoStep();toast('Two-step login is off');}finally{if(target.isConnected)target.disabled=false;}break;
  case 'sidebar-toggle':toggleDesktopSidebar();break;
  case 'mobile-menu-toggle':setMobileMenuOpen(!mobileMenuOpen);break;
  case 'mobile-menu-close':setMobileMenuOpen(false);break;
@@ -3382,10 +3407,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'overview-private-history':await navigateToTab('private-clients');pageViews['private-clients']='history';state.privateHistoryMode='day';state.privateDay=today();state.privateHistoryClient='';render();focusWorkspaceView();break;
  case 'workspace-view':{
   if(!Object.hasOwn(pageViews,state.tab))break;
-  const opts=operationalLayoutModule.workspaceOptions(state.tab,{admin:state.staff?.role==='admin',ordering:canUseOrderLists()});
+  const opts=operationalLayoutModule.workspaceOptions(state.tab,workspacePermissions());
   if(!opts.some(([key])=>key===target.dataset.view)||workspaceMode(state.tab)===target.dataset.view)break;
   pageViews[state.tab]=target.dataset.view;
-  render();focusWorkspaceView();ensureReportViewData();break;
+  accountAccess.hideCode();render();focusWorkspaceView();ensureReportViewData();if(state.tab==='settings'&&target.dataset.view==='account')void accountAccess.load();break;
  }
  case 'account-view':{
   if(!Object.hasOwn(accountViews,state.tab)||!['directory','detail'].includes(target.dataset.view))break;
@@ -3748,7 +3773,7 @@ document.addEventListener('submit',async e=>{
  }
  if(e.target.id==='login-form'){
  e.preventDefault();if(working)return;working=true;const f=new FormData(e.target);const button=e.target.querySelector('[type=submit]');button.disabled=true;button.textContent='Signing in…';
- try{await api.login(f.get('email'),f.get('password'));beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message||'Unable to sign in. Please try again.')}finally{working=false;if(button.isConnected){button.disabled=false;button.innerHTML='Sign In '+icon('arrow');}}return;
+ try{const signedIn=await api.login(f.get('email'),f.get('password'));if(signedIn.twoStep){renderAuth('','two-step');document.querySelector('#two-step-login-form input')?.focus();return;}beginStaffSession();await loadData(true)}catch(err){renderAuth(err.message||'Unable to sign in. Please try again.')}finally{working=false;if(button.isConnected){button.disabled=false;button.innerHTML='Sign In '+icon('arrow');}}return;
  }
  if(e.target.id==='modal-form'){
  e.preventDefault();
@@ -3798,6 +3823,43 @@ function logsPage(){
  '<div class="logs-pagination">'+btn('Previous','logs-prev','btn-light',w.offset===0||w.loading?'disabled':'')+'<span>Page '+(Math.floor(w.offset/50)+1)+'</span>'+btn('Next','logs-next','btn-light',!w.more||w.loading?'disabled':'')+'</div><p class="logs-footnote">Older activity may have limited details or use the current name of a related account. System events without a verified staff identity are labeled accordingly.</p></article>';
 }
 
+const clubSettings=clubSettingsModule.createClubSettings({api,storage:localStorage});
+// Read once per sign-in, then only when the prices change.
+let clubSettingsOwner=null,clubSettingsPending=null;
+function loadClubSettings(){
+ if(clubSettingsPending)return clubSettingsPending;
+ const owner=api.getSession()?.user?.id;
+ return clubSettingsPending=clubSettings.load().then(changed=>{clubSettingsOwner=owner;if(changed&&state.staff&&canAutoRender())render();})
+  .catch(err=>console.warn('Club settings could not be loaded',err)).finally(()=>{clubSettingsPending=null;});
+}
+// Read only when an administrator opens them.
+let matchpointCourts=null,problemReports=null,lastWorkPage='',exportRunning=false;
+function forgetClubTools(){matchpointCourts=null;problemReports=null;lastWorkPage='';}
+function showMatchpointCourts(){const box=document.getElementById('matchpoint-courts');if(box)box.innerHTML=clubSetupModule.matchpointCourtsHTML(matchpointCourts,{esc,btn});}
+function showProblemReports(){const box=document.getElementById('club-problem-reports');if(box)box.innerHTML=clubHelpModule.reportsHTML(problemReports,problemReports?.length||0,{esc,btn});}
+function clubAlertsHTML(){
+ if(!state.staff)return '';
+ return clubAlertsModule.alertsHTML(clubAlertsModule.clubAlerts(clubSettings.alerts(),{admin:state.staff.role==='admin',timetable:staffPermission('court-timetable_view')}),{esc,btn,storage:localStorage,day:today()});
+}
+async function clubToolAction(target){
+ const sid=api.getSession()?.user?.id,same=()=>api.getSession()?.user?.id===sid;
+ switch(target.dataset.action){
+  case 'club-alert-hide':clubAlertsModule.hideAlert(localStorage,target.dataset.id,today());render();return;
+  case 'club-alert-help':await navigateToTab('settings');if(state.tab==='settings'){pageViews.settings='help';render();focusWorkspaceView();}return;
+  case 'matchpoint-courts-load':{const rows=await api.rpc('club_matchpoint_courts');if(same()){matchpointCourts=rows;showMatchpointCourts();}return;}
+  case 'problem-reports-load':{const rows=await api.list('problem_reports','solved_at=is.null&order=created_at.desc&limit=50');if(same()){problemReports=rows;showProblemReports();}return;}
+  case 'problem-report-solve':await api.rpc('problem_report_solve',{p_id:target.dataset.id});if(same()){problemReports=(problemReports||[]).filter(r=>r.id!==target.dataset.id);showProblemReports();toast('Marked as solved');}return;
+  case 'club-export':{
+   if(!state.staff?.is_owner||exportRunning)return;
+   exportRunning=true;const label=target.textContent;target.disabled=true;
+   try{
+    const file=await dataExportModule.exportClubData({api,zip:reportExportModule.zipStored,day:today(),active:same,progress:percent=>{target.textContent='Downloading… '+percent+'%';}});
+    reportExportModule.downloadReportBlob(file.blob,file.filename);toast(file.records+' records downloaded');
+   }finally{exportRunning=false;target.disabled=false;target.textContent=label;}
+  }
+ }
+}
+const accountAccess=accountAccessModule.createAccountAccess({api,changed:()=>{if(state.tab==='settings'&&state.staff&&workspaceMode('settings')==='account')render();}});
 const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
 function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
 async function loadUsersWorkspace(){
@@ -3833,20 +3895,85 @@ function usersPage(){
  const rows=usersWorkspace.rows.map(u=>{
   const role=u.is_owner?'Owner':u.role==='admin'?'Administrator':'Staff';
   const allowed=(u.is_owner&&state.staff.is_owner&&u.id===state.staff.id)||(!u.is_owner&&u.id!==state.staff.id&&(u.role==='staff'||state.staff.is_owner));
-  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small>'+(u.suspended?'<br><span class="hint">Suspended</span>':'')+'</td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>'+(u.role==='staff'&&Object.hasOwn(u,'suspended')?' <button type="button" class="btn btn-light" data-staff-user-suspend="'+esc(u.id)+'">'+(u.suspended?'Restore access':'Suspend access')+'</button>':''):'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
+  return '<tr><td><strong>'+esc(u.display_name||u.email.split('@')[0])+'</strong><br><small>'+esc(u.email)+'</small>'+(u.suspended?'<br><span class="hint">Suspended</span>':'')+'</td><td>'+esc(role)+'</td><td>'+(allowed?'<button type="button" class="btn btn-light" data-staff-user-edit="'+esc(u.id)+'">Edit</button>'+(accountAccessModule.canSuspend(u,state.staff)?' <button type="button" class="btn btn-light" data-staff-user-suspend="'+esc(u.id)+'">'+(u.suspended?'Restore access':'Suspend access')+'</button>':''):'<span class="hint">'+(u.is_owner?'Protected owner':u.id===state.staff.id?'Your account':'Owner only')+'</span>')+'</td></tr>';
  }).join('');
  const selected=usersWorkspace.rows.find(u=>u.id===usersWorkspace.editing);
- const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. Your Owner status cannot change.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
+ const form='<form id="staff-user-form" class="settings-box"><h3>'+(selected?.is_owner?'Edit your Owner account':selected?'Edit staff account':'Create staff account')+'</h3><label class="form-field"><span>Username</span><input class="form-input" name="username" autocomplete="off" required maxlength="64" pattern="[A-Za-z0-9._-]+" value="'+esc(selected?.email.split('@')[0]||'')+'"></label><p class="hint">Login email domain: '+esc(selected?.email.split('@')[1]||'padelon.com')+'</p><label class="form-field"><span>Display name</span><input class="form-input" name="display_name" maxlength="80" required value="'+esc(selected?.display_name||selected?.email.split('@')[0]||'')+'"></label><label class="form-field"><span>'+(selected?'New password (optional)':'Initial password')+'</span><input class="form-input" type="password" name="password" autocomplete="new-password" minlength="12" '+(selected?'':'required')+'></label>'+(selected?.is_owner?'<label class="form-field"><span>Current password (required)</span><input class="form-input" type="password" name="current_password" autocomplete="current-password" required></label><p class="hint">Changing your login or password requires signing in again. To hand over ownership, edit an administrator below.</p>':'')+'<div class="toolbar"><button type="submit" class="btn btn-primary">'+(selected?'Save changes':'Create staff user')+'</button>'+(selected?'<button type="button" class="btn btn-light" data-staff-user-cancel>Cancel</button>':'')+'</div></form>';
  return heading('Management & System','Users','Manage staff logins and display names. The owner account is protected.',btn('Refresh','refresh','btn-light'))+
- '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Court occupancy requires Reports, Court Timetable and Cafeteria Finances view access. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
+ '<section class="settings-grid"><article class="panel settings-box"><h3>Staff accounts</h3>'+(usersWorkspace.loading?'<p>Loading users…</p>':'')+(usersWorkspace.error?'<div class="notice" role="alert">'+esc(usersWorkspace.error)+'</div>':'')+'<div class="data-table-wrap"><table class="data-table"><thead><tr><th>Account</th><th>Role</th><th>Actions</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3">No accounts loaded.</td></tr>')+'</tbody></table></div></article><article class="panel">'+form+'</article></section>'+(selected?accountAccessModule.roleControlsHTML(selected,state.staff,{esc,field}):'')+(selected?.role==='staff'?'<article class="panel settings-box"><form id="staff-permissions-form"><h3>Page permissions</h3><p>Manage access for '+esc(selected.display_name||selected.email)+'. Data restrictions are enforced by Supabase; overview, reports, activity and settings are presentation controls.</p><div class="data-table-wrap"><table class="data-table"><thead><tr><th>Workspace</th><th>Allowed actions</th></tr></thead><tbody>'+Object.entries(STAFF_PAGE_PERMISSIONS).map(([page,actions])=>'<tr><td><strong>'+esc(STAFF_PERMISSION_LABELS[page]||page)+'</strong></td><td><div class="toolbar" style="flex-wrap:wrap">'+actions.map(action=>{const key=page+'_'+action;const explicit=key==='reminders_view'||key==='private-clients_freeze';const disabled=staffPermissionDependencies(key).some(dep=>selected.page_permissions?.[dep]===false);const enabled=!disabled&&(explicit?selected.page_permissions?.[key]===true:selected.page_permissions?.[key]!==false);return '<label class="form-field" style="display:inline-flex;align-items:center;gap:6px;min-width:90px"><span><input type="checkbox" name="'+esc(key)+'" '+(enabled?'checked':'')+(disabled?' disabled':'')+'> '+esc(key==='reminders_view'?'Access / send / mark sent':STAFF_ACTION_LABELS[action])+'</span></label>';}).join('')+'</div></td></tr>').join('')+'<tr><td><strong>Users and Logs</strong></td><td>Administrator / Owner only</td></tr><tr><td><strong>Cafeteria Payments &amp; To Do</strong></td><td>Administrator / Owner only</td></tr></tbody></table></div><p class="hint">Unchecking View disables all actions for that page. WhatsApp Reminders requires Court Timetable access. Clearing expired bundle credit is restricted to administrators. Reminders and bundle freezing are off until explicitly granted. Shared transactions may require permissions in more than one workspace. Court occupancy requires Reports, Court Timetable and Cafeteria Finances view access. Complete reports and overview totals require their underlying data. Export controls are local to the app.</p><button type="submit" class="btn btn-primary">Save permissions</button></form></article>':'<article class="panel settings-box"><h3>Page permissions</h3><p>Select a regular staff account to customize its access. Owner and administrator privileges remain protected.</p></article>');
 }
+// Sign-in help, My account and Owner role controls.
+document.addEventListener('click',async e=>{
+ const auth=e.target.closest?.('[data-auth-view]');
+ if(auth&&!state.staff){api.cancelTwoStepLogin();renderAuth('',auth.dataset.authView);return;}
+ const button=e.target.closest?.('[data-staff-role-action]');
+ if(!button||button.disabled||state.tab!=='users')return;
+ const target=usersWorkspace.rows.find(u=>u.id===button.dataset.id),action=button.dataset.staffRoleAction,sid=api.getSession()?.user?.id;
+ if(!target)return;
+ const name=target.display_name||target.email;
+ const [question,payload,done]={
+  'make-admin':['Make '+name+' an administrator? They will see and change everything except the Owner account.',{action:'role',role:'admin'},name+' is now an administrator'],
+  'make-staff':['Remove administrator access from '+name+'? Check their page permissions next.',{action:'role',role:'staff'},name+' is now staff'],
+  'remove-two-step':['Remove two-step login from '+name+'? They will sign in with their password only.',{action:'remove_two_step'},'Two-step login removed']
+ }[action]||[];
+ if(!payload||!window.confirm(question))return;
+ button.disabled=true;
+ try{await api.functionCall('staff-user-management',{...payload,id:target.id});if(api.getSession()?.user?.id!==sid)return;toast(done);await loadUsersWorkspace();}
+ catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account update failed',true);}
+ finally{if(button.isConnected)button.disabled=false;}
+});
+const ACCOUNT_FORMS=new Set(['two-step-login-form','recover-form','own-password-form','recovery-code-form','two-step-confirm-form','transfer-owner-form','club-prices-form','club-setup-form','matchpoint-courts-form','problem-report-form']);
+document.addEventListener('submit',async e=>{
+ const form=e.target;if(!ACCOUNT_FORMS.has(form.id))return;
+ e.preventDefault();
+ const button=form.querySelector('[type=submit]');if(button.disabled)return;
+ const data=Object.fromEntries(new FormData(form)),sid=api.getSession()?.user?.id;
+ button.disabled=true;
+ try{
+  switch(form.id){
+   case 'two-step-login-form':await api.finishTwoStepLogin(accountAccessModule.twoStepCode(data.code));beginStaffSession();await loadData(true);break;
+   case 'recover-form':{
+    const result=await api.recoverAccount({email:data.email,code:accountAccessModule.recoveryCode(data.code),password:accountAccessModule.newPassword(data.password,data.password_again)});
+    renderAuth();toast(result.two_step_removed?'Password changed. Sign in, then create a new recovery code.':'Password changed, but two-step login is still on. Ask the Owner to remove it.',!result.two_step_removed);break;
+   }
+   case 'own-password-form':
+    await api.functionCall('staff-user-management',{action:'own_password',current_password:data.current_password,password:accountAccessModule.newPassword(data.password,data.password_again)});
+    if(api.getSession()?.user?.id!==sid)return;
+    await handleAction({dataset:{action:'signout'}});toast('Password changed. Sign in with the new password.');break;
+   case 'club-prices-form':await clubSettings.savePrices(data);if(api.getSession()?.user?.id!==sid)return;render();toast('Prices saved');break;
+   case 'club-setup-form':await clubSettings.saveSetup(clubSetupModule.setupPayload(data));if(api.getSession()?.user?.id!==sid)return;render();toast('Club setup saved');break;
+   case 'matchpoint-courts-form':{
+    const saved=await api.rpc('club_matchpoint_courts_save',{p_courts:clubSetupModule.matchpointCourtsPayload(new FormData(form)),p_expected:matchpointCourts});
+    if(api.getSession()?.user?.id!==sid)return;
+    matchpointCourts=saved;showMatchpointCourts();toast('Court names saved. The next MatchPoint update uses them.');break;
+   }
+   case 'problem-report-form':
+    // The same id is sent again after a lost connection, so a retry cannot report twice.
+    form.dataset.id||=crypto.randomUUID();
+    await api.rpc('problem_report_send',{p_id:form.dataset.id,p_message:data.message,p_page:lastWorkPage,p_device:clubHelpModule.deviceText(navigator,window.screen)});
+    if(api.getSession()?.user?.id!==sid)return;
+    delete form.dataset.id;form.reset();toast('Report sent. Thank you.');break;
+   case 'recovery-code-form':await accountAccess.createCode(data.current_password);break;
+   // Sign in again so every open connection uses the stronger session.
+   case 'two-step-confirm-form':await accountAccess.confirmTwoStep(data.code);await handleAction({dataset:{action:'signout'}});toast('Two-step login is on. Sign in with your password, then your code.');break;
+   case 'transfer-owner-form':{
+    const target=usersWorkspace.rows.find(u=>u.id===form.dataset.id);if(!target)return;
+    if(!window.confirm('Make '+(target.display_name||target.email)+' the Owner? You cannot undo this yourself.'))return;
+    await api.functionCall('staff-user-management',{action:'transfer_ownership',id:target.id,current_password:data.current_password});
+    if(api.getSession()?.user?.id!==sid)return;
+    usersWorkspace.editing=null;await loadData();await loadUsersWorkspace();toast('Ownership handed over');break;
+   }
+  }
+ }catch(err){toast(err.message||'Account update failed',true);}
+ finally{if(button.isConnected)button.disabled=false;}
+});
 document.addEventListener('click',async e=>{
  const edit=e.target.closest('[data-staff-user-edit]'),cancel=e.target.closest('[data-staff-user-cancel]'),suspend=e.target.closest('[data-staff-user-suspend]');
  if(suspend&&state.tab==='users'&&state.staff?.role==='admin'){
-  const u=usersWorkspace.rows.find(row=>row.id===suspend.dataset.staffUserSuspend);if(!u||u.role!=='staff'||u.is_owner||suspend.disabled)return;
+  const u=usersWorkspace.rows.find(row=>row.id===suspend.dataset.staffUserSuspend);if(!accountAccessModule.canSuspend(u,state.staff)||suspend.disabled)return;
   const next=!u.suspended;if(!window.confirm((next?'Suspend access for ':'Restore access for ')+(u.display_name||u.email)+'?'))return;
   suspend.disabled=true;const sid=api.getSession()?.user?.id;
-  try{await api.functionCall('staff-user-management',{action:'suspend',id:u.id,suspended:next});if(api.getSession()?.user?.id!==sid)return;toast(next?'Staff access suspended':'Staff access restored');await loadUsersWorkspace();}catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account status update failed',true);}finally{if(suspend.isConnected)suspend.disabled=false;}return;
+  try{await api.functionCall('staff-user-management',{action:'suspend',id:u.id,suspended:next});if(api.getSession()?.user?.id!==sid)return;toast(next?'Access suspended':'Access restored');await loadUsersWorkspace();}catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account status update failed',true);}finally{if(suspend.isConnected)suspend.disabled=false;}return;
  }
  if(state.tab!=='users'||state.staff?.role!=='admin'||(!edit&&!cancel))return;
  usersWorkspace.editing=edit?edit.dataset.staffUserEdit:null;render();
@@ -4201,6 +4328,7 @@ async function refreshStaffData(tables=null){
  allDataRefreshBusy=true;autoRefreshRunning=true;
  try{
   if(tables?.some(t=>t==='private_coaches'||t==='matchmakers'))cafeteriaFinances.forgetPeople();
+  if(!tables?.length||tables.includes('club_settings'))void loadClubSettings();
   // Run the shared tables and each independent page feed concurrently.
   // listAll's in-flight coalescer merges overlapping reads of the same table.
   // Keep each page feed up to date after a change while staff are active.
@@ -4339,7 +4467,7 @@ async function checkStaffVersions(){
    // when the stream is empty, using the existing periodic version check.
    const status=await api.request('GET','rpc/staff_login_status');
    if(epoch!==revisionEpoch||api.getSession()?.user?.id!==auth.user?.id)return;
-   if(status!=='active'){denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':'This account does not have staff access. Contact an administrator.');return;}
+   if(status!=='active'){denyStaffAccess(status==='suspended'?'Your account has been suspended. Please contact an administrator to restore access.':status==='two-step'?'Two-step login is on for this account. Sign in again with your code.':'This account does not have staff access. Contact an administrator.');return;}
   }
   applyRevision(revisions.reconcile(rows));api.setReadCacheActive?.(true);revisionFailures=0;
  }catch(err){
