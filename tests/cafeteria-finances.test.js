@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {rentalPriceCents} from '../lib/court-bookings.js';
 import {
-  CAFE_CATEGORIES, CAFE_RENTAL_PRICE_CENTS, cafeMoneyCents,
+  CAFE_CATEGORIES, cafeMoneyCents,
   cafeQuantity, cafeEntryFromForm, cafeCourtNotes, cafeTotals, cafeReconciliation,
   cafePlayerCount, cafeNonnegativeCents, cafePrivatePayments, cafePrivateSessions,
   whishSummary, whishFormEntry, WHISH_DESCRIPTION_PRESETS, groupWhishTransactions,
@@ -20,7 +21,7 @@ test('all cashbook categories exist and fixed rental price is $2',()=>{
  assert.ok(!CAFE_CATEGORIES.some(c=>['gym_membership','basketball_academy'].includes(c.id)));
  assert.throws(()=>cafeEntryFromForm('gym_membership',{amount:'20'}),/Unknown cafeteria category/);
  assert.throws(()=>cafeEntryFromForm('basketball_academy',{amount:'20'}),/Unknown cafeteria category/);
- assert.equal(CAFE_RENTAL_PRICE_CENTS,200);
+ assert.equal(rentalPriceCents(),200);
  assert.deepEqual(CAFE_CATEGORIES.filter(x=>x.kind==='court').map(x=>x.label),['Padel Courts','Pickleball Courts','Basketball Courts']);
 });
 

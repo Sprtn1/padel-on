@@ -72,7 +72,7 @@ test('Additive SQL migration preserves old padel bookings and staff-only booking
 test('The original booking fee schedule and existing Padel payment view are retained',()=>{
  const bookings=file('../lib/court-bookings.js');
  const finance=file('../lib/cafeteria-finances.js');
- assert.match(bookings,/padel_courts:\{60:2500,90:3200,120:4000\}/);
+ assert.match(bookings,/padel:\{60:2500,90:3200,120:4000\}/);
  assert.match(finance,/courtPaymentTables\(\)/);
  assert.match(finance,/Whish Court Payments/);
 });

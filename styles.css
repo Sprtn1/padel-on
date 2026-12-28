@@ -922,3 +922,4 @@ html[data-theme="dark"] .global-search-dialog :is(button,input):focus-visible {
 .people-row.inactive strong{opacity:.65}
 .workspace[data-page="settings"] .people-settings .people-row .btn{width:auto;margin:0;flex:none}
 .po-forgot{margin-top:10px}.auth-card .toolbar{margin-top:12px}.po-recovery-code{font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.5px;word-break:break-all}.po-two-step-qr{display:block;background:#fff;padding:10px;border-radius:10px;margin:10px 0}
+.club-price-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}

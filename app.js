@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule, clubSettingsModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -56,7 +56,8 @@ const [
  import(`./lib/court-heatmap.js?v=${assetVersion}`),
  import(`./lib/report-breakdown.js?v=${assetVersion}`),
  import(`./lib/club-people.js?v=${assetVersion}`),
- import(`./lib/account-access.js?v=${assetVersion}`)
+ import(`./lib/account-access.js?v=${assetVersion}`),
+ import(`./lib/club-settings.js?v=${assetVersion}`)
 ]);
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
@@ -1991,7 +1992,7 @@ function settingsPage(){
  const orderListsCard=listsEnabled?'<article id="po-settings-orders" class="panel settings-box order-lists-box"><h3>Order Lists</h3><div class="order-list-options"><section class="order-list-option"><h4>Order Counter</h4><p>Count stock items, prepare a complete restocking message, and copy it for WhatsApp.</p>'+btn(icon('list')+' Open Order Counter','open-order-counter','btn-primary')+'</section><section class="order-list-option"><h4>Reem’s Items List</h4><p>Prepare Reem’s delivery order separately from the original supplier list. Copy the complete message for WhatsApp.</p>'+btn(icon('list')+' Open Reem’s Items List','open-reem-items','btn-light')+'</section></div></article>':'';
  const view=workspaceMode('settings');
  const section=(id,content)=>'<section class="po-workspace-content po-settings-view" data-settings-view="'+id+'" '+(view===id?'':'hidden')+'>'+content+'</section>';
- const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('account',view==='account'?accountAccessModule.myAccountHTML(accountAccess.snapshot(),state.staff,{esc,btn,field,tag}):'')+section('device',liteModeCard());
+ const content=(admin?section('club','<div id="po-settings-team" class="settings-grid">'+adminTools+'</div>')+section('accounts','<div class="settings-grid">'+adminAccountManagementCards('private')+adminAccountManagementCards('cafeteria')+'</div>')+section('commissions',matchmakerCommissionSettings())+section('prices',view==='prices'?clubSettingsModule.pricesHTML(clubSettings.prices(),{esc}):'')+section('diagnostics',diagnostics):'')+(listsEnabled?section('ordering',orderListsCard):'')+section('whatsapp',whatsappExtensionModule.whatsappExtensionSettings()+reminderTemplatesCard())+section('account',view==='account'?accountAccessModule.myAccountHTML(accountAccess.snapshot(),state.staff,{esc,btn,field,tag}):'')+section('device',liteModeCard());
  return heading('Club tools','Settings',admin?'Manage club settings and member accounts.':'Ordering and browser tools.',btn(icon('logout')+' Sign out','signout','btn-light'))+pageWorkspaceTabs('settings')+content;
 }
 // Show the authenticated navigation as soon as staff access is confirmed.
@@ -2691,6 +2692,7 @@ async function loadData(resetTab=false,{background=false,tables=null,profileOnly
    if(permissionsChanged){api.invalidateReadCache();clearHistoricalSearch({cache:true});app.innerHTML='<main class="auth-wrap"><p>Updating account access…</p></main>';window.location.reload();return;}
   }
   if(profileOnly)return true;
+  if(clubSettingsOwner!==auth.user.id)void loadClubSettings();
   if(resetTab||!routeInitialized){
    state.tab=resolveTabFromHash(window.location.hash,state.staff?.role);
    routeInitialized=true;
@@ -3807,6 +3809,15 @@ function logsPage(){
  '<div class="logs-pagination">'+btn('Previous','logs-prev','btn-light',w.offset===0||w.loading?'disabled':'')+'<span>Page '+(Math.floor(w.offset/50)+1)+'</span>'+btn('Next','logs-next','btn-light',!w.more||w.loading?'disabled':'')+'</div><p class="logs-footnote">Older activity may have limited details or use the current name of a related account. System events without a verified staff identity are labeled accordingly.</p></article>';
 }
 
+const clubSettings=clubSettingsModule.createClubSettings({api,storage:localStorage});
+// Read once per sign-in, then only when the prices change.
+let clubSettingsOwner=null,clubSettingsPending=null;
+function loadClubSettings(){
+ if(clubSettingsPending)return clubSettingsPending;
+ const owner=api.getSession()?.user?.id;
+ return clubSettingsPending=clubSettings.load().then(()=>{clubSettingsOwner=owner;if(state.tab==='settings'&&state.staff&&canAutoRender())render();})
+  .catch(err=>console.warn('Club settings could not be loaded',err)).finally(()=>{clubSettingsPending=null;});
+}
 const accountAccess=accountAccessModule.createAccountAccess({api,changed:()=>{if(state.tab==='settings'&&state.staff&&workspaceMode('settings')==='account')render();}});
 const usersWorkspace={rows:[],loading:false,error:'',sessionId:null,editing:null};
 function resetUsersWorkspace(){Object.assign(usersWorkspace,{rows:[],loading:false,error:'',sessionId:null,editing:null});}
@@ -3870,7 +3881,7 @@ document.addEventListener('click',async e=>{
  catch(err){if(api.getSession()?.user?.id===sid)toast(err.message||'Account update failed',true);}
  finally{if(button.isConnected)button.disabled=false;}
 });
-const ACCOUNT_FORMS=new Set(['two-step-login-form','recover-form','own-password-form','recovery-code-form','two-step-confirm-form','transfer-owner-form']);
+const ACCOUNT_FORMS=new Set(['two-step-login-form','recover-form','own-password-form','recovery-code-form','two-step-confirm-form','transfer-owner-form','club-prices-form']);
 document.addEventListener('submit',async e=>{
  const form=e.target;if(!ACCOUNT_FORMS.has(form.id))return;
  e.preventDefault();
@@ -3888,6 +3899,7 @@ document.addEventListener('submit',async e=>{
     await api.functionCall('staff-user-management',{action:'own_password',current_password:data.current_password,password:accountAccessModule.newPassword(data.password,data.password_again)});
     if(api.getSession()?.user?.id!==sid)return;
     await handleAction({dataset:{action:'signout'}});toast('Password changed. Sign in with the new password.');break;
+   case 'club-prices-form':await clubSettings.savePrices(data);if(api.getSession()?.user?.id!==sid)return;render();toast('Prices saved');break;
    case 'recovery-code-form':await accountAccess.createCode(data.current_password);break;
    // Sign in again so every open connection uses the stronger session.
    case 'two-step-confirm-form':await accountAccess.confirmTwoStep(data.code);await handleAction({dataset:{action:'signout'}});toast('Two-step login is on. Sign in with your password, then your code.');break;
@@ -4263,6 +4275,7 @@ async function refreshStaffData(tables=null){
  allDataRefreshBusy=true;autoRefreshRunning=true;
  try{
   if(tables?.some(t=>t==='private_coaches'||t==='matchmakers'))cafeteriaFinances.forgetPeople();
+  if(!tables?.length||tables.includes('club_settings'))void loadClubSettings();
   // Run the shared tables and each independent page feed concurrently.
   // listAll's in-flight coalescer merges overlapping reads of the same table.
   // Keep each page feed up to date after a change while staff are active.
