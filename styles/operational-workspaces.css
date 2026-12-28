@@ -41,6 +41,7 @@
  html[data-theme] .po-account-layout :is(.private-client-list,.debt-people-list) {max-height:none;overflow:visible}
  html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  html[data-theme] .po-account-layout :is(.private-client-actions,.debt-person-actions) .btn {min-height:44px;white-space:normal}
+ html[data-theme] .po-account-layout .private-client-actions .btn:last-child:nth-child(odd) {grid-column:1/-1}
  html[data-theme] .po-account-layout :is(.private-detail,.debt-details,.private-directory,.debt-directory) {scroll-margin-top:150px}
  html[data-theme] .workspace[data-page="cafeteria-finances"] .po-ledger-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  html[data-theme] .workspace[data-page="cafeteria-finances"] .cafe-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
