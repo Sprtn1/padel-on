@@ -8,7 +8,7 @@
 .cafe-scheduler-sports button.active,.cafe-scheduler-sports button[aria-pressed="true"]{background:#006842;color:#fff;border-color:#006842;box-shadow:0 2px 9px rgba(0,97,60,.15)}
 .cafe-scheduler-sports .ck-sport-icon{display:block;flex:0 0 19px;width:19px;height:19px}
 .cafe-scheduler-sports .ck-sport-label{font-weight:750}
-.cafe-scheduler-sports .ck-sport-count{font-size:10px;font-weight:650;padding:4px 7px;border-radius:6px;color:#475a70;background:#e9edf6;white-space:nowrap}
+.cafe-scheduler-sports .ck-sport-count{font-size:12px;font-weight:750;min-width:24px;padding:4px 7px;text-align:center;font-variant-numeric:tabular-nums;border-radius:6px;color:#475a70;background:#e9edf6;white-space:nowrap}
 .cafe-scheduler-sports button.active .ck-sport-count{background:#e3f4e9;color:#15513b}
 .cafe-scheduler .cafe-timetable-summary{padding:13px 0 10px}
 .cafe-scheduler .cafe-timetable-summary h3{font-size:15px;color:#173a2d}
@@ -55,7 +55,7 @@
  .cafe-scheduler-sports button{min-width:0;padding:7px 4px;min-height:42px;gap:4px;flex-wrap:wrap}
  .cafe-scheduler-sports .ck-sport-icon{width:16px;height:16px;flex-basis:16px}
  .cafe-scheduler-sports .ck-sport-label{font-size:10px}
- .cafe-scheduler-sports .ck-sport-count{font-size:8px;padding:2px 4px}
+ .cafe-scheduler-sports .ck-sport-count{font-size:11px;min-width:20px;padding:2px 5px}
  .cafe-scheduler .cafe-timeboard-court-head{padding:8px 9px}
  .cafe-scheduler .cafe-timeboard-booking{padding:4px 5px}
  .cafe-scheduler .cafe-timeboard-booking .ck-booking-badge{font-size:7px}
@@ -64,6 +64,9 @@
  /* Keep the live red line behind booking text on mobile without moving the cards. */
  .cafe-scheduler .cafe-timeboard-booking:not(.cafe-scheduler-dragging){z-index:8}
 }
+/* Unopened sports with reservations stand out so they are not forgotten. */
+html[data-theme] .workspace[data-page] .cafe-scheduler-sports button:not(.active) .ck-sport-count.has-reservations{background:#006842;color:#fff}
+html[data-theme="dark"] .workspace[data-page] .cafe-scheduler-sports button:not(.active) .ck-sport-count.has-reservations{background:#3bb98a;color:#06251a}
 html[data-theme="dark"] .cafe-scheduler-toolbar{background:#192e37;border-color:#38515a}
 html[data-theme="dark"] .cafe-scheduler-toolbar>div:first-child>strong{color:#edf8f3}
 html[data-theme="dark"] .cafe-scheduler-sports button:not(.active){background:#253b48;color:#e1edf1;border-color:#405767}
