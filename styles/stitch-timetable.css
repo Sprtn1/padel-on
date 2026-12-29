@@ -186,3 +186,15 @@ html[data-theme="dark"] .cafe-matchmaking-note{color:#70e4ec}
 /* Compact booking header: 12px high without shrinking the name or note. */
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-badge{line-height:10px;padding:1px 4px}
 .cafe-scheduler .cafe-timeboard-booking:not(.ck-short-event) .ck-booking-top{min-height:12px}
+
+/* A MatchPoint private session waiting for its private client: training blue with a dashed edge. */
+.cafe-scheduler .cafe-timeboard-booking.schedule-mp-private{background:#e8f3fb;border:1px dashed #2f6ea5;color:#245078;box-shadow:inset 4px 0 0 #2f6ea5}
+.cafe-scheduler .cafe-timeboard-booking.schedule-mp-private .ck-booking-badge{background:#2f6ea5;color:#fff}
+.cafe-scheduler-legend .schedule-mp-private::before{background:#e8f3fb;border:1px dashed #2f6ea5}
+.ck-matchpoint-private{display:grid;gap:6px;border-left:4px solid #2f6ea5}
+.ck-matchpoint-private .btn{justify-self:start;min-height:44px}
+.cafe-matchpoint-private-note{color:#245078;font-weight:700}
+html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.schedule-mp-private{background:#253f58;border-color:#8fc1ea;color:#e0f0ff;box-shadow:inset 4px 0 0 #8fc1ea}
+html[data-theme="dark"] .cafe-scheduler .cafe-timeboard-booking.schedule-mp-private .ck-booking-badge{background:#8fc1ea;color:#10273b}
+html[data-theme="dark"] .cafe-scheduler-legend .schedule-mp-private::before{background:#253f58;border-color:#8fc1ea}
+html[data-theme="dark"] .cafe-matchpoint-private-note{color:#a9d3f5}

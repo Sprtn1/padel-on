@@ -326,3 +326,7 @@ delay a booking update; no retry spends quota twice in the same slot.
 ## Court names are edited in the app
 
 After the first connection, administrators change the MatchPoint court names in **Settings > Club setup**. Running the configuration workflow again keeps the names saved there; `MATCHPOINT_COURT_MAP_JSON` is used only when no connection exists yet.
+
+## Private sessions
+
+`/bookings` returns a `type` for each booking. `clase_suelta` is a private session and sets `external_private_session`; the timetable then shows **PRIVATE SESSION** and offers **Set private client**, which opens the normal Private Client Training form. `external_coach_name` comes from the `Coach` field, which the API guide does not document but the live feed sends on every private session (checked 2026-12-29). Other types seen: `reserva_individual`, `reserva_temporada` (fixed bookings) and `reserva_mantenimiento`. Both columns are server-managed, never change a booking's revision or accounting, and cost no extra MatchPoint request. Apply the migration before deploying the Edge Function.
