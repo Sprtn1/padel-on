@@ -54,7 +54,7 @@ test('Reminders page and court composer both reuse one shared store and batch',a
  const date='2026-12-19',row={id:'r',business_date:date,booking_start_time:'18:00',booking_end_time:'19:00',customer_name:'Jad Example',court_number:'C1',sport:'padel',booking_type:'reservation',status:'confirmed',revision:3,external_phone:'03 123 456'};
  const f=fixture();
  const api={getSession:()=>({access_token:'x',user:{id:'staff'}}),listAll:async table=>table==='padel_court_reservations'?[row]:[]};
- const page=createRemindersPage({api,today:()=>date,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},reminderNameMemory:f.memory});
+ const page=createRemindersPage({now:()=>new Date(date+'T06:00:00Z'),api,today:()=>date,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},reminderNameMemory:f.memory});
  const scheduler=createCourtScheduler({api,today:()=>date,addDays,isAdmin:()=>true,rerender:()=>{},toast:()=>{},onLedgerChanged:async()=>{},reminderNameMemory:f.memory});
  await page.load();await scheduler.load();assert.equal(f.calls.length,0);
  await page.action({dataset:{action:'reminders-open',id:'r'}});

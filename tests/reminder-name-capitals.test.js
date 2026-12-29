@@ -7,7 +7,7 @@ import {createAccountReminders,buildAccountReminder} from '../lib/account-remind
 import {addDays} from '../lib/date.js';
 const day='2026-12-22';
 const booking={id:'r',business_date:day,booking_start_time:'18:00',booking_end_time:'19:00',customer_name:'jad example',court_number:'C1',sport:'padel',booking_type:'reservation',status:'confirmed',revision:3,external_phone:'03 123 456'};
-const makePage=(row=booking,extra={})=>createRemindersPage({api:{getSession:()=>({access_token:'x',user:{id:'staff'}}),listAll:async()=>[row]},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},...extra});
+const makePage=(row=booking,extra={})=>createRemindersPage({now:()=>new Date(day+'T06:00:00Z'),api:{getSession:()=>({access_token:'x',user:{id:'staff'}}),listAll:async()=>[row]},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},...extra});
 const makePanel=()=>{const fields=new Map();return {querySelector:s=>{if(!fields.has(s))fields.set(s,{setAttribute(){}});return fields.get(s);}};};
 
 test('capitalizes only the first letter and leaves other names as they are',()=>{
