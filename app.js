@@ -2,7 +2,7 @@
 // top-level await imports unnecessarily multiplied network round-trip time.
 const assetVersion = new URL(import.meta.url).searchParams.get('v') || Date.now().toString(36);
 const [
- themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule, clubSettingsModule, clubSetupModule, dataExportModule, clubAlertsModule, clubHelpModule, clubConfig, courtSportsModule
+ themePreference, startupReadiness, iconsModule, navigationModule, sidebarModule, routeModule, api, cafeteriaFinanceModule, clubInsightsModule, activityModule, reportComparison, debtDailyModule, privateSelectionModule, refreshPolicy, scrollPreservation, arabicDailyPdf, logicModule, dateModule, otherBenefitsModule, privateHistoryModule, staffRealtimeModule, revisionModule, smartSearch, navigationMotion, dashboardMotionModule, interactionMotionModule, overlayMotionModule, mobileDockModule, dashboardLayoutModule, operationalLayoutModule, formMotionModule, workspaceRendererModule, motionEngineModule, nativeWorkspaceModule, microModule, reportExportModule, debtReminderModule, clubAUsageModule, whatsappExtensionModule, workspaceAssetsModule, ledgerIndexModule, dashboardAgendaModule, financialIntegrityModule, reminderTemplatesModule, reminderNameMemoryModule, reportAnalyticsModule, courtOccupancyModule, mobileFormViewportModule, topDaysModule, courtHeatmapModule, reportBreakdownModule, clubPeopleModule, accountAccessModule, clubSettingsModule, clubSetupModule, dataExportModule, clubAlertsModule, clubHelpModule, clubConfig, courtSportsModule, coachOptionsModule
 ] = await Promise.all([
  import(`./lib/theme-preference.js?v=${assetVersion}`),
  import(`./lib/startup-readiness.js?v=${assetVersion}`),
@@ -63,8 +63,10 @@ const [
  import(`./lib/club-alerts.js?v=${assetVersion}`),
  import(`./lib/club-help.js?v=${assetVersion}`),
  import('./lib/club-config.js'),
- import('./lib/club-court-sports.js')
+ import('./lib/club-court-sports.js'),
+ import('./lib/coach-options.js')
 ]);
+const {groupedCoachOptions}=coachOptionsModule;
 const {readTheme,writeTheme,nextTheme,themeActionLabel,themeStatusLabel,readOverride,resolveTheme,solarTheme,validOverride,THEME_KEY} = themePreference;
 const {noteAppReadyInThisTab} = startupReadiness;
 const {icon} = iconsModule;
@@ -1706,9 +1708,7 @@ function privateScheduledTrainingPanel(client){
     String(b.booking_start_time).localeCompare(String(a.booking_start_time)));
  if(!bookings.length)return '';
  const current=today();
- const options=value=>'<option value="">Choose coach</option>'+state.privateCoaches.filter(c=>c.active)
-   .map(c=>'<option value="'+esc(c.id)+'" '+(c.id===value?'selected':'')+'>'+
-    esc(c.name+' · '+c.category)+'</option>').join('');
+ const options=value=>'<option value="">Choose coach</option>'+groupedCoachOptions(state.privateCoaches.filter(c=>c.active),value);
  const rows=bookings.map(b=>{
   const entry=b.private_session_entry_id?
    state.privateEntries.find(e=>e.id===b.private_session_entry_id&&!e.voided_at):null;
@@ -2349,8 +2349,7 @@ function privateClientModal(type,m){
   return {title,subtitle,content};
  }
  if(type==='private-session'){
-  const options=state.privateCoaches.filter(c=>c.active).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
-  const grouped=['A','B','C'].map(cat=>`<optgroup label="Category ${cat}">${options.filter(c=>c.category===cat).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
+  const grouped=groupedCoachOptions(state.privateCoaches.filter(c=>c.active));
   const content=`<form id="modal-form" data-save="save-private-session">
   ${client?debtReminderModule.privateBalanceHTML({id:client.id,name:client.name,clientCode:client.client_code,balance:privateClientBalance(client),verified:true},{showCredit:true}):''}
   ${debtReminderMarkup(client?.name)}
@@ -2371,10 +2370,10 @@ function privateClientModal(type,m){
    if(!entry)throw Error('Linked session is unavailable. Refresh first.');
    const edit=m.mode==='edit',cancel=m.mode==='cancel';
    const label=edit?'Edit completed session':cancel?'Cancel reservation':'Undo confirmation';
-   const coachOptions=state.privateCoaches.filter(c=>c.active||c.id===entry.coach_id).map(c=>[c.id,c.name+' · '+c.category+(c.active?'':' (inactive)')]);
+   const coachOptions=state.privateCoaches.filter(c=>c.active||c.id===entry.coach_id);
    const content=`<form id="modal-form" data-save="correct-private-training">
     <div class="notice ${edit?'':'warn'}">${edit?'Updates the linked session and timetable fee/coach together. The posting date and payment stay unchanged.':cancel?'Cancels the local court reservation and reverses the unpaid session charge. MatchPoint must be cancelled separately if necessary.':'Reverses the unpaid session charge and restores the booking to awaiting completion, so it can be edited or confirmed again.'} Closed financial days must be reopened first.</div>
-    ${edit?selectField('coach_id','Coach',coachOptions,entry.coach_id)+field('session_fee','Session fee ($)',(Number(entry.session_fee_cents)/100).toFixed(2),'number','required min="0" step="0.01"'):''}
+    ${edit?`<label class="form-field"><span>Coach</span><select class="form-input" name="coach_id">${groupedCoachOptions(coachOptions,entry.coach_id,c=>c.name+(c.active?'':' (inactive)'))}</select></label>`+field('session_fee','Session fee ($)',(Number(entry.session_fee_cents)/100).toFixed(2),'number','required min="0" step="0.01"'):''}
     ${textareaField('reason','Correction reason')}
     ${formActions(label,!edit)}</form>`;
    return {title:label,subtitle:state.privateClients.find(c=>c.id===booking.private_client_id)?.name||'',content,danger:!edit};
