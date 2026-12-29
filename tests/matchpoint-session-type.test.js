@@ -10,20 +10,20 @@ const map=loadCourtMap({'MAIN|Court 1':{sport:'padel',court:'C1'}});
 const base={Id:12,VenueCode:'MAIN',ResourceName:'Court 1',Date:'2026-11-16',StartTime:'18:00',EndTime:'19:00',Status:'ACTIVE',Participants:[{Name:'Sara Example'}]};
 const normalize=extra=>normalizeMatchPointRecord('bookings',{...base,...extra},map);
 test('a MatchPoint private session is labelled, with the coach only from an explicit field',()=>{
- const r=normalize({Type:'reserva_clase_particular',Monitor:'Omar Coach'});
+ const r=normalize({Type:'clase_suelta',Coach:'Omar Coach'});
  assert.equal(r.external_private_session,true);assert.equal(r.external_coach_name,'Omar Coach');
- assert.equal(normalize({Type:'reserva_clase_particular',Coach:{Name:'Omar Coach'}}).external_coach_name,'Omar Coach');
- assert.equal(normalize({Type:'reserva_clase_particular',Description:'with Omar Coach'}).external_coach_name,null);
+ assert.equal(normalize({Type:'clase_suelta',Coach:{Name:'Omar Coach'}}).external_coach_name,'Omar Coach');
+ assert.equal(normalize({Type:'clase_suelta',Description:'with Omar Coach'}).external_coach_name,null);
  assert.equal(r.booking_type,'reservation');assert.equal(r.notes,'');
  assert.equal('external_private_session' in matchpointBookingSnapshot(r),false,'a label must not raise a change alert');
 });
 test('court bookings, matches and open activities are not private sessions; a missing type changes nothing',()=>{
- for(const Type of ['reserva_individual','reserva_partida','reserva_actividad_abierta'])
+ for(const Type of ['reserva_individual','reserva_partida','reserva_actividad_abierta','reserva_temporada','reserva_mantenimiento'])
   assert.equal(normalize({Type}).external_private_session,false,Type);
  assert.deepEqual(matchpointContactPatch(normalize({})),{});
 });
 test('labelling an already synced booking keeps its revision, and an unchanged label is not written again',async()=>{
- const writes=[],record={...base,Type:'reserva_clase_particular'},row=normalize(record);
+ const writes=[],record={...base,Type:'clase_suelta'},row=normalize(record);
  const stored={...row,id:'r1',revision:3,external_local_override:false,external_missing_count:0,external_review_ack:null,
   external_remote_snapshot:matchpointBookingSnapshot(row),checkmarks:[],external_private_session:false};
  const reply=data=>({ok:true,status:200,json:async()=>data,text:async()=>JSON.stringify(data)});
