@@ -68,8 +68,10 @@ export function matchpointCanCheckMissing(row,from,to,now){
  const hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  return providerDate>from||(providerDate===from&&minutes>minutesForClock(hm));
 }
+// Provider details that never change the reservation itself.
+const SESSION_FIELDS=['external_private_session','external_coach_name'];
 export function matchpointContactPatch(item){
- return Object.fromEntries(['external_phone'].filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
+ return Object.fromEntries(['external_phone',...SESSION_FIELDS].filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
 }
 export function matchpointProtectedPatch(existing,item,now){
  const snapshot=matchpointBookingSnapshot(item);
@@ -294,6 +296,11 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
      if(!sameValue(field,value,old[field]))changes[field]=value;
     }
     if(!Object.keys(changes).length)continue;
+    // A new private-session label must not count as a booking edit or make an open staff form stale.
+    if(Object.keys(changes).every(field=>SESSION_FIELDS.includes(field))){
+     await writeExisting(old,{...changes,external_seen_at:now.toISOString()},{metadata:true});updated++;
+     continue;
+    }
     // Recorded money stays tied to its booking day and sport. Follow time,
     // court and name changes, but send a date/sport move to staff review.
     if(matchpointPaidMoveNeedsReview(old,item,withMoney.has(old.id))){
