@@ -68,6 +68,19 @@ export function matchpointCanCheckMissing(row,from,to,now){
  const hm=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now);
  return providerDate>from||(providerDate===from&&minutes>minutesForClock(hm));
 }
+// Bookings that only wait for each other (a swap, or a longer rotation) can move
+// together. Drop any move whose new slot is held by a booking that stays, or by
+// another move's new slot, until only complete rotations remain.
+export function matchpointRotations(moves,occupancy){
+ let group=moves.filter(m=>m.old.status!=='cancelled'); // a cancelled booking holds no slot to trade
+ for(;;){
+  const ids=new Set(group.map(m=>m.old.id));
+  const next=group.filter(m=>!occupancy.some(x=>x.id!==m.old.id&&!ids.has(x.id)&&overlapsCourtSlot(x,m.item))&&
+   !group.some(o=>o!==m&&overlapsCourtSlot(o.item,m.item)));
+  if(next.length===group.length)return group;
+  group=next;
+ }
+}
 // Provider details that never change the reservation itself.
 const SESSION_FIELDS=['external_private_session','external_coach_name'];
 export function matchpointContactPatch(item){
@@ -79,9 +92,11 @@ export function matchpointProtectedPatch(existing,item,now){
  const remoteChanged=matchpointRemoteChanged(previouslySeen,snapshot);
  const providerCancelled=item.status==='cancelled';
  const localCancelled=existing.status==='cancelled'&&item.status!=='cancelled';
- const existingAlert=existing.external_status==='MISSING'?'':String(existing.external_alert||'');
+ // Staff may already have corrected the booking by hand; matching MatchPoint again settles the old alert.
+ const matchesRemote=!matchpointRemoteChanged(matchpointBookingSnapshot(existing),snapshot);
+ const existingAlert=existing.external_status==='MISSING'||matchesRemote?'':String(existing.external_alert||'');
  let alert=existingAlert;
- if(remoteChanged)alert='MatchPoint changed this booking after a local edit. Padel On kept your settings; review both schedules.';
+ if(remoteChanged&&!matchesRemote)alert='MatchPoint changed this booking after a local edit. Padel On kept your settings; review both schedules.';
  if(providerCancelled)alert=existing.status==='cancelled'?'':'MatchPoint cancelled this booking. Local Padel On changes were retained; review it before collecting payments.';
  if(localCancelled)alert='Cancelled locally in Padel On, but still active in MatchPoint. Cancel it there too if needed.';
  return {
@@ -271,8 +286,39 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    }catch(e){warnings.push('Missing-booking review failed: '+keyOf(old));writeFailures++;conflicts++;}
   }
  }else if(fetched.bookings)warnings.push('Missing booking detection skipped: booking data was not fully valid.');
- // Explicit cancellations are applied first to release eligible court slots.
- for(const item of [...unique].sort((a,b)=>Number(b.status==='cancelled')-Number(a.status==='cancelled'))){
+ // Explicit cancellations are applied first to release eligible court slots, then
+ // changes to known bookings, and new bookings last, once moved bookings left.
+ const order=item=>item.status==='cancelled'?0:byId.has(keyOf(item))?1:2;
+ let waiting=[];
+ // Bookings can wait for each other's slots: retry while slots keep opening,
+ // then move complete swaps together. Whatever is left really is blocked.
+ const settleWaiting=async()=>{
+  for(let progress=true;progress&&waiting.length;){
+   progress=false;
+   for(const move of [...waiting]){
+    if(findConflict(move.item,move.old.id))continue;
+    waiting=waiting.filter(x=>x!==move);progress=true;
+    try{await writeExisting(move.old,move.changes);updated++;}
+    catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(move.item));writeFailures++;conflicts++;}
+   }
+   if(progress)continue;
+   const group=matchpointRotations(waiting,occupancy);
+   if(group.length<2)break;
+   try{
+    await api('POST','rpc/matchpoint_apply_group_move',{},{p_moves:group.map(m=>({id:m.old.id,revision:Number(m.old.revision||1),changes:m.changes}))});
+    for(const m of group)replaceOccupancy(m.old,m.changes);
+    updated+=group.length;waiting=waiting.filter(x=>!group.includes(x));progress=true;
+   }catch(e){logger.warn('MatchPoint swapped bookings need review');break;}
+  }
+  for(const {old,metadata,item} of waiting){
+   try{await review(old,metadata,'MatchPoint changed the booking, but its new time overlaps another Padel On reservation.');}
+   catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(item));writeFailures++;conflicts++;}
+  }
+  waiting=[];
+ };
+ let settled=false;
+ for(const item of [...unique].sort((a,b)=>order(a)-order(b))){
+  if(!settled&&order(item)===2){settled=true;await settleWaiting();}
   const old=byId.get(keyOf(item));
   if(!old&&item.status==='cancelled')continue;
   const delta={...item,external_remote_snapshot:matchpointBookingSnapshot(item),external_seen_at:now.toISOString(),external_missing_count:0,external_review_ack:null};
@@ -307,12 +353,8 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
      await review(old,metadata,'MatchPoint moved this paid booking to another day or sport. Review it before the payment follows.');
      continue;
     }
-    const occupant=findConflict(item,old.id);
-    if(occupant){
-     await review(old,metadata,'MatchPoint changed the booking, but its new time overlaps another Padel On reservation.');
-     continue;
-    }
     changes.external_seen_at=now.toISOString();
+    if(findConflict(item,old.id)){waiting.push({old,item,metadata,changes});continue;}
     await writeExisting(old,changes);updated++;
    }else{
     const occupant=findConflict(item,null);
@@ -327,6 +369,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    }
   }catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(item));writeFailures++;conflicts++;}
  }
+ if(!settled)await settleWaiting();
  if(writeFailures)warnings.unshift(writeFailures+' reservation write(s) failed; synchronization incomplete.');
  const stamps={last_run_at:now.toISOString(),last_error:warnings.length?warnings.slice(0,12).join('; ').slice(0,1000):null,last_conflict_count:conflicts,last_booking_conflicts:blockingConflicts};
  // Do not mark a failed import as a successful bookings refresh. The attempted
