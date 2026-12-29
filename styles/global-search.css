@@ -32,3 +32,24 @@ html[data-theme] .smart-search-date-range{position:static;display:grid;grid-temp
 .smart-search-date-range label{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--search-muted)}
 html[data-theme] .smart-search-date-range input{width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px;color:var(--search-fg);background:var(--search-bg);border:1px solid var(--search-line);border-radius:6px;padding:6px}
 @media(max-width:560px){html[data-theme] .smart-search-date-range{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Command box: shares the search dialog. */
+.command-examples{display:flex;flex-wrap:wrap;gap:6px;padding:2px 9px 6px}
+html[data-theme] .command-examples .smart-search-link{font-size:12px;padding:9px 12px;border-radius:999px}
+.command-group{border:1px solid var(--search-line);border-radius:10px;margin:0 0 6px;color:var(--search-fg)}
+.command-group>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;cursor:pointer;list-style:none;font-weight:650}
+.command-group>summary::-webkit-details-marker{display:none}
+.command-group>summary svg{width:18px;height:18px;flex:none}
+.command-group>summary small{margin-left:auto;color:var(--search-muted);font-weight:500}
+.command-group[open]>summary{border-bottom:1px solid var(--search-line)}
+.command-row small{white-space:normal;overflow-wrap:anywhere}
+.command-step{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--search-line);color:var(--search-fg)}
+.command-title{flex:1;color:var(--search-fg);font-size:16px}
+.command-confirm{padding:18px 14px;color:var(--search-fg)}
+.command-confirm p{margin:0 0 16px;font-size:16px;line-height:1.45}
+html[data-theme] .command-confirm .btn-primary{background:#007a52;border-color:#007a52;color:#fff}
+/* Four header buttons on one line on phones (admins have the Command button). */
+@media(max-width:830px){
+ html[data-theme] .po-v3-bottom-shell .topbar .top-right:has(.command-trigger){flex-basis:166px;gap:2px}
+ html[data-theme] .po-v3-bottom-shell .topbar .top-right:has(.command-trigger) :is(.btn-icon,.smart-search-trigger){width:40px;min-width:40px;flex-basis:40px}
+}
