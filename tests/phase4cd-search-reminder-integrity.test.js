@@ -53,7 +53,7 @@ test('Phone review distinguishes missing, invalid, available and unresolved clie
 test('Confirmed reminder prompts before opening a duplicate, and does not fetch templates until compose',async()=>{
  let reads=0,configReads=0,opened=0;
  const row={id:'x',business_date:day,booking_type:'reservation',booking_start_time:'18:00',booking_end_time:'19:00',customer_name:'Jad',court_number:'C1',status:'confirmed',revision:2,external_phone:'03 123 456',manual_whatsapp_reminder_confirmations:{booking_revision:2,confirmed_at:day+'T10:00:00Z'}};
- const page=createRemindersPage({api:{getSession:()=>({access_token:'x'}),listAll:async()=>{reads++;return [row]}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},loadTemplates:async()=>{configReads++;return {templates:DEFAULT_REMINDER_TEMPLATES}},approveResend:()=>false,openDraft:()=>{opened++}});
+ const page=createRemindersPage({now:()=>new Date(day+'T06:00:00Z'),api:{getSession:()=>({access_token:'x'}),listAll:async()=>{reads++;return [row]}},today:()=>day,addDays,heading:()=>'',icon:()=>'',allowed:()=>true,rerender:()=>{},loadTemplates:async()=>{configReads++;return {templates:DEFAULT_REMINDER_TEMPLATES}},approveResend:()=>false,openDraft:()=>{opened++}});
  await page.load();assert.equal(reads,1);assert.equal(configReads,0);
  await page.action({dataset:{action:'reminders-open',id:'x'}});assert.equal(configReads,1);
  const data={type:'reservation',language:'both',name:'Jad',arabicName:'جاد',phone:'03 123 456',coach:'',preview:buildWhatsAppReminder({name:'Jad',businessDate:day,start:'18:00'})};
