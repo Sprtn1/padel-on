@@ -582,10 +582,11 @@ function updateNavigationInert(){
   background.inert=mobileMenuOpen;
 }
 function closeGlobalSearch(){
+ const opener=commandOpen?'command-open':'global-search-open';
  clearHistoricalSearch();
- state.globalSearchOpen=false;state.globalSearchQuery='';
+ state.globalSearchOpen=false;state.globalSearchQuery='';commandOpen=false;
  render();
- app.querySelector('[data-action="global-search-open"]')?.focus();
+ app.querySelector('[data-action="'+opener+'"]')?.focus();
 }
 // Drawer operates in place so opening navigation never clears a half-filled form.
 function setMobileMenuOpen(open,{restoreFocus=true}={}){
@@ -770,9 +771,24 @@ function updateGlobalSearchResults(){
  const box=document.getElementById('global-search-results');
  if(box&&state.globalSearchOpen){searchCursor=-1;box.innerHTML=globalSearchResultsHTML();}
 }
+// Command box (admins only). It shares the search dialog; its code loads on first use.
+let commandBox=null,commandBoxPending=null,commandOpen=false;
+function ensureCommandBox(){
+ if(commandBox)return Promise.resolve(commandBox);
+ commandBoxPending??=Promise.all([import(`./lib/command-box.js?v=${assetVersion}`),import(`./lib/command-host.js?v=${assetVersion}`),import(`./lib/command-catalog.js?v=${assetVersion}`),import(`./lib/command-parse.js?v=${assetVersion}`)])
+  .then(([box,hostModule,catalog,parse])=>commandBox=box.createCommandBox({catalog,parse,search:smartSearch,host:hostModule.createCommandHost({
+   app,state,icon,toast,render,amount,niceDay,today,addDays,handleAction,openModal,navigateToTab,canAccessTab,normalize:smartSearch.normalizeSearch,
+   setOpen:open=>{commandOpen=open;state.globalSearchOpen=open;state.globalSearchQuery='';},
+   pages:()=>[...tabs,['order-counter','Order List','list'],['reem-items',"Reem's Items List",'list'],['cluba-usage','ClubA Usage','package']],
+   privateBalance:privateClientBalance,debtBalance:debtOutstanding,courtSports:courtSportsModule,loadPrivateClients,loadDebtData,
+   finances:cafeteriaFinances,payments:cafeteriaPayments,todo:cafeteriaTodo,consignment:consignmentInventory,products:cafeteriaProducts,users:usersWorkspace
+  })})).catch(()=>{commandBoxPending=null;throw Error('The command box could not load. Check your connection and try again.');});
+ return commandBoxPending;
+}
 function globalSearchOverlay(){
  if(!state.globalSearchOpen)return '';
- return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Name, phone, ID:130, $25, expenses…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div class="smart-search-filters smart-search-date-range" role="group" aria-label="Date range"><label>From <input id="search-from" type="date" value="${esc(searchRange.from)}"></label><label>To <input id="search-to" type="date" value="${esc(searchRange.to)}"></label><button type="button" class="btn btn-light" data-action="global-search-dates">Apply dates</button><button type="button" class="btn btn-light" data-action="global-search-clear-dates">Clear</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
+ if(commandOpen&&commandBox&&state.staff?.role==='admin')return commandBox.html();
+ return `<div class="global-search-layer"><div class="global-search-backdrop" data-action="global-search-close"></div><section class="global-search-dialog" role="dialog" aria-modal="true" aria-label="Search across PADEL ON"><div class="global-search-header">${icon('search')}<input id="global-search-input" placeholder="Name, phone, ID:130, $25, expenses…" autocomplete="off" spellcheck="false" value="${esc(state.globalSearchQuery)}" aria-label="Search PADEL ON"/><button type="button" class="btn btn-light btn-icon" data-action="global-search-close" aria-label="Close search">${icon('close')}</button></div><div class="smart-search-filters smart-search-date-range" role="group" aria-label="Date range"><label>From <input id="search-from" type="date" value="${esc(searchRange.from)}"></label><label>To <input id="search-to" type="date" value="${esc(searchRange.to)}"></label><button type="button" class="btn btn-light" data-action="global-search-dates">Apply dates</button><button type="button" class="btn btn-light" data-action="global-search-clear-dates">Clear</button></div><div id="global-search-results" class="global-search-results">${globalSearchResultsHTML()}</div><div class="global-search-footer"><span>↑ ↓ Navigate · Enter Open · Esc Close</span>${state.staff?.role==='admin'?'<button type="button" class="smart-search-link" data-action="command-open">Command box</button>':''}<button type="button" class="smart-search-link" data-action="global-search-pin">${searchPinned().includes(state.tab)?'Unpin current page':'Pin current page'}</button></div></section></div>`;
 }
 function syncIndicatorMarkup(){
  const info=staffRealtimeModule.syncStatusInfo(api.getNetworkDiagnostics?.().status,navigator.onLine!==false);
@@ -789,7 +805,7 @@ function updateSyncIndicator(status){
 }
 function shell(){
  const name=state.staff?.display_name||state.staff?.email?.split('@')[0]||'Staff';
- return `<div class="app-layout po-v3-bottom-shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="po-v3-header-brand"><span class="po-v3-brand-mark" aria-hidden="true"><img src="./assets/logo.svg?v=${assetVersion}" alt="" width="28" height="18"/></span><strong>Padel On</strong></div><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace po-v3-editorial ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${clubAlertsHTML()}${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="All workspaces"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
+ return `<div class="app-layout po-v3-bottom-shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" aria-label="Primary navigation"><div class="sidebar-panel"><div class="sidebar-header"><div class="sidebar-brand"><div class="brand"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/></div><span class="brand-compact" aria-hidden="true">PO</span></div><button type="button" class="sidebar-toggle" data-action="sidebar-toggle" aria-controls="sidebar-menu" aria-label="${sidebarToggleLabel(sidebarCollapsed)}" title="${sidebarToggleLabel(sidebarCollapsed)}" aria-expanded="${!sidebarCollapsed}">${icon(sidebarCollapsed?'chevronRight':'chevronLeft')}</button></div><div class="brand-sub">Club management</div><nav class="menu" id="sidebar-menu" aria-label="Sections"><span class="po-v3-rail-marker" aria-hidden="true"></span>${navMarkup()}</nav><div class="menu-footer"><div class="sidebar-bottom">© ${new Date().getFullYear()} PADEL ON</div></div></div></aside><main class="main"><header class="topbar"><div class="topbar-identity"><div class="po-v3-header-brand"><span class="po-v3-brand-mark" aria-hidden="true"><img src="./assets/logo.svg?v=${assetVersion}" alt="" width="28" height="18"/></span><strong>Padel On</strong></div><div class="crumb">PADEL ON / ${esc(navSectionForTab(state.tab)?.label||"Club Management")}</div><div class="topbar-main">${titleFor()}</div></div><div class="top-right">${syncIndicatorMarkup()}${btn(icon('search')+'<span class="smart-search-trigger-text">Search anything</span><kbd>Ctrl K</kbd>','global-search-open','btn-light smart-search-trigger','aria-label="Search PADEL ON" title="Search PADEL ON (Ctrl+K)"')}${state.staff?.role==='admin'?btn(icon('spark')+'<span class="smart-search-trigger-text">Command</span>','command-open','btn-light smart-search-trigger command-trigger','aria-label="Command box" title="Command box (Ctrl+J)"'):''}${btn(icon('refresh'),'refresh','btn-light btn-icon','aria-label="Refresh data" title="Refresh data"')}${themeButton()}<div class="user-meta"><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div><div class="avatar">${esc(initials(name))}</div></div></header><div data-page="${esc(state.tab)}" class="workspace po-v3-editorial ${state.tab==='private-clients'||state.tab==='debts'||state.tab==='consignment'||state.tab==='tournament'||state.tab==='court-timetable'?'workspace-wide':''}">${clubAlertsHTML()}${renderPage()}<div class="page-footer">PADEL ON · Beirut time</div></div>${mobileDockModule.renderMobileDock(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role),mobileMenuOpen)}</main><div id="mobile-drawer" class="mobile-drawer ${mobileMenuOpen?'is-open':''}" aria-hidden="${!mobileMenuOpen}" ${mobileMenuOpen?'':'inert'}><button type="button" class="mobile-drawer-backdrop" data-action="mobile-menu-close" tabindex="-1" aria-hidden="true"></button><aside class="mobile-drawer-panel" role="dialog" aria-modal="true" aria-label="All workspaces"><div class="mobile-drawer-header"><img src="./assets/logo.svg?v=${assetVersion}" alt="PADEL ON"/><button class="mobile-menu-close" type="button" data-action="mobile-menu-close" aria-label="Close menu">${icon('close')}</button></div><div class="mobile-drawer-title">Workspace navigation</div><nav class="mobile-drawer-links" aria-label="All sections">${navMarkup(false,'drawer')}${mobileDockModule.renderMobileExtraLinks(state.tab,icon,tab=>canAccessTab(tab,state.staff?.role))}</nav><div class="mobile-drawer-account"><span class="avatar">${esc(initials(name))}</span><div><strong>${esc(name)}</strong><small>${esc(state.staff?.is_owner?'owner':state.staff?.role||'staff')} account</small></div></div></aside></div></div><div id="modal-root">${state.modal?modalMarkup():''}</div>${globalSearchOverlay()}`;
 }
 function heading(eyebrow,title,desc,actions=''){return `<div class="heading-row"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${desc}</p></div>${actions?`<div class="heading-actions">${actions}</div>`:''}</div>`}
 function summaryCard(label,num,sub,ico,feature=false){return `<article class="summary-card ${feature?'feature':''}"><div class="card-top"><span class="label">${label}</span><span class="metric-icon">${icon(ico)}</span></div><div class="metric num">${num}</div><div class="submetric">${sub}</div></article>`}
@@ -2155,13 +2171,14 @@ function render(){
  const overlay=activeNavigationOverlay();
  const overlayFocus=overlay?overlayTabStops(overlay).indexOf(document.activeElement):-1;
  const pageFocus=document.activeElement?.matches('.workspace h1[tabindex="-1"],.topbar-main[tabindex="-1"]');
- const searchFocus=state.globalSearchOpen&&document.activeElement?.id==='global-search-input';
+ const searchFocus=state.globalSearchOpen&&['global-search-input','command-input'].includes(document.activeElement?.id)?document.activeElement.id:'';
  const cursor=searchFocus?document.activeElement.selectionStart:null;
  const scroll=lastRenderedTab===state.tab?
   scrollPreservation.captureScrollPosition(app,window):null;
  const regionChanges=workspaceRenderer.render(html,{forceModal:previousModal!==state.modal});
  motionEngine.sweep();
  noteInitialViewRendered();
+ if(commandOpen&&state.globalSearchOpen)commandBox?.paint();
  if(regionChanges.workspaceChanged)enhanceResponsiveTables(app.querySelector('.workspace'));
  document.body.classList.toggle('mobile-menu-open',mobileMenuOpen);
  updateNavigationInert();
@@ -2203,7 +2220,7 @@ function render(){
  if(!autoRefreshRunning&&(regionChanges.workspaceChanged||!dashboardChartObserver))observeDashboardChart();
  else if(autoRefreshRunning){dashboardChartObserver?.disconnect();dashboardChartObserver=null;}
  dashboardMotion.observe(app.querySelector('.workspace[data-page="dashboard"]'),{enabled:motionAllowed&&!autoRefreshRunning&&!state.globalSearchOpen&&!mobileMenuOpen});
- if(searchFocus){const input=document.getElementById('global-search-input');input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
+ if(searchFocus){const input=document.getElementById(searchFocus);input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);}
  else if(overlayFocus>=0){
   const nextOverlay=activeNavigationOverlay();
   if(nextOverlay){
@@ -2533,6 +2550,7 @@ function closeModal({force=false,restoreFocus=true}={}){
 }
 function renderAuth(message='',view='login'){
  mobileMenuOpen=false;document.body.classList.remove('mobile-menu-open');
+ commandOpen=false;commandBox?.reset();
  accountAccess.reset();forgetClubTools();resetUsersWorkspace();resetLogsWorkspace();resetClubAUsage();remindersPage.reset();courtOccupancy.reset();privateAnalyticsCache=null;bundleAnalyticsCache=null;
  formMotion.reset();modalReturnTarget=null;
  accountViews.debts='directory';accountViews['private-clients']='directory';directoryScroll.clear();Object.assign(pageViews,{'private-clients':'clients',debts:'accounts',reports:'summary',settings:'club'});
@@ -3314,8 +3332,23 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
   }else throw Error('Unknown alert type.');
   render();window.scrollTo({top:0,behavior:'instant'});break;
  }
+ case 'command-open':
+  if(state.staff?.role!=='admin'||!api.getSession()?.access_token)throw Error('Administrator access required.');
+  if(state.modal)throw Error('Close the current dialog first.');
+  await ensureCommandBox();
+  if(state.staff?.role!=='admin'||state.modal)break;
+  if(mobileMenuOpen)setMobileMenuOpen(false,{restoreFocus:false});
+  clearHistoricalSearch();searchCursor=-1;commandBox.reset();commandOpen=true;state.globalSearchOpen=true;state.globalSearchQuery='';
+  render();document.getElementById('command-input')?.focus();
+  if(!initialSharedDataReady)void loadData(false,{background:true,forceShared:true}).then(()=>{if(commandOpen&&state.globalSearchOpen)commandBox.paint();});
+  break;
+ case 'command-close':closeGlobalSearch();break;
+ case 'command-load':case 'command-example':case 'command-back':case 'command-pick':case 'command-run':case 'command-person':case 'command-choice':case 'command-confirm':
+  if(state.staff?.role!=='admin'||!commandBox)throw Error('Administrator access required.');
+  searchCursor=-1;await commandBox.action(act,{...target.dataset});break;
  case 'global-search-open':
   if(!state.staff||!api.getSession()?.access_token)throw Error('Sign in before searching.');
+  commandOpen=false;
   resetSearchSession();clearHistoricalSearch();searchCategory='all';searchEverywhere=false;searchCursor=-1;searchRange={from:'',to:''};
   if(state.modal)throw Error('Close the current dialog before searching.');
   state.globalSearchOpen=true;state.globalSearchQuery='';
@@ -4114,6 +4147,7 @@ document.addEventListener('input',e=>{
  if(state.tab==='settings'&&state.staff?.role==='admin'&&reminderEditor&&/^reminder-template-(en|ar|private|debt_en|debt_ar|bundle_en|bundle_ar)$/.test(e.target.name||'')){
   reminderEditor.draft={...(reminderEditor.draft||reminderEditor.templates),[e.target.name.slice('reminder-template-'.length)]:e.target.value};return;
  }
+ if(e.target.id==='command-input'){searchCursor=-1;commandBox?.input(e.target.value);return;}
  if(e.target.id==='global-search-input'){
   state.globalSearchQuery=e.target.value;searchCursor=-1;
   queueHistoricalSearch();return;
@@ -4309,6 +4343,11 @@ document.addEventListener('keydown',e=>{
    }
   }
  }
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='j'&&state.staff?.role==='admin'&&api.getSession()?.access_token){
+  e.preventDefault();
+  if(!state.modal&&!commandOpen)void handleAction({dataset:{action:'command-open'}}).catch(err=>toast(err.message,true));
+  return;
+ }
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
   e.preventDefault();
   if(state.modal)return;
@@ -4319,7 +4358,7 @@ document.addEventListener('keydown',e=>{
   }
   return;
  }
- if(state.globalSearchOpen&&['ArrowDown','ArrowUp','Enter'].includes(e.key)&&document.activeElement?.id==='global-search-input'){
+ if(state.globalSearchOpen&&['ArrowDown','ArrowUp','Enter'].includes(e.key)&&['global-search-input','command-input'].includes(document.activeElement?.id)){
   const rows=[...app.querySelectorAll('.global-search-result')];
   if(rows.length){e.preventDefault();
    if(e.key==='Enter'){rows[Math.max(0,searchCursor)]?.click();return;}
