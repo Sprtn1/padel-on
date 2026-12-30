@@ -1,0 +1,36 @@
+/* Order Counter and Reem's Items List: products first, one line per product, category buttons. */
+@media screen{
+ .order-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+ .order-list-tools{display:flex;gap:8px}
+ html[data-theme] .workspace[data-page] .order-search-box{padding:14px 17px 0;border-bottom:0}
+ html[data-theme] .workspace[data-page] .order-filters{padding:12px 17px;border-bottom:1px solid var(--stroke,#e5e9e8)}
+ html[data-theme] .workspace[data-page] .order-filter{flex:none;white-space:nowrap;padding:0 14px;font-size:13px}
+ html[data-theme] .workspace[data-page] .order-item{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;min-height:60px;padding:7px 17px}
+ html[data-theme] .workspace[data-page] .order-product-info{flex:1 1 0;min-width:0}
+ html[data-theme] .workspace[data-page] .order-product-info strong{font-size:14px;line-height:1.35}
+ html[data-theme] .workspace[data-page] .order-stepper{flex:none;margin:0}
+ /* The unit only matters once the product is in the order. */
+ html[data-theme] .workspace[data-page] .order-unit{flex:none;width:98px;height:44px;padding:0 8px;font-size:13px}
+ .order-item:not(.selected)>.order-unit{display:none}
+ html[data-theme] .workspace[data-page] .order-move{display:block;width:100%;max-width:280px;height:44px;margin-top:6px;padding:0 8px;font-size:13px}
+ html[data-theme] .workspace[data-page] .order-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ html[data-theme] .workspace[data-page] .order-share{grid-column:1/-1;text-decoration:none}
+ html[data-theme] .workspace[data-page] textarea.order-result{height:260px;min-height:200px}
+ .order-share[aria-disabled="true"]{opacity:.5;pointer-events:none}
+ html[data-theme] .workspace[data-page] .order-message-fields{margin:16px 0 0}
+ #modal-root .order-add-form{display:grid;gap:14px;padding:0;background:transparent;border:0}
+ #modal-root .order-add-form>label{margin:0}
+ .order-category-picks{display:flex;flex-wrap:wrap;gap:7px}
+ .order-pick{min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:650}
+ .order-pick.active{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,transparent)}
+}
+@media screen and (max-width:830px){
+ .order-list-tools{width:100%}
+ .order-list-tools .btn{flex:1;justify-content:center}
+ html[data-theme] .workspace[data-page] .order-search-box{padding:12px 12px 0}
+ html[data-theme] .workspace[data-page] .order-filters{flex-wrap:nowrap;overflow-x:auto;padding:10px 12px;scrollbar-width:none}
+ .order-filters::-webkit-scrollbar{display:none}
+ html[data-theme] .workspace[data-page] .order-item{padding:7px 12px}
+ html[data-theme] .workspace[data-page] .order-item.selected:has(>.order-unit){flex-wrap:wrap;justify-content:flex-end}
+ html[data-theme] .workspace[data-page] .order-item.selected:has(>.order-unit)>.order-product-info{flex:1 1 100%}
+}

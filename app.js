@@ -2420,6 +2420,7 @@ function privateClientModal(type,m){
  return {title:'Void Financial Entry',subtitle:entry?.entry_type==='session'?'Cancel incorrect session record':entry?.entry_type==='balance_clear'?'Restore the cleared balance':'Cancel incorrect balance top-up',content,danger:true};
 }
 function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',danger=false,action='';switch(m.type){
+ case 'order-item-form':case 'reem-item-form':{const form=m.type==='reem-item-form'?reemItems.reemEditor():orderCounter.orderEditor();if(!form)return '';({title,subtitle,content}=form);break;}
  case 'product-form':{const form=cafeteriaProducts.editor();if(!form)return '';({title,subtitle,content}=form);break;}
  case 'report-export':{
   const doc=reportDocument(Boolean(m.comparisonOnly));title=m.comparisonOnly?'Export full comparison':'Generate report';subtitle=doc.start+' to '+doc.end+(doc.comparison?' vs '+doc.comparison.start+' to '+doc.comparison.end:'')+' · Beirut time';
@@ -3300,7 +3301,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'reem-back':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
   state.tab='settings';render();window.scrollTo({top:0,behavior:'instant'});break;
- case 'reem-filter':case 'reem-step':case 'reem-clear':case 'reem-copy':case 'reem-remove-item':case 'reem-restore-item':
+ case 'reem-new-item':
+  if(state.tab!=='reem-items'||!canUseOrderLists())throw Error('Authorized staff only.');
+  reemItems.reemOpenEditor();openModal('reem-item-form');break;
+ case 'reem-edit-list':case 'reem-pick-category':case 'reem-filter':case 'reem-step':case 'reem-clear':case 'reem-copy':case 'reem-remove-item':case 'reem-restore-item':
   if(state.tab!=='reem-items'||!canUseOrderLists())throw Error('Authorized staff only.');
   if(await reemItems.reemAction(target,toast))render();
   break;
@@ -3310,7 +3314,10 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
  case 'order-back':
   if(!canUseOrderLists())throw Error('Authorized staff only.');
   state.tab='settings';render();window.scrollTo({top:0,behavior:'instant'});break;
- case 'order-filter':case 'order-step':case 'order-clear':case 'order-copy':case 'order-remove-item':case 'order-restore-item':
+ case 'order-new-item':
+  if(state.tab!=='order-counter'||!canUseOrderLists())throw Error('Authorized staff only.');
+  orderCounter.orderOpenEditor();openModal('order-item-form');break;
+ case 'order-edit-list':case 'order-pick-category':case 'order-filter':case 'order-step':case 'order-clear':case 'order-copy':case 'order-remove-item':case 'order-restore-item':
   if(state.tab!=='order-counter'||!canUseOrderLists())throw Error('Authorized staff only.');
   if(await orderCounter.orderAction(target,toast))render();
   break;
@@ -3716,7 +3723,7 @@ document.addEventListener('click',async e=>{
  if(e.isTrusted&&disclosure?.matches('details:is(.cafe-fold,.private-client-notes,.tm-member-notes,.whish-group-details,.order-removed)')&&!disclosure.open)explicitDisclosures.add(disclosure);
  beginResultInteraction(e);
  // A stray tap beside the product pop-up must not close it: only ×, Cancel, Escape or Save do.
- if(e.target.id==='modal-backdrop'){if(state.modal?.type!=='product-form')closeModal();return;}
+ if(e.target.id==='modal-backdrop'){if(!['product-form','order-item-form','reem-item-form'].includes(state.modal?.type))closeModal();return;}
  const tab=e.target.closest('[data-tab]');if(tab){
   if(tab.closest('.po-mobile-dock')&&tab.dataset.tab===state.tab)return;
   try{await navigateToTab(tab.dataset.tab);}catch(err){toast(err.message||'Navigation failed',true);}
@@ -3820,12 +3827,13 @@ document.addEventListener('submit',async e=>{
   if(!canUseOrderLists() || state.tab!==(isReem?'reem-items':'order-counter')){
    toast('Authorized staff only.',true);return;
   }
-  const name=new FormData(e.target).get('item_name');
+  const fields=new FormData(e.target),name=fields.get('item_name'),category=fields.get('item_category');
   const form=e.target,button=form.querySelector('[type=submit]');
   if(button?.disabled)return;
   if(button)button.disabled=true;
   try{
-   const ok=await (isReem?reemItems.reemAddItem(name,toast,api):orderCounter.orderAddItem(name,toast,api));
+   const ok=await (isReem?reemItems.reemAddItem(name,category,toast,api):orderCounter.orderAddItem(name,category,toast,api));
+   if(ok&&['order-item-form','reem-item-form'].includes(state.modal?.type))closeModal({force:true});
    if(ok&&state.tab===(isReem?'reem-items':'order-counter')&&canUseOrderLists())render();
   }finally{if(button?.isConnected)button.disabled=false;}
   return;
@@ -4124,23 +4132,11 @@ document.addEventListener('input',e=>{
   tournamentManagement.searchPayments(e.target);return;
  }
  if(e.target.dataset?.reemInput && state.tab==='reem-items' && canUseOrderLists()){
-  const type=reemItems.reemInput(e.target);
-  if(type==='search'){
-   const cursor=e.target.selectionStart;
-   render();
-   const input=document.getElementById('reem-search');
-   input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);
-  }
+  reemItems.reemInput(e.target);
   return;
  }
  if(e.target.dataset?.orderInput && state.tab==='order-counter' && canUseOrderLists()){
-  const type=orderCounter.orderInput(e.target);
-  if(type==='search'){
-   const cursor=e.target.selectionStart;
-   render();
-   const input=document.getElementById('order-search');
-   input?.focus();if(cursor!==null)input?.setSelectionRange(cursor,cursor);
-  }
+  orderCounter.orderInput(e.target);
   return;
  }
  if(state.tab==='settings'&&state.staff?.role==='admin'&&reminderEditor&&/^reminder-template-(en|ar|private|debt_en|debt_ar|bundle_en|bundle_ar)$/.test(e.target.name||'')){
@@ -4252,7 +4248,9 @@ document.addEventListener('change',e=>{
  (state.tab==='cafeteria-finances'||(state.tab==='court-timetable'&&e.target.id==='cafe-schedule-date'))){
   void cafeteriaFinances.change(e.target).catch(err=>toast(err.message||'Could not update finances.',true));return;
  }
+ if(e.target.dataset?.reemInput==='category' && state.tab==='reem-items' && canUseOrderLists()){void reemItems.reemSaveCategory(e.target,toast,api).then(moved=>{if(moved&&state.tab==='reem-items')render();});return;}
  if(e.target.dataset?.reemInput==='quantity' && state.tab==='reem-items' && canUseOrderLists()){reemItems.commitReemQuantity(e.target);return;}
+ if(e.target.dataset?.orderInput==='category' && state.tab==='order-counter' && canUseOrderLists()){void orderCounter.orderSaveCategory(e.target,toast,api).then(moved=>{if(moved&&state.tab==='order-counter')render();});return;}
  if(e.target.dataset?.orderInput==='quantity' && state.tab==='order-counter' && canUseOrderLists()){orderCounter.commitOrderQuantity(e.target);return;}
  if(state.tab==='cafeteria-finances'&&state.staff&&e.target.dataset?.posQty){cafeteriaPos.setQty(e.target.dataset.posQty,e.target.value);return;}
  if(state.tab==='cafeteria-finances'&&state.staff&&e.target.id==='pos-debt-person'){cafeteriaPos.setField('debt-person',e.target.value);return;}

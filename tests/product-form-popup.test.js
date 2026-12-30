@@ -81,7 +81,7 @@ test('the pop-up cannot be closed while its save is running',async()=>{
 });
 
 test('tapping outside the product pop-up does nothing',()=>{
- assert.match(app,/e\.target\.id==='modal-backdrop'\)\{if\(state\.modal\?\.type!=='product-form'\)closeModal\(\);return;\}/);
+ assert.match(app,/e\.target\.id==='modal-backdrop'\)\{if\(!\['product-form','order-item-form','reem-item-form'\]\.includes\(state\.modal\?\.type\)\)closeModal\(\);return;\}/);
 });
 
 test('a comma from an iPhone number keypad works as the decimal point: the L.L. price shows and saves',async()=>{
