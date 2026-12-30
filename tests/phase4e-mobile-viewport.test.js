@@ -55,5 +55,7 @@ test('CSS and integration are mobile scoped with keyboard-only fixed controls an
  assert.match(css,/\[data-po-keyboard="open"\][\s\S]*--po-keyboard-height/);
  assert.match(app,/installMobileFormViewport\(window,document\)/);
  assert.match(court,/class="cafe-scheduler-actions cafe-scheduler-save-actions"/);
- assert.match(court,/class="cafe-scheduler-actions" aria-label="Payment allocation shortcuts"/);
+ assert.match(court,/class="cafe-payment-presets" role="group" aria-label="Payment allocation shortcuts"/);
+ // Sharing the save bar's class made these buttons float over the text below them.
+ assert.equal(court.match(/class="cafe-scheduler-actions/g).length,1);
 });
