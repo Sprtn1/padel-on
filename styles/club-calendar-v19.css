@@ -231,3 +231,13 @@
 }
 :root[data-theme="dark"] .cafe-scheduler-dialog .cafe-private-training-fields{background:#241f35;border-color:#4b4168}
 :root[data-theme="dark"] .cafe-private-training-note{color:#c9bfe3}
+/* Team and benefit players recorded from a reservation */
+.cafe-benefit-tabs,.cafe-benefit-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.cafe-benefit-fieldset .btn{min-height:44px}
+.cafe-benefit-fieldset .btn[aria-expanded="true"],.cafe-benefit-types .btn[aria-pressed="true"]{border-color:#17693f;background:#e2f3e7;color:#17512f}
+.cafe-benefit-fieldset .cafe-client-option[aria-pressed="true"]{background:#e2f3e7;box-shadow:inset 3px 0 #17693f}
+/* Hover sticks after a tap on phones, so it must not look like a chosen player. */
+:is(:root,:root[data-theme="dark"]) .cafe-benefit-fieldset .cafe-client-option[aria-pressed="false"]:hover{background:transparent}
+.cafe-benefit-fieldset .cafe-client-option:disabled{opacity:.6;cursor:default}
+.cafe-benefit-saved{margin:0;padding:10px 12px;border-radius:10px;background:#e2f3e7;color:#17512f;font-size:13px;font-weight:700}
+:root[data-theme="dark"] :is(.cafe-benefit-saved,.cafe-benefit-fieldset .cafe-client-option[aria-pressed="true"],.cafe-benefit-fieldset .btn[aria-expanded="true"],.cafe-benefit-types .btn[aria-pressed="true"]){background:#28402f;color:#c9f2d8}
