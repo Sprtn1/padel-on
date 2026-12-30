@@ -241,3 +241,12 @@
 .cafe-benefit-fieldset .cafe-client-option:disabled{opacity:.6;cursor:default}
 .cafe-benefit-saved{margin:0;padding:10px 12px;border-radius:10px;background:#e2f3e7;color:#17512f;font-size:13px;font-weight:700}
 :root[data-theme="dark"] :is(.cafe-benefit-saved,.cafe-benefit-fieldset .cafe-client-option[aria-pressed="true"],.cafe-benefit-fieldset .btn[aria-expanded="true"],.cafe-benefit-types .btn[aria-pressed="true"]){background:#28402f;color:#c9f2d8}
+/* Payment shortcuts stay in the form; only Cancel / Save sticks to the bottom. */
+.cafe-payment-amounts>label:first-child{grid-column:1/-1}
+.cafe-payment-presets{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.cafe-payment-presets .btn{min-width:0;min-height:44px;padding:8px 4px;border-radius:10px;font-size:12px;white-space:nowrap}
+@media(max-width:480px){.cafe-payment-presets:has(>:nth-child(4)){grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* The fixed title reaches the panel's edge, so scrolled text never shows above it. */
+.cafe-scheduler-dialog>.cafe-scheduler-dialog-head{top:-24px}
+/* Paid boxes stay on one line on phones. */
+.cafe-new-marks.cafe-scheduler-player-marks>.cafe-marks{display:flex;flex-wrap:nowrap}

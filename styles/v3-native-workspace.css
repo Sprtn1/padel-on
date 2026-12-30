@@ -159,13 +159,12 @@ html[data-theme] .reminders-actions,html[data-theme] .ck-whatsapp-reminder-actio
  html[data-theme] #modal-root .modal-close{min-width:44px;min-height:44px;touch-action:manipulation}
  html[data-theme] .cafe-scheduler-dialog{scroll-padding-top:12px;scroll-padding-bottom:96px;overscroll-behavior:contain}
  html[data-theme] .cafe-scheduler-form>.cafe-scheduler-save-actions{
-  position:sticky;bottom:0;z-index:3;display:flex;gap:8px;flex-wrap:wrap;
-  padding:10px 0 4px;margin-top:8px;background:var(--v3-surface,var(--frost-surface,#fff));
+  position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:3;display:flex;gap:8px;flex-wrap:wrap;
+  padding:10px 16px calc(14px + env(safe-area-inset-bottom));margin:8px -16px calc(-18px - env(safe-area-inset-bottom));background:var(--v3-surface,var(--frost-surface,#fff));
   border-top:1px solid var(--v3-edge,var(--frost-line,#dbe6df))
  }
  html[data-theme] .cafe-scheduler-save-actions>.btn{min-height:48px;flex:1 1 112px;white-space:normal}
  html[data-theme] .cafe-scheduler-save-actions>button[type="submit"]{flex-grow:2}
- html[data-theme] .cafe-scheduler-actions[aria-label="Payment allocation shortcuts"]>.btn{min-height:44px;flex:1 1 88px}
  html[data-theme] :is(.cafe-scheduler-form,.ck-whatsapp-reminder,.reminders-composer) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){font-size:16px;min-height:44px}
  html[data-theme] .ck-whatsapp-reminder-actions>.btn,
  html[data-theme] .reminders-actions>.btn{min-height:44px;white-space:normal}
@@ -180,6 +179,6 @@ html[data-theme] .reminders-actions,html[data-theme] .ck-whatsapp-reminder-actio
  html[data-theme][data-po-keyboard="open"] .po-mobile-dock,
  html[data-theme][data-po-keyboard="open"] .cafe-quick-entry{visibility:hidden!important;pointer-events:none!important}
  html[data-theme][data-po-keyboard="open"] #modal-root .modal-actions{padding-top:6px;padding-bottom:2px}
- html[data-theme][data-po-keyboard="open"] .cafe-scheduler-save-actions{padding-top:6px;padding-bottom:2px}
+ html[data-theme][data-po-keyboard="open"] .cafe-scheduler-save-actions{bottom:0;margin-bottom:0;padding-top:6px;padding-bottom:2px}
  html[data-theme][data-po-keyboard="open"] #toast-host{top:calc(var(--po-keyboard-top,0px) + 8px);bottom:auto}
 }
