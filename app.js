@@ -343,6 +343,10 @@ const cafeteriaFinances=cafeteriaFinanceModule.createCafeteriaFinances({
  debtReminderFor,canSettleDebt,debtReminderUnavailable:()=>debtReminder.unavailable(),
  privateBalanceFor,privateBalanceAllowed,privateSettlementAllowed,privateBalanceUnavailable:()=>privateBalanceStore.unavailable(),
  canSyncMatchpoint:()=>staffPermission('court-timetable_manage'),
+ reservationBenefits:{teamAllowed:()=>staffPermission('team_add'),otherAllowed:()=>staffPermission('other_add'),
+  rules:{getWeeklyStatus,otherBenefitStatus:otherBenefitsModule.otherBenefitStatus,benefitRuleLabel:otherBenefitsModule.benefitRuleLabel},
+  // Lists already in memory catch up with the new game; otherwise they load when their page opens.
+  onRecorded:tables=>{if(initialSharedDataReady)void loadData(false,{background:true,tables});}},
  reminderAllowed:()=>staffPermission('reminders_view'),loadReminderTemplates:loadSharedReminderTemplates,loadReminderStatus:loadSharedReminderStatus,reminderNameMemory,
  reminderContacts:()=>privateBalanceAllowed()&&state.privateLoaded?{clients:state.privateClients,coaches:state.privateCoaches}:{},
  openBookingInCourts:async(id,sport,day)=>{
