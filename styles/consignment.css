@@ -122,6 +122,8 @@ html[data-theme] #modal-root .pos-product-modal{width:min(100%,680px)}
 .pos-total-big span{font-size:22px;font-weight:750}
 .pos-pay{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .pos-pay-btn{min-height:48px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit;font-weight:750}
+/* Family debt fills the rest of the second row, so its key hint fits beside the name. */
+.pos-pay-btn[data-kind="family"]{grid-column:span 2}
 .pos-pay-btn.active{background:var(--green);border-color:var(--green);color:#fff}
 .pos-pay-details{margin-top:10px;display:grid;gap:8px}
 .pos-pay-details .form-field{display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
@@ -138,7 +140,14 @@ html[data-theme] #modal-root .pos-product-modal{width:min(100%,680px)}
 .pos-receipt{max-width:560px;margin:14px auto 0;text-align:center;display:grid;gap:10px;justify-items:center}
 .pos-receipt-badge{display:inline-block;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--green) 16%,transparent);font-weight:800}
 .pos-receipt .pos-total-big{justify-content:center}
-.pos-next{min-height:56px;min-width:240px;font-size:18px}
+.pos-next{min-height:56px;min-width:240px;font-size:18px;position:relative;overflow:hidden}
+.pos-next-timer{position:absolute;left:0;bottom:0;width:100%;height:4px;background:currentColor;opacity:.7;transform-origin:left;animation:pos-next-timer 2s linear both}
+@keyframes pos-next-timer{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.pos-next-timer{display:none}}
+.pos-change-note{margin-right:auto;align-self:center}
+/* Payment key hints: only on devices with a mouse, so phones stay clean. */
+.pos-key{display:none;margin-left:6px;padding:2px 5px;border:1px solid currentColor;border-radius:5px;font:inherit;font-size:11px;line-height:1.1;opacity:.75}
+@media (hover:hover) and (pointer:fine){.pos-key{display:inline-block}}
 @media(max-width:900px){
  .pos-layout{grid-template-columns:1fr}
  .pos-basket{position:static}
@@ -176,7 +185,7 @@ html[data-theme="dark"] .pos-short,html[data-theme="dark"] .pos-line-missing{col
 .pos-badge-void{background:color-mix(in srgb,var(--red,#c0392b) 16%,transparent)}
 .pos-view .pos-void-form{display:flex;flex-wrap:wrap;gap:8px}
 .pos-view .pos-void-form .form-input{flex:1 1 220px}
-@media (max-width:640px){.pos-nav{justify-content:stretch}.pos-nav .btn{flex:1 1 auto}.pos-view-lines li{grid-template-columns:1fr auto}.pos-view-lines li small{display:none}}
+@media (max-width:640px){.pos-change-note{flex:1 1 100%}.pos-nav{justify-content:stretch}.pos-nav .btn{flex:1 1 auto}.pos-view-lines li{grid-template-columns:1fr auto}.pos-view-lines li small{display:none}}
 /* Sell tab: price option (Regular / Club A / Pro Swim / Staff) */
 .pos-price{display:grid;gap:6px;margin:4px 0 8px}
 .pos-price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
@@ -415,3 +424,17 @@ html[data-theme="dark"] :is(.pos-cat.active,.pos-tile-qty){color:#0d2018!importa
 .pos-refund-older{margin-top:12px;display:grid;gap:8px}
 .pos-refund-older h4{margin:0;font-size:14px}
 @media(max-width:520px){.pos-refund-foot{grid-template-columns:1fr 1fr}.pos-refund-foot .pos-total-big{grid-column:1/-1}}
+
+/* Sell tab full screen: only the checkout stays; the menu, date bar and page tabs are hidden.
+   Leaving the Sell tab brings them back at once. */
+html.po-sell-full .app-layout:has([data-ledger-view="sell"]:not([hidden])) :is(.topbar,.po-mobile-dock,.sidebar),
+html.po-sell-full .workspace :has(>[data-ledger-view="sell"]:not([hidden]))>:not([data-ledger-view="sell"]),
+html.po-sell-full .workspace:has(>[data-ledger-view="sell"]:not([hidden]))>:not([data-ledger-view="sell"]){display:none!important}
+html.po-sell-full .app-layout:has([data-ledger-view="sell"]:not([hidden])) :is(.main,.workspace){margin-top:0;padding-top:8px;padding-bottom:12px;max-width:none}
+html.po-sell-full .pos-layout{margin-top:0}
+html.po-sell-full .pos-checkout{bottom:0}
+html.po-sell-full .pos-mini{bottom:8px}
+@media(min-width:901px){
+ html.po-sell-full .pos-layout>.pos-basket{top:12px;max-height:max(200px,calc(100dvh - var(--pos-basket-top,72px) - 16px))}
+ html.po-sell-full .pos-checkout{bottom:-16px}
+}
