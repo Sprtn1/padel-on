@@ -301,6 +301,31 @@ const loadSharedReminderStatus=async row=>{
  const rows=await api.listAll('manual_whatsapp_reminder_confirmations','reservation_id=eq.'+encodeURIComponent(row.id),{select:'booking_revision,confirmed_at,confirmed_business_date,confirmed_start_time,confirmed_sport,confirmed_customer_name',cache:false});
  return rows[0]||null;
 };
+// The basket must always show what will be charged, so the Sell tab is drawn even while a
+// background refresh runs (skipping it hid new items, and could hold up the next customer).
+function drawSell(){
+ if(state.tab!=='cafeteria-finances'||!api.getSession()?.access_token)return false;
+ if(!autoRefreshRunning){render();return true;}
+ const field=document.activeElement,id=field?.id,caret=field?.selectionStart??null;
+ autoRefreshRunning=false;
+ try{render();}finally{autoRefreshRunning=true;}
+ if(id?.startsWith('pos-')&&document.activeElement?.id!==id)focusPosField(id,caret);
+ return true;
+}
+// Full screen for the Sell tab (Jad, 2026-12-30): fills the screen and hides everything except
+// selling (styles/consignment.css). iPhones have no browser full screen; the page still clears.
+let sellFullscreen=false;
+function setSellFullscreen(on){
+ sellFullscreen=on;
+ const root=document.documentElement;
+ root.classList.toggle('po-sell-full',on);
+ if(on&&!document.fullscreenElement)Promise.resolve(root.requestFullscreen?.()).catch(()=>{});
+ else if(!on&&document.fullscreenElement)Promise.resolve(document.exitFullscreen()).catch(()=>{});
+ if(drawSell())window.scrollTo({top:0,behavior:'instant'});
+ schedulePosBasketFit();
+}
+// Esc leaves the browser's full screen: bring the rest of the page back too.
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&sellFullscreen)setSellFullscreen(false);});
 // Sell tab (barcode checkout) inside Cafeteria Finances; its code loads only when used.
 const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/cafeteria-pos.js?v=${assetVersion}`),m=>m.createCafeteriaPos({
  api,toast,owner:()=>api.getSession()?.user?.id,
@@ -308,13 +333,18 @@ const cafeteriaPos=lazyWorkspace('cafeteria-finances','Sell',()=>import(`./lib/c
  canDebt:()=>staffPermission('debts_view')&&staffPermission('debts_add'),
  canView:()=>staffPermission('cafeteria-finances_view'),
  canVoid:()=>staffPermission('cafeteria-finances_delete'),
- rerender:()=>{if(state.tab==='cafeteria-finances'&&api.getSession()?.access_token&&!autoRefreshRunning)render()},
+ rerender:()=>drawSell(),fullscreen:()=>sellFullscreen,
  // Drawn shortly after typing in a search box pauses: keep the cursor where it was.
  redrawTyping:()=>{
-  if(state.tab!=='cafeteria-finances'||!api.getSession()?.access_token||autoRefreshRunning)return;
   const field=document.activeElement,id=field?.id,caret=field?.selectionStart??null;
-  render();
+  if(!drawSell())return;
   if(['pos-scan','pos-quick-filter'].includes(id))focusPosField(id,caret);
+ },
+ // The next customer starts by itself after a sale: redraw only while the invoice is on screen.
+ onNextCustomer:()=>{
+  if(!document.querySelector('.pos-next'))return;
+  drawSell();
+  if(!state.modal&&!state.globalSearchOpen&&cafeteriaPos.getState()?.scanner)focusPosField('pos-scan');
  }
 }));
 // Open tabs: save a pending change before the phone sleeps; on return, look for tabs
@@ -2245,7 +2275,7 @@ function schedulePosBasketFit(){
   posFitFrame=0;
   const basket=document.querySelector('.pos-layout>.pos-basket');
   if(!basket||innerWidth<=900)return;
-  const top=Math.max(100,Math.round(basket.getBoundingClientRect().top));
+  const top=Math.max(sellFullscreen?12:100,Math.round(basket.getBoundingClientRect().top));
   document.documentElement.style.setProperty('--pos-basket-top',top+'px');
  });
 }
@@ -3199,6 +3229,11 @@ async function handleAction(target,event){const act=target.dataset.action,id=tar
      try{const p=cafeteriaPos.scan(code);return p?{ok:true,text:'Added '+p.name}:{ok:false,text:'Pick "'+code+'" from the list.'};}
      catch(err){return {ok:false,text:err.message};}
     }});
+    return;
+   }
+   if(act==='pos-fullscreen'){
+    setSellFullscreen(!sellFullscreen);
+    if(cafeteriaPos.getState()?.scanner&&!document.querySelector('.pos-next'))focusPosField('pos-scan');
     return;
    }
    if(act==='pos-to-basket'){document.querySelector('.pos-layout>.pos-basket')?.scrollIntoView({block:'start',behavior:'instant'});return;}
@@ -4314,6 +4349,19 @@ document.addEventListener('change',e=>{
   render();return;
  }
 if(e.target.id==='debt-filter'){state.debtFilter=e.target.value;render()}if(e.target.id==='private-show-archived'){state.privateShowArchived=e.target.checked;render()}if(e.target.classList?.contains('quick-seat')||(e.target.name==='played_on'&&state.modal?.type==='quick-team'))updateQuickPreview();if(e.target.name==='played_on'&&state.modal?.type==='other-game')updateOtherGamePreview();if(e.target.id==='team-sort'){state.teamSort=e.target.value;render()}if(e.target.id==='team-filter'){state.teamFilter=e.target.value;render()}if(e.target.id==='team-category'){state.teamCategoryFilter=e.target.value;render()}});
+// Sell tab payment keys: F9 cash, F8 Whish, F7 family debt. One press saves the sale.
+const POS_PAYMENT_KEYS=Object.freeze({F9:'cash',F8:'whish',F7:'family'});
+document.addEventListener('keydown',e=>{
+ const kind=POS_PAYMENT_KEYS[e.key];
+ if(!kind||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||state.tab!=='cafeteria-finances'||!state.staff||state.modal||state.globalSearchOpen||mobileMenuOpen)return;
+ if(!document.querySelector('.pos-layout,.pos-next'))return;
+ e.preventDefault();
+ if(e.repeat)return;
+ // A quantity still being typed counts, as it does when Complete sale is clicked.
+ const qty=document.activeElement;
+ if(qty?.dataset?.posQty)cafeteriaPos.setQty(qty.dataset.posQty,qty.value);
+ void handleAction({dataset:{action:'pos-quick-pay',kind},closest:()=>null}).catch(err=>toast(err.message||'Could not save the sale.',true));
+});
 document.addEventListener('keydown',e=>{
  // A barcode scanner types the code and presses Enter: add the barcode instead of saving the form.
  // Scanner Enter on the Sell tab adds the item and keeps the box ready for the next one.
