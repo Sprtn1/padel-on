@@ -250,3 +250,6 @@
 .cafe-scheduler-dialog>.cafe-scheduler-dialog-head{top:-24px}
 /* Paid boxes stay on one line on phones. */
 .cafe-new-marks.cafe-scheduler-player-marks>.cafe-marks{display:flex;flex-wrap:nowrap}
+/* One tap marks every player as paid. */
+.cafe-new-marks.cafe-scheduler-player-marks{align-items:center}
+.cafe-scheduler-player-marks>.cafe-mark-all{margin-left:auto;min-height:40px;padding:8px 12px;border-radius:10px;font-size:12px;white-space:nowrap}

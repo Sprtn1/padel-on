@@ -33,6 +33,11 @@
 .cafe-scheduler .cafe-timeboard-booking .ck-booking-badge{font-size:8px;line-height:1.1;font-weight:800;letter-spacing:.12px;padding:3px 4px;border-radius:4px;background:rgba(50,98,147,.12);white-space:nowrap;max-width:60%;overflow:hidden;text-overflow:ellipsis;flex:none}
 .cafe-scheduler .cafe-timeboard-booking>strong{font-size:11px;line-height:1.16;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
 .cafe-scheduler .cafe-timeboard-booking>.ck-booking-bottom{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9px;font-weight:700;line-height:1.15;min-width:0;opacity:1;white-space:nowrap;overflow:hidden;color:inherit}
+/* Court + rackets + balls: always readable; the breakdown beside it shortens first. */
+.cafe-scheduler .cafe-timeboard-booking .ck-booking-total{flex:none;font-size:11px;font-weight:800;color:inherit}
+.cafe-scheduler .cafe-timeboard-booking .ck-booking-total+.ck-booking-price{flex:1 1 auto;min-width:0}
+.cafe-scheduler .cafe-timeboard-booking .ck-booking-total~.ck-booking-payment{flex:none}
+.cafe-scheduler .cafe-timeboard-booking>.ck-booking-bottom:has(>.ck-booking-total){align-items:baseline}
 .cafe-scheduler .cafe-timeboard-booking .ck-booking-price{overflow:hidden;text-overflow:ellipsis}
 .cafe-scheduler .cafe-timeboard-booking .ck-booking-payment{font-weight:650;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 .cafe-scheduler .cafe-timeboard-booking.ck-short-event{gap:1px;padding-top:3px;padding-bottom:2px}
