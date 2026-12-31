@@ -28,6 +28,7 @@ create trigger court_split_reservation_cancel_guard before update on public.pade
 \ir ../supabase/migrations/20261130175925_matchpoint_immediate_saved_import.sql
 create trigger matchpoint_booking_ownership_guard before insert or update on public.padel_court_reservations for each row execute function public.guard_matchpoint_booking_ownership();
 \ir ../supabase/migrations/20261229140000_matchpoint_swapped_bookings.sql
+\ir ../supabase/migrations/20261231160000_matchpoint_follow_linked_bookings.sql
 grant usage on schema public to service_role; grant all on all tables in schema public to service_role;
 insert into public.matchpoint_sync_status(id,last_run_at) values(1,now());
 
@@ -99,21 +100,21 @@ do $$ declare a uuid:=pg_temp.mp('1','C1','10:00',pg_temp.snap('C1','12:00','Cli
  perform pg_temp.want((select last_booking_conflicts='[]' from public.matchpoint_sync_status),'issue cleared');
 end$$; rollback;
 
-begin; -- 6. Nothing half-moves: a double booking in MatchPoint, training or a kept-local booking leaves everything in place.
+begin; -- 6. Nothing half-moves: a double booking in MatchPoint, a block or a kept-local booking leaves everything in place.
 do $$ declare a uuid:=pg_temp.mp('1','C1','10:00',pg_temp.snap('C1','12:00','Client 1')); b uuid:=pg_temp.mp('2','C1','12:00',pg_temp.snap('C1','12:00','Client 2'),null); r jsonb; begin
  perform set_config('test.uid','00000000-0000-0000-0000-000000000001',true);
  r:=public.matchpoint_resolve_all_remote(pg_temp.issues(a));
  perform pg_temp.want(r->>'resolved'='0' and r#>>'{skipped,0,reason}' like '%double booked%' and pg_temp.at(a)='C1 10:00 confirmed' and pg_temp.at(b)='C1 12:00 confirmed','double booking refused: '||r::text);
  set local role service_role; update public.padel_court_reservations set external_remote_snapshot=pg_temp.snap('C1','10:00','Client 2') where id=b; reset role;
  perform set_config('app.matchpoint_local_edit','yes',true);
- update public.padel_court_reservations set private_client_id=gen_random_uuid(),external_local_override=true where id=b;
+ update public.padel_court_reservations set booking_type='block',external_local_override=true where id=b;
  r:=public.matchpoint_resolve_all_remote(pg_temp.issues(a));
- perform pg_temp.want(r->>'resolved'='0' and r#>>'{skipped,0,reason}' like '%training%' and pg_temp.at(a)='C1 10:00 confirmed','training kept: '||r::text);
+ perform pg_temp.want(r->>'resolved'='0' and r#>>'{skipped,0,reason}' like '%blocked or kept local%' and pg_temp.at(a)='C1 10:00 confirmed','block kept: '||r::text);
  begin insert into public.padel_court_reservations(business_date,court_number,booking_start_time,booking_end_time,duration_minutes,customer_name) values('2030-01-10','C1','10:30','11:30',60,'Overlap'); raise exception 'overlap allowed';
  exception when exclusion_violation then null; end;
 end$$; rollback;
 
-begin; -- 7. The automatic sync swaps in one request, never touches local edits and never leaves an overlap.
+begin; -- 7. The automatic sync swaps in one request, never touches a stale row and never leaves an overlap.
 do $$ declare a uuid:=pg_temp.mp('1','C2','14:30',pg_temp.snap('C2','14:30','Client 1'),null); b uuid:=pg_temp.mp('2','C2','13:30',pg_temp.snap('C2','13:30','Client 2'),null); m jsonb; begin
  perform set_config('test.uid','',true);
  m:=jsonb_build_array(
@@ -129,9 +130,52 @@ do $$ declare a uuid:=pg_temp.mp('1','C2','14:30',pg_temp.snap('C2','14:30','Cli
  perform set_config('test.uid','00000000-0000-0000-0000-000000000002',true);perform set_config('app.matchpoint_local_edit','yes',true);
  update public.padel_court_reservations set external_local_override=true where id=a;
  set local role service_role;
- begin perform public.matchpoint_apply_group_move(jsonb_set(jsonb_set(m,'{0,revision}','2'),'{1,revision}','2')); raise exception 'local edit overwritten';
+ begin perform public.matchpoint_apply_group_move(jsonb_set(m,'{0,revision}','2')); raise exception 'stale row overwritten';
  exception when raise_exception then if sqlerrm not like 'Reservation changed%' then raise; end if; end;
  reset role;
+end$$; rollback;
+begin; -- 8. A session linked to a private client is extended in MatchPoint: the sync moves it and keeps everything staff set.
+do $$ declare a uuid:=pg_temp.mp('1','C1','10:00',pg_temp.snap('C1','10:00','Client 1'),null); c uuid:=gen_random_uuid(); e uuid:=gen_random_uuid(); m jsonb; begin
+ perform set_config('app.matchpoint_local_edit','yes',true);
+ update public.padel_court_reservations set private_client_id=c,private_session_fee_cents=5000,private_session_entry_id=e,customer_name='Trainee',external_local_override=true,notes='Bring rackets' where id=a;
+ perform set_config('test.uid','',true); perform set_config('app.matchpoint_local_edit','',true);
+ m:=jsonb_build_array(jsonb_build_object('id',a,'revision',1,'changes',jsonb_build_object('customer_name','Client 1','booking_end_time','11:30','duration_minutes',90,'external_remote_snapshot',pg_temp.snap('C1','10:00','Client 1')||'{"booking_end_time":"11:30","duration_minutes":90}')));
+ set local role service_role;
+ begin update public.padel_court_reservations set duration_minutes=90 where id=a; raise exception 'direct write allowed';
+ exception when raise_exception then if sqlerrm not like '%locally edited%' then raise; end if; end;
+ begin perform public.matchpoint_apply_group_move(jsonb_set(m,'{0,changes,business_date}','"2030-01-11"')); raise exception 'training changed day';
+ exception when raise_exception then if sqlerrm not like '%another day%' then raise; end if; end;
+ perform public.matchpoint_apply_group_move(m);
+ begin update public.padel_court_reservations set duration_minutes=60 where id=a; raise exception 'exception leaked';
+ exception when raise_exception then if sqlerrm not like '%locally edited%' then raise; end if; end;
+ reset role;
+ perform pg_temp.want((select duration_minutes=90 and booking_end_time='11:30' and customer_name='Trainee' and private_client_id=c and private_session_entry_id=e
+  and private_session_fee_cents=5000 and notes='Bring rackets' and external_local_override from public.padel_court_reservations where id=a),'extended, staff details kept');
+end$$; rollback;
+
+begin; -- 9. MatchPoint replaced a paid booking by a longer one with a new number: the reservation and payment stay, only the sync may do it.
+do $$ declare a uuid:=pg_temp.mp('1','C1','10:00',pg_temp.snap('C1','10:00','Client 1'),null); l uuid:=pg_temp.local_booking('C2','10:00'); m jsonb; begin
+ insert into public.court_payment_splits(source_kind,source_id,payment_date,cash_cents,whish_cents) values('reservation',a,'2030-01-10',3000,0);
+ m:=jsonb_build_array(jsonb_build_object('id',a,'revision',1,'changes',jsonb_build_object('external_id','2','external_status','ACTIVE','booking_start_time','09:30','duration_minutes',90,'external_remote_snapshot',pg_temp.snap('C1','09:30','Client 1'))),
+  jsonb_build_object('id',l,'revision',1,'changes',jsonb_build_object('external_source','matchpoint','external_kind','bookings','external_id','3','external_status','ACTIVE')));
+ perform set_config('test.uid','',true); set local role service_role;
+ begin update public.padel_court_reservations set external_id='2' where id=a; raise exception 'direct relink allowed';
+ exception when raise_exception then if sqlerrm not like '%immutable%' then raise; end if; end;
+ perform public.matchpoint_apply_group_move(m); reset role;
+ perform pg_temp.want((select external_id='2' and duration_minutes=90 and booking_start_time='09:30' from public.padel_court_reservations where id=a),'relinked');
+ perform pg_temp.want((select external_id='3' and not external_local_override from public.padel_court_reservations where id=l),'local reservation linked');
+ perform pg_temp.want((select source_id=a and voided_at is null and cash_cents=3000 from public.court_payment_splits),'payment stays');
+ perform pg_temp.want((select count(*)=2 from public.audit_logs where action='MATCHPOINT_RELINK'),'logged');
+end$$; rollback;
+
+begin; -- 10. "Use MatchPoint" moves training, even completed, within the day and keeps the client; another day or a cancellation is refused.
+do $$ declare a uuid:=pg_temp.mp('1','C1','10:00',pg_temp.snap('C2','12:00','Client 1')); d uuid:=pg_temp.mp('2','C3','10:00',pg_temp.snap('C3','10:00','Client 2','2030-01-11'),'moved'); x uuid:=pg_temp.mp('3','C3','15:00',pg_temp.snap('C3','15:00','Client 3'),'gone','CANCELED'); r jsonb; begin
+ perform set_config('app.matchpoint_local_edit','yes',true);
+ update public.padel_court_reservations set private_client_id=gen_random_uuid(),private_session_fee_cents=5000,private_session_entry_id=gen_random_uuid(),customer_name='Trainee',external_local_override=true;
+ r:=public.matchpoint_resolve_all_remote(pg_temp.issues(a,d,x));
+ perform pg_temp.want(r->>'resolved'='1' and jsonb_array_length(r->'skipped')=2,'only the same-day move: '||r::text);
+ perform pg_temp.want((select court_number='C2' and booking_start_time='12:00' and private_client_id is not null and private_session_fee_cents=5000 and customer_name='Trainee' and external_local_override and external_alert is null from public.padel_court_reservations where id=a),'client kept');
+ perform pg_temp.want(pg_temp.at(x)='C3 15:00 confirmed','completed training not cancelled');
 end$$; rollback;
 do $$ begin if has_function_privilege('authenticated','public.matchpoint_apply_group_move(jsonb)','execute') or has_function_privilege('anon','public.matchpoint_resolve_all_remote(jsonb)','execute') then raise exception 'grants too wide'; end if; end$$;
 \echo matchpoint swaps ok

@@ -47,13 +47,16 @@ export function matchpointReviewAcknowledged(existing,metadata){
  return !!ack&&ack.status===metadata.external_status&&
    JSON.stringify(Object.entries(ack.snapshot||{}).sort())===JSON.stringify(Object.entries(metadata.external_remote_snapshot||{}).sort());
 }
+// Racket and ball sales are recorded on the booking's day and voided if it is cancelled.
+const hasSales=row=>Number(row.racket_rental_quantity)>0||Number(row.ball_can_quantity)>0;
 export function matchpointNeedsManualCancellation(row,hasMoney=false){
  return !!(hasMoney||row.external_local_override||row.booking_type==='block'||
   row.private_client_id||row.private_session_entry_id||row.private_coach_id||
+  hasSales(row)||
   (row.checkmarks||[]).some(Boolean)||String(row.notes||'').trim());
 }
 export function matchpointPaidMoveNeedsReview(row,item,hasMoney=false){
- if(!hasMoney&&!(row.checkmarks||[]).some(Boolean))return false;
+ if(!hasMoney&&!hasSales(row)&&!(row.checkmarks||[]).some(Boolean))return false;
  return row.business_date!==item.business_date||(row.sport||'padel')!==(item.sport||'padel');
 }
 // MatchPoint queries calendar dates, while local business dates use a 1 AM rollover.
@@ -86,6 +89,50 @@ const SESSION_FIELDS=['external_private_session','external_coach_name'];
 export function matchpointContactPatch(item){
  return Object.fromEntries(['external_phone',...SESSION_FIELDS].filter(k=>Object.hasOwn(item,k)).map(k=>[k,item[k]]));
 }
+const SLOT_FIELDS=['business_date','sport','court_number','booking_start_time','booking_end_time','duration_minutes'];
+const slotDiffers=(a,b)=>SLOT_FIELDS.some(key=>String(a[key]??'')!==String(b[key]??''));
+const pickSlot=item=>Object.fromEntries(SLOT_FIELDS.map(key=>[key,item[key]]));
+const BLOCKED_ALERT='MatchPoint changed the booking, but its new time overlaps another Padel On reservation.';
+const NAME_ALERT='MatchPoint now has a different client name on this booking. Padel On kept the name set by staff; check who is playing.';
+// Staff edits such as a private client, a name or notes do not decide the time.
+// While staff left the slot itself alone, it keeps following MatchPoint (for
+// example a session extended by 30 minutes). Returns null when staff moved it.
+export function matchpointFollowChanges(row,item,hasMoney=false){
+ if(item.status!=='confirmed'||row.status==='cancelled'||row.booking_type==='block')return null;
+ const local=matchpointBookingSnapshot(row),remote=matchpointBookingSnapshot(item),seen=row.external_remote_snapshot||local;
+ // A move that was only waiting for its court still follows, unless staff edited it since.
+ const waiting=row.external_alert===BLOCKED_ALERT&&!(Date.parse(row.external_local_edited_at||'')>Date.parse(row.external_seen_at||''));
+ if(slotDiffers(local,seen)&&!waiting)return null;
+ if((local.business_date!==remote.business_date||local.sport!==remote.sport)&&
+  (hasMoney||row.private_client_id||hasSales(row)||(row.checkmarks||[]).some(Boolean)))return null;
+ const ownName=!!row.private_client_id||local.customer_name!==seen.customer_name;
+ const changes={...(slotDiffers(local,remote)?pickSlot(item):{}),
+  ...(!ownName&&local.customer_name!==remote.customer_name?{customer_name:item.customer_name}:{})};
+ if(!Object.keys(changes).length)return null;
+ const newName=remote.customer_name!==local.customer_name&&(remote.customer_name!==seen.customer_name||row.external_alert===NAME_ALERT);
+ return {...changes,external_alert:ownName&&newName?NAME_ALERT:null};
+}
+const plainName=value=>String(value??'').trim().replace(/\s+/g,' ').toLowerCase();
+const digits=value=>String(value??'').replace(/\D/g,'');
+function sameClient(row,item){
+ const name=plainName(item.customer_name);
+ if(name.length>2&&!name.startsWith('matchpoint ')&&[row.customer_name,row.external_remote_snapshot?.customer_name].some(x=>plainName(x)===name))return true;
+ return digits(item.external_phone).length>=8&&digits(item.external_phone)===digits(row.external_phone);
+}
+// MatchPoint often changes a booking by cancelling it and creating another one,
+// and staff sometimes write a reservation here before entering it there. Pair the
+// new booking with the reservation it stands for: same client, day and sport,
+// overlapping times, and no second candidate on either side.
+export function matchpointReplacements(rows,items,{gone,keep}){
+ const pairs=[];
+ for(const item of items)for(const row of rows){
+  if(item.status!=='confirmed'||row.status==='cancelled'||(row.booking_type||'reservation')!=='reservation')continue;
+  const local=!row.external_source;
+  if(!local&&!(gone(row)&&keep(row)))continue;
+  if(overlapsCourtSlot(local?row:{...row,court_number:item.court_number},item)&&sameClient(row,item))pairs.push([item,row]);
+ }
+ return pairs.filter(([item,row])=>pairs.filter(p=>p[0]===item||p[1]===row).length===1);
+}
 export function matchpointProtectedPatch(existing,item,now){
  const snapshot=matchpointBookingSnapshot(item);
  const previouslySeen=existing.external_remote_snapshot||matchpointBookingSnapshot(existing);
@@ -94,9 +141,11 @@ export function matchpointProtectedPatch(existing,item,now){
  const localCancelled=existing.status==='cancelled'&&item.status!=='cancelled';
  // Staff may already have corrected the booking by hand; matching MatchPoint again settles the old alert.
  const matchesRemote=!matchpointRemoteChanged(matchpointBookingSnapshot(existing),snapshot);
- const existingAlert=existing.external_status==='MISSING'||matchesRemote?'':String(existing.external_alert||'');
+ const sameSlot=!slotDiffers(matchpointBookingSnapshot(existing),snapshot)&&existing.status===item.status;
+ const existingAlert=existing.external_status==='MISSING'||matchesRemote||(sameSlot&&existing.external_alert!==NAME_ALERT)?'':String(existing.external_alert||'');
  let alert=existingAlert;
- if(remoteChanged&&!matchesRemote)alert='MatchPoint changed this booking after a local edit. Padel On kept your settings; review both schedules.';
+ if(remoteChanged&&sameSlot&&!matchesRemote&&previouslySeen.customer_name!==snapshot.customer_name)alert=NAME_ALERT;
+ if(remoteChanged&&!sameSlot)alert='MatchPoint changed this booking after a local edit. Padel On kept your settings; review both schedules.';
  if(providerCancelled)alert=existing.status==='cancelled'?'':'MatchPoint cancelled this booking. Local Padel On changes were retained; review it before collecting payments.';
  if(localCancelled)alert='Cancelled locally in Padel On, but still active in MatchPoint. Cancel it there too if needed.';
  return {
@@ -215,7 +264,10 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  const completeBookings=Array.isArray(fetched.bookings)&&
   fetched.bookings.length===bookingRows.length&&seenBookings.size===bookingRows.length;
  const unique=pickNonDuplicate(items);
- if(unique.length<items.length)warnings.push('Overlapping source court bookings skipped: '+(items.length-unique.length));
+ if(unique.length<items.length){
+  const skipped=items.filter(x=>!unique.includes(x));
+  warnings.push('MatchPoint has overlapping bookings on one court; check these there: '+skipped.slice(0,5).map(x=>x.external_id+' ('+x.court_number+' '+x.business_date+' '+x.booking_start_time+')').join(', '));
+ }
  const existing=await readAll('padel_court_reservations',{and:'(business_date.gte.'+previousDate(from)+',business_date.lte.'+to+')'});
  // Only the reservation ID is needed for cancellation protection. Never transfer the payment amounts or names.
  const splitRows=await readAll('court_payment_splits',{source_kind:'eq.reservation',voided_at:'is.null'},'source_id');
@@ -270,11 +322,20 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    writeFailures++;conflicts++;
   }
  };
+ // A booking gone from MatchPoint whose client has a new booking there is the same
+ // reservation: keep it, with its payments and training, under the new number.
+ const cancelledKeys=new Set(unique.filter(x=>x.status==='cancelled').map(keyOf));
+ const replaced=new Map(matchpointReplacements(existing,unique.filter(x=>x.external_kind==='bookings'&&!byId.has(keyOf(x))),{
+  gone:row=>cancelledKeys.has(keyOf(row))||(completeBookings&&row.external_kind==='bookings'&&!seenBookings.has(String(row.external_id))&&matchpointCanCheckMissing(row,from,to,now)),
+  keep:row=>!!row.matchmaker_id||matchpointNeedsManualCancellation(row,withMoney.has(row.id))
+ }).map(([item,row])=>[keyOf(item),row]));
+ const replacedIds=new Set([...replaced.values()].map(row=>row.id));
+ const isOverlap=e=>/23P01/.test(String(e?.message||''));
  if(completeBookings){
   // Reconcile omissions before adding new bookings, but require two successful
   // observations. Never infer absence for out-of-range, old or started sessions.
   for(const old of byId.values()){
-   if(old.external_kind!=='bookings'||seenBookings.has(String(old.external_id))||
+   if(replacedIds.has(old.id)||old.external_kind!=='bookings'||seenBookings.has(String(old.external_id))||
       !matchpointCanCheckMissing(old,from,to,now))continue;
    const missing=Math.min(2,Number(old.external_missing_count||0)+1);
    const metadata={external_status:'MISSING',external_missing_count:missing,
@@ -288,8 +349,23 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  }else if(fetched.bookings)warnings.push('Missing booking detection skipped: booking data was not fully valid.');
  // Explicit cancellations are applied first to release eligible court slots, then
  // changes to known bookings, and new bookings last, once moved bookings left.
- const order=item=>item.status==='cancelled'?0:byId.has(keyOf(item))?1:2;
+ const order=item=>item.status==='cancelled'?0:byId.has(keyOf(item))||replaced.has(keyOf(item))?1:2;
  let waiting=[];
+ const reportBlocked=(item,occupant)=>{
+  blockingConflicts.push({external_id:item.external_id,external_kind:item.external_kind,external_status:item.external_status,remote_snapshot:matchpointBookingSnapshot(item),business_date:item.business_date,sport:item.sport,court_number:item.court_number,booking_start_time:item.booking_start_time,booking_end_time:item.booking_end_time,blocking_id:occupant.id,blocking_date:occupant.business_date,blocking_sport:occupant.sport,blocking_court:occupant.court_number,blocking_start:occupant.booking_start_time,blocking_end:occupant.booking_end_time});
+  warnings.push('New MatchPoint booking '+item.external_id+' overlaps local court '+uniqueCourtSlot(item)+'; open Sync Issues to review.');
+  ignored++;conflicts++;
+ };
+ // Linked bookings (staff edits kept, or a new MatchPoint number) need the guarded database move.
+ const applyMoves=async moves=>{
+  if(moves.length===1&&!moves[0].linked)await writeExisting(moves[0].old,moves[0].changes);
+  else{
+   await api('POST','rpc/matchpoint_apply_group_move',{},{p_moves:moves.map(m=>({id:m.old.id,revision:Number(m.old.revision||1),changes:m.changes}))});
+   for(const m of moves)replaceOccupancy(m.old,m.changes);
+  }
+  updated+=moves.length;
+ };
+ const blocked=[];
  // Bookings can wait for each other's slots: retry while slots keep opening,
  // then move complete swaps together. Whatever is left really is blocked.
  const settleWaiting=async()=>{
@@ -298,20 +374,24 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
    for(const move of [...waiting]){
     if(findConflict(move.item,move.old.id))continue;
     waiting=waiting.filter(x=>x!==move);progress=true;
-    try{await writeExisting(move.old,move.changes);updated++;}
-    catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(move.item));writeFailures++;conflicts++;}
+    try{await applyMoves([move]);}
+    catch(e){if(isOverlap(e)){blocked.push(move);continue;}logger.warn('MatchPoint booking update skipped '+keyOf(move.item));writeFailures++;conflicts++;}
    }
    if(progress)continue;
    const group=matchpointRotations(waiting,occupancy);
    if(group.length<2)break;
    try{
-    await api('POST','rpc/matchpoint_apply_group_move',{},{p_moves:group.map(m=>({id:m.old.id,revision:Number(m.old.revision||1),changes:m.changes}))});
-    for(const m of group)replaceOccupancy(m.old,m.changes);
-    updated+=group.length;waiting=waiting.filter(x=>!group.includes(x));progress=true;
+    await applyMoves(group);
+    waiting=waiting.filter(x=>!group.includes(x));progress=true;
    }catch(e){logger.warn('MatchPoint swapped bookings need review');break;}
   }
-  for(const {old,metadata,item} of waiting){
-   try{await review(old,metadata,'MatchPoint changed the booking, but its new time overlaps another Padel On reservation.');}
+  for(const {old,metadata,item,gone} of [...blocked,...waiting]){
+   try{
+    if(gone!==undefined){
+     reportBlocked(item,findConflict(item,old.id)||old);
+     if(gone)await review(old,gone,'Cancelled in MatchPoint. Review local booking changes, training or payments before cancellation.');
+    }else await review(old,metadata,BLOCKED_ALERT);
+   }
    catch(e){logger.warn('MatchPoint booking update skipped '+keyOf(item));writeFailures++;conflicts++;}
   }
   waiting=[];
@@ -320,7 +400,7 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
  for(const item of [...unique].sort((a,b)=>order(a)-order(b))){
   if(!settled&&order(item)===2){settled=true;await settleWaiting();}
   const old=byId.get(keyOf(item));
-  if(!old&&item.status==='cancelled')continue;
+  if(item.status==='cancelled'&&(!old||replacedIds.has(old.id)))continue;
   const delta={...item,external_remote_snapshot:matchpointBookingSnapshot(item),external_seen_at:now.toISOString(),external_missing_count:0,external_review_ack:null};
   const metadata={...matchpointContactPatch(item),external_status:item.external_status,external_remote_snapshot:delta.external_remote_snapshot,
    external_seen_at:delta.external_seen_at,external_missing_count:0};
@@ -329,7 +409,20 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
     await cancelOrReview(old,metadata,{reason:'Cancelled in MatchPoint. Review local booking changes, training or payments before cancellation.'});
     continue;
    }
+   const twin=replaced.get(keyOf(item));
+   if(twin){
+    const seen=twin.external_remote_snapshot;
+    const ownName=!!twin.private_client_id||(!!seen&&twin.customer_name!==seen.customer_name);
+    waiting.push({old:twin,item,linked:true,
+     // If it cannot move, a reservation cancelled in MatchPoint still needs its own review.
+     gone:cancelledKeys.has(keyOf(twin))?{external_status:'CANCELED',external_missing_count:0}:null,
+     changes:{...metadata,external_source:'matchpoint',external_kind:item.external_kind,external_id:item.external_id,
+      ...pickSlot(item),...(ownName?{}:{customer_name:item.customer_name}),external_alert:null}});
+    continue;
+   }
    if(old?.external_local_override===true){
+    const follow=matchpointFollowChanges(old,item,withMoney.has(old.id));
+    if(follow){waiting.push({old,item,metadata,linked:true,changes:{...metadata,...follow}});continue;}
     const {providerChangeDetected,...patch}=matchpointProtectedPatch(old,item,now);
     await writeExisting(old,patch,{metadata:true});
     if(providerChangeDetected)conflicts++;
@@ -355,13 +448,13 @@ export async function runMatchPointSync({env=process.env,fetcher=fetch,now=new D
     }
     changes.external_seen_at=now.toISOString();
     if(findConflict(item,old.id)){waiting.push({old,item,metadata,changes});continue;}
-    await writeExisting(old,changes);updated++;
+    // The database may know of an occupied slot this run could not see: review it.
+    try{await writeExisting(old,changes);updated++;}
+    catch(e){if(!isOverlap(e))throw e;blocked.push({old,item,metadata});}
    }else{
     const occupant=findConflict(item,null);
     if(occupant){
-     blockingConflicts.push({external_id:item.external_id,external_kind:item.external_kind,external_status:item.external_status,remote_snapshot:matchpointBookingSnapshot(item),business_date:item.business_date,sport:item.sport,court_number:item.court_number,booking_start_time:item.booking_start_time,booking_end_time:item.booking_end_time,blocking_id:occupant.id,blocking_date:occupant.business_date,blocking_sport:occupant.sport,blocking_court:occupant.court_number,blocking_start:occupant.booking_start_time,blocking_end:occupant.booking_end_time});
-     warnings.push('New MatchPoint booking '+item.external_id+' overlaps local court '+uniqueCourtSlot(item)+'; open Sync Issues to review.');
-     ignored++;conflicts++;continue;
+     reportBlocked(item,occupant);continue;
     }
     const added=await api('POST','padel_court_reservations',{},[delta]);
     if(!added?.[0]?.id)throw Error('Missing inserted reservation ID');
