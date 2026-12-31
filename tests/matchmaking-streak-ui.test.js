@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as clubPeopleModule from '../lib/club-people.js';
-import {getMatchmakingFinance,getMatchmakingCurrentStreak} from '../lib/logic.js';
+import {getMatchmakingFinance,getMatchmakingCurrentStreak,getMatchmakingStreakLedger,roundCommission} from '../lib/logic.js';
 
 const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const styles=readFileSync(new URL('../styles.css',import.meta.url),'utf8');
@@ -53,7 +53,7 @@ test('Rendered matchmaking commission cards and rows distinguish fixed rates fro
  const render=(person,rows)=>{
   const finance=getMatchmakingFinance(rows,'2026-11');
   const date='2026-11-29';
-  const names=['state','selectedMatchmaker','financials','personStreak','esc','heading','btn','icon','tag','commissionModeLabel','monthLabel','monthKey','today','summaryCard','amount','payableCommissionCard','commissionSettlementPanel','niceDay','clubPeopleModule','commissionSettlement'];
+  const names=['state','selectedMatchmaker','financials','personStreak','esc','heading','btn','icon','tag','commissionModeLabel','monthLabel','monthKey','today','summaryCard','amount','payableCommissionCard','commissionSettlementPanel','niceDay','clubPeopleModule','commissionSettlement','COMMISSION_ROUNDING_FROM'];
   const args=[{matchmakers:[person],staff:{role:'admin'},month:'2026-11'},()=>person,()=>finance,()=>getMatchmakingCurrentStreak(rows,date,person),String,()=>'',()=>'',()=>'',v=>v,p=>p.commission_mode==='fixed'?'Fixed '+p.commission_bps/100+'%':'Streak',String,d=>d.slice(0,7),()=>date,(label,value,detail)=>'<div class="card">'+label+' | '+value+' | '+detail+'</div>',c=>'$'+(c/100).toFixed(2),()=>'',()=>'',String,clubPeopleModule,()=>({carryOut:0})];
   return new Function(...names,app.slice(start,end)+'\nreturn financePage();')(...args);
  };
@@ -78,4 +78,26 @@ test('Record Payment starts on Paid, and an Unpaid settlement never looks like a
  const saved=status=>message({dataset:{save:'save-settlement'},elements:{status:{value:status}}});
  assert.equal(saved('paid'),'Settlement recorded');
  assert.equal(saved('unpaid'),'Saved as Unpaid. Nothing was subtracted.');
+});
+
+test('Monthly commission totals round to 50 cents from December 2026, without reopening settled months',()=>{
+ const start=app.indexOf('function commissionSettlement('),end=app.indexOf('function payableCommissionCard',start);
+ const person={id:'p'},game=(id,played_on,amount_cents)=>({id,matchmaker_id:'p',played_on,amount_cents,commission_mode:'fixed',commission_rate_bps:2000});
+ const settle=(ym,today,games,payments)=>new Function('state','selectedMatchmaker','LEGACY_MATCHMAKER_ID','personMatchmakingRows','getMatchmakingStreakLedger','monthKey','today','roundCommission',
+  app.slice(start,end)+';return commissionSettlement;')({settlements:payments.map(([month_key,amount_paid_cents])=>({matchmaker_id:'p',month_key,status:'paid',amount_paid_cents}))},
+  ()=>person,'legacy',()=>games,getMatchmakingStreakLedger,d=>d.slice(0,7),()=>today,roundCommission)(ym,person);
+ // $4.80 carried from November + $33.60 earned = $38.40, payable as $38.50.
+ const games=[game('n1','2026-11-02',38700),game('d1','2026-12-01',16800)],nov=[['2026-11-01',7260]];
+ const november=settle('2026-11','2026-12-31',games,nov);
+ assert.deepEqual([november.earned,november.paid,november.carryOut],[7740,7260,480]);
+ const december=settle('2026-12','2026-12-31',games,nov);
+ assert.deepEqual([december.carryIn,december.earned,december.totalDue,december.collectible,december.status],[500,3350,3850,3850,'Unpaid']);
+ assert.equal(settle('2026-12','2026-12-31',games,[...nov,['2026-12-01',3850]]).status,'Paid');
+ assert.equal(settle('2026-12','2026-12-31',games,[...nov,['2026-12-01',2000]]).carryOut,1850);
+ // The exact $46.80 was already paid before rounding: nothing is left owing.
+ const exact=settle('2026-12','2026-12-31',[game('h1','2026-12-06',23400)],[['2026-12-01',4680]]);
+ assert.deepEqual([exact.carryOut,exact.status],[0,'Paid']);
+ // The total is rounded, never each game: 8 x $4.80 is $38.40, not 8 x $5.00.
+ const eight=getMatchmakingFinance(Array.from({length:8},(_,i)=>game('g'+i,'2026-12-0'+(i+1),2400)),'2026-12');
+ assert.equal(eight.fee,3850);assert.equal(eight.rows[0].commission_cents,480);
 });
