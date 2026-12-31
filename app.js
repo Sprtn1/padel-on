@@ -2552,7 +2552,7 @@ function modalMarkup(){const m=state.modal;let title='',subtitle='',content='',d
    ${selectField('active','Player status',[['true','Active'],['false','Inactive']],p?.active===false?'false':'true')}
    ${formActions('Save Player')}</form>`;break;
  }
- case 'settlement':{const person=selectedMatchmaker();const balance=commissionSettlement(state.month,person),s=balance.settlement;if(!balance.closed&&state.month!==monthKey(today()))throw Error('Unpaid commissions have moved to the current month.');title='Monthly Settlement';subtitle=(person?person.name+' · ':'')+monthLabel(state.month);const suggested=(balance.closed?balance.paid:balance.totalDue)/100;content=`<form id="modal-form" data-save="save-settlement"><div class="notice">Carried in: ${amount(balance.carryIn)} · Earned this month: ${amount(balance.earned)} · Total: ${amount(balance.totalDue)}. Marking paid closes this month; any remaining commission moves to the next month.</div>${selectField('status','Payment status',[['unpaid','Unpaid'],['paid','Paid']],s?.status||'unpaid')}<div class="form-cols">${field('amount_paid','Amount paid (USD)',suggested.toFixed(2),'number','required min="0" step="0.01"')}${field('paid_on','Payment date',s?.paid_on||today(),'date')}</div>${textareaField('notes','Notes',s?.notes||'')}${formActions('Save Settlement')}</form>`;break;}
+ case 'settlement':{const person=selectedMatchmaker();const balance=commissionSettlement(state.month,person),s=balance.settlement;if(!balance.closed&&state.month!==monthKey(today()))throw Error('Unpaid commissions have moved to the current month.');title='Monthly Settlement';subtitle=(person?person.name+' · ':'')+monthLabel(state.month);const suggested=(balance.closed?balance.paid:balance.totalDue)/100;content=`<form id="modal-form" data-save="save-settlement"><div class="notice">Carried in: ${amount(balance.carryIn)} · Earned this month: ${amount(balance.earned)} · Total: ${amount(balance.totalDue)}. Marking paid closes this month; any remaining commission moves to the next month.</div>${selectField('status','Payment status',[['unpaid','Unpaid'],['paid','Paid']],'paid')}<div class="notice warn" id="settlement-unpaid-warning" role="status" hidden>${icon('alert')} <strong>Nothing will be subtracted.</strong> An Unpaid amount is saved, but the balance stays the same. Choose Paid to settle it.</div><div class="form-cols">${field('amount_paid','Amount paid (USD)',suggested.toFixed(2),'number','required min="0" step="0.01"')}${field('paid_on','Payment date',s?.paid_on||today(),'date')}</div>${textareaField('notes','Notes',s?.notes||'')}${formActions('Save Settlement')}</form>`;break;}
  case 'reset':{title=m.id?'Reset Member Counter':'Reset All Counters';subtitle='Administrator authorization required.';danger=true;content=`<div class="notice warn">${icon('alert')} Reset this week's benefit counters.</div><form id="modal-form" data-save="submit-reset">${field('code','Management reset code','','password','required autocomplete="off"')}${formActions('Authorize Reset',true)}</form>`;break;}
  case 'confirm-delete':{title=m.entity==='finance'?'Remove Financial Record':'Void Team Match';subtitle='This change will be recorded in the history.';danger=true;content=`<p class="hint">${m.entity==='finance'?'The record will stop contributing to monthly revenue.':'The game will stop counting against team members’ weekly allowances.'} Are you sure?</p><form id="modal-form" data-save="confirm-delete">${formActions('Confirm',true)}</form>`;break;}
  case 'member-history':{const p=state.members.find(x=>x.id===m.id);const d=state.historyWeek;title=p?.name||'History';subtitle=`Week: ${weekLabel(d)}`;const gamesForWeek=state.historyWeek!==weekStart(today())?state.historyData?.games||[]:state.games;const logs=gamesForWeek.filter(x=>x.member_id===m.id&&!x.voided_at&&x.played_on>=d&&x.played_on<=addDays(d,6)).sort((a,b)=>b.played_on.localeCompare(a.played_on));const init=state.balances.find(x=>x.member_id===m.id&&x.week_start===d);content=`<div class="notice">${icon('info')} ${status(p,d).used} game(s) counted this week${init?.used?` · includes ${init.used} starting game(s)`:''}.</div>${logs.length?logs.map(g=>`<div class="activity-line"><div class="activity-avatar">${icon('calendar')}</div><div class="activity-copy"><strong>${niceDay(g.played_on)}</strong><small>${g.benefit_type==='free'?'Free game':'Half-price game'}</small></div></div>`).join(''):'<div class="panel-empty">No game entries during this week.</div>'}<div class="modal-actions">${btn('Close','close-modal','btn-light')}</div>`;break;}
@@ -2940,6 +2940,7 @@ function mutationSuccessMessage(form){
   'save-debt-payment':'Payment recorded','void-debt-entry':'Entry voided','void-private-entry':'Entry voided',
   'confirm-delete':'Team member removed','save-admin-account-manage':'Account updated'
  };
+ if(form.dataset.save==='save-settlement'&&form.elements.status.value!=='paid')return 'Saved as Unpaid. Nothing was subtracted.';
  return form.dataset.save==='submit-reset'?'Weekly counter reset recorded':messages[form.dataset.save]||'Saved successfully';
 }
 function slugify(x){return x.trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Math.random().toString(36).slice(2,6)}
@@ -4254,6 +4255,12 @@ document.addEventListener('change',e=>{
  }
  if(state.tab==='other'&&e.target.id==='other-sort'){
   state.otherSort=e.target.value;render();return;
+ }
+ if(e.target.name==='status'&&e.target.closest('form[data-save="save-settlement"]')){
+  const form=e.target.closest('form'),unpaid=e.target.value!=='paid';
+  form.querySelector('#settlement-unpaid-warning').hidden=!unpaid;
+  form.querySelector('#save-button').textContent=unpaid?'Save as Unpaid':'Save Settlement';
+  return;
  }
  if(e.target.name==='status'&&e.target.closest('form[data-save="save-other-player"]')){
   const form=e.target.closest('form'),rule=e.target.value;

@@ -68,3 +68,14 @@ test('Rendered matchmaking commission cards and rows distinguish fixed rates fro
  assert.match(streak,/<td class="num">Day 1<\/td><td class="num">15%<\/td><td class="num">\$4\.50<\/td>/);
  assert.match(streak,/Rolling seven-day schedule/);
 });
+
+test('Record Payment starts on Paid, and an Unpaid settlement never looks like a payment',()=>{
+ const from=app.indexOf("case 'settlement':{"),form=app.slice(from,app.indexOf('break;}',from));
+ assert.match(form,/selectField\('status','Payment status',\[\['unpaid','Unpaid'\],\['paid','Paid'\]\],'paid'\)/);
+ assert.match(form,/id="settlement-unpaid-warning" role="status" hidden>/);
+ const start=app.indexOf('function mutationSuccessMessage'),end=app.indexOf('function slugify',start);
+ const message=new Function(app.slice(start,end)+';return mutationSuccessMessage;')();
+ const saved=status=>message({dataset:{save:'save-settlement'},elements:{status:{value:status}}});
+ assert.equal(saved('paid'),'Settlement recorded');
+ assert.equal(saved('unpaid'),'Saved as Unpaid. Nothing was subtracted.');
+});
