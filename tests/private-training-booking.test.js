@@ -28,7 +28,7 @@ test('Day close uses the same corrected court Cash/Whish movements as the displa
  assert.equal(repaired.goodsSold,3600);
  assert.equal(cafeReconciliation(entries,42000,privatePayments).goodsSold,-500);
  const code=read('../lib/cafeteria-finances.js');
- assert.match(code,/const latest=cafeReconciliation\(rows,closingCash,privatePayments,courtMovements\)/);
+ assert.match(code,/const latest=cafeReconciliation\(rows,closingCash,privatePayments,courtMovements,whishMovedToCash\(whishRows,date\)\)/);
  const migration=read('../supabase/migrations/20261112234000_private_training_and_cash_closing_fix.sql');
  assert.match(migration,/- coalesce\(\(select sum\(cash_delta_cents\) from public\.court_payment_cash_movements/);
 });

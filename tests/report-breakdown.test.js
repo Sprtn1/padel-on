@@ -16,7 +16,8 @@ const rows=[
  r(D1,'basketball','court','cash',800),
  r(D1,'expense','coaches','cash',6000),r(D1,'expense','whish_payment','whish',1500),
  r(D1,'transfer','whish_to_cash_box','whish',2000),
- // Cash count: closing 600 + cash expenses 60 − cash income (270+100+180+20+30+8 = 608) = 52 Goods Sold.
+ // Cash count: closing 600 + cash expenses 60 − cash income (270+100+180+20+30+8 = 608) = 52,
+ // less the 13 of the 20 moved from Whish that was not Whish Goods Sold (7) = 39 Goods Sold.
  r(D1,'cash_count','closing_cash','cash',60000),
  // Day 2 has no cash count: Goods Sold unknown, not zero.
  r(D2,'padel','court','cash',1000),r(D2,'expense','private_credit_returned','cash',500),
@@ -30,15 +31,16 @@ test('income vs expenses: Cash and Whish by business, Goods Sold from the cash c
  assert.deepEqual(padel.items.map(i=>[i.id,i.total]),[['court',33000],['private',14000]]);
  assert.equal(s.line('club_a').total,20000);
  const cafe=s.line('cafeteria');
- assert.deepEqual(cafe.items.map(i=>[i.id,i.cash,i.whish]),[['goods_sold',5200,700],['balls',3000,0]]);
+ assert.deepEqual(cafe.items.map(i=>[i.id,i.cash,i.whish]),[['goods_sold',3900,0],['balls',3000,0]]);
  assert.equal(s.line('basketball').total,800);
  assert.equal(s.expenses.total,6000+1500+500);
  assert.equal(s.transfers,2000);
  assert.ok(!s.expenseItems.some(i=>i.id==='whish_to_cash_box'));
- // Income total = all lines; counted day Cash income equals closing cash + Cash expenses.
+ // Income total = all lines; counted day Cash income equals closing cash + Cash expenses,
+ // without the 13 that only moved from Whish.
  const d1=s.days.find(d=>d.date===D1);
- assert.equal(d1.income.cash,60000+6000);
- assert.equal(s.income.total,47000+20000+(5200+700+3000)+800+0);
+ assert.equal(d1.income.cash,60000+6000-1300);
+ assert.equal(s.income.total,47000+20000+(3900+3000)+800+0);
  assert.equal(s.net,s.income.total-s.expenses.total);
  assert.equal(s.countedDays,1);assert.equal(s.missingCountDays,1);
  assert.equal(s.days.find(d=>d.date===D2).goodsSold,null);

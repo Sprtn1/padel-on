@@ -114,7 +114,7 @@ test('UI exposes separate Cash and Whish tables and linked reservation editor',(
  assert.match(finance,/Cash Court Payments/);
  assert.match(finance,/Whish Court Payments/);
  assert.match(finance,/data-cafe-save="court-payment"/);
- assert.match(finance,/cafeReconciliation\(rows,closingCash,privatePayments,courtMovements\)/);
+ assert.match(finance,/cafeReconciliation\(rows,closingCash,privatePayments,courtMovements,whishToCash\)/);
  assert.match(scheduler,/club_court_reservation_save/);
  assert.match(scheduler,/cafe-schedule-payment-editor/);
  assert.match(scheduler,/Payment breakdown/);
