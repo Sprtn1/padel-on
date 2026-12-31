@@ -48,7 +48,7 @@ test('transfers smaller than Whish Goods Sold, no transfer, and no cash count',(
 
 test('Top 10 days works before and after the database update, which keeps its access rules',()=>{
  assert.equal(dayTotals({day_date:D,closing_cash_cents:1000,court_cash_cents:400}).goodsSold,600);
- const sql=readFileSync(new URL('../supabase/migrations/20261231160000_top_days_whish_to_cash.sql',import.meta.url),'utf8');
+ const sql=readFileSync(new URL('../supabase/migrations/20261231160500_top_days_whish_to_cash.sql',import.meta.url),'utf8');
  assert.match(sql,/whish_to_cash_cents bigint/);
  assert.match(sql,/staff_has_permission\('reports_view'\)/);
  assert.match(sql,/revoke all on function public\.report_daily_income\(date,date\) from public,anon,authenticated;/);
