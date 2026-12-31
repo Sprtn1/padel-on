@@ -559,7 +559,9 @@ test('Arabic PDF offsets Whish transfer larger than Goods Sold without changing 
  assert.equal(sheet.whishIn.find(x=>x.name==='Padel Courts').amount_cents,10500);
  assert.equal(sheet.whishIn.find(x=>x.name==='مشترك: مصطفى الدهان (91)').amount_cents,20000);
  assert.ok(sheet.whishDetails.some(x=>x.name==='مبيع متفرقات'&&x.amount_cents===2000));
- assert.equal(sheet.goodsSold,45500);
+ // The 45.30 left after the offset is Whish money in the drawer, not a sale.
+ assert.equal(sheet.whishToCash,4530);
+ assert.equal(sheet.goodsSold,40970);
  assert.equal(sheet.receipts,0);
  assert.deepEqual(data,before);
  assert.equal(sheet.whishIn.reduce((n,x)=>n+x.amount_cents,0),sheet.whishPdfDepositsToday);
@@ -755,4 +757,35 @@ test('main page keeps every blank printed line; every table continues as the sam
   assert.equal(split.flat().reduce((n,p)=>n+p.rows.length,0),75);
   for(const page of split)for(const part of page)assert.ok(part.y+29+part.rows.length*23<=770);
  }finally{globalThis.document=prev;}
+});
+
+test('Whish money moved to the cash box prints on its own cash line, not inside Goods Sold',()=>{
+ const LABEL='خروج من Whish إلى Cash';
+ const transfer=cents=>({entry_date:DAY,entry_type:'withdrawal',name:'Transfer from Whish to Miscellaneous Cash Box',amount_cents:cents});
+ const goods=s=>s.amountRows.find(r=>r[0]==='مبيع متفرقات')[1];
+ const line=s=>s.amountRows.find(r=>r[0]===LABEL);
+ const cashTotal=s=>[...s.amountRows,...s.overflowIncome].reduce((n,r)=>n+Number(r[1]||0),0);
+ const before=prepareArabicDailySheet({...sample(),closingCash:15000});
+ assert.equal(line(before),undefined,'No line on days without a transfer');
+ // Sample day: 11.80 Goods Sold by Whish. Moving 50 leaves 38.20 that is not a sale.
+ const input={...sample(),closingCash:20000};
+ input.whishRows.push(transfer(5000));
+ const sheet=prepareArabicDailySheet(input);
+ assert.deepEqual(line(sheet),[LABEL,3820,'']);
+ assert.equal(sheet.whishOut.find(r=>r.name==='خروج إلى صندوق متفرقات').amount_cents,3820,'Same amount as the Whish box');
+ assert.equal(goods(sheet),goods(before)+1180,'Goods Sold grows only by the part sold through Whish');
+ assert.equal(sheet.totalGenerated,42500+5000);
+ assert.equal(cashTotal(sheet),sheet.totalGenerated,'Lines still add up to the printed cash total');
+ assert.equal(sheet.amountRows.length,18);
+ assert.deepEqual(sheet.amountRows.slice(0,14).map(r=>r[0]),before.amountRows.slice(0,14).map(r=>r[0]),'Printed lines keep their place');
+ assert.equal(sheet.receipts,before.receipts);
+ // A transfer fully covered by Whish Goods Sold leaves nothing to print.
+ const covered={...sample(),closingCash:16180};
+ covered.whishRows.push(transfer(1180));
+ assert.equal(line(prepareArabicDailySheet(covered)),undefined);
+ assert.equal(prepareArabicDailySheet(covered).goodsSold,before.goodsSold+1180);
+ // Without a cash count the transfer is known but Goods Sold stays blank.
+ const open=sample();open.whishRows.push(transfer(5000));
+ assert.equal(line(prepareArabicDailySheet(open))[1],3820);
+ assert.equal(goods(prepareArabicDailySheet(open)),null);
 });
