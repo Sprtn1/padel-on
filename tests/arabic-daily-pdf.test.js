@@ -777,7 +777,7 @@ test('Whish money moved to the cash box prints on its own cash line, not inside 
  assert.equal(sheet.totalGenerated,42500+5000);
  assert.equal(cashTotal(sheet),sheet.totalGenerated,'Lines still add up to the printed cash total');
  assert.equal(sheet.amountRows.length,18);
- assert.deepEqual(sheet.amountRows.slice(0,14).map(r=>r[0]),before.amountRows.slice(0,14).map(r=>r[0]),'Printed lines keep their place');
+ assert.deepEqual(sheet.amountRows.slice(0,12).map(r=>r[0]),before.amountRows.slice(0,12).map(r=>r[0]),'Printed lines keep their place');
  assert.equal(sheet.receipts,before.receipts);
  // A transfer fully covered by Whish Goods Sold leaves nothing to print.
  const covered={...sample(),closingCash:16180};
@@ -806,4 +806,21 @@ test('Arabic PDF wording: Goods Sold and Whish-to-cash read the same in the Cash
   assert.deepEqual(prepareArabicDailySheet(input).whishIn,[{name:GOODS,amount_cents:1000}]);
   assert.doesNotMatch(JSON.stringify(sheet),/مبيع متفرقات|صندوق متفرقات/);
  }
+});
+
+test('Padel Academy and Summer Course lines print only when they have an amount',()=>{
+ const ACADEMY='اكاديمية بادل',SUMMER='دورة الصيف';
+ const names=s=>s.amountRows.map(r=>r[0]);
+ const empty=prepareArabicDailySheet(sample());
+ assert.ok(!names(empty).includes(ACADEMY)&&!names(empty).includes(SUMMER));
+ assert.equal(empty.amountRows.length,18);
+ const input=sample();
+ input.rows.push({entry_date:DAY,category:'padel_academy',name:'Academy',amount_cents:4000},
+  {entry_date:DAY,category:'other_income',name:'Summer Course',amount_cents:2500});
+ const sheet=prepareArabicDailySheet(input);
+ assert.deepEqual(sheet.amountRows.find(r=>r[0]===ACADEMY),[ACADEMY,4000,'701']);
+ assert.deepEqual(sheet.amountRows.find(r=>r[0]===SUMMER),[SUMMER,2500,'701']);
+ assert.equal(names(sheet).indexOf(ACADEMY),names(sheet).indexOf('صف جم')+1,'Keeps its usual place');
+ assert.equal(sheet.amountRows.length,18);
+ assert.equal(sheet.receipts,empty.receipts+6500);
 });
