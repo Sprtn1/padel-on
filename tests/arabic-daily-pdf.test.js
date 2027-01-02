@@ -123,7 +123,7 @@ test('Arabic sheet derives Goods Sold from known daily cash and appends per-entr
  assert.equal(sheet.receipts,31500);
  assert.equal(sheet.totalGenerated,42500);
  assert.equal(sheet.goodsSold,11000);
- assert.equal(sheet.amountRows.find(x=>x[0]==='مبيع متفرقات')[1],11000);
+ assert.equal(sheet.amountRows.find(x=>x[0]==='مبيع مشتريات')[1],11000);
  assert.equal(sheet.details.filter(x=>x.section==='دفعات المشتركين').length,2);
 });
 
@@ -262,11 +262,11 @@ test('special named income and expense categories map only to their own lines',(
  assert.equal(row('إيرادات أخرى')[1],2900,'Retired Basketball Academy remains in other income');
  assert.equal(row('اكاديمية بادل')[1],2600);
  assert.equal(sheet.amountRows.findIndex(r=>r[0]==='اكاديمية بادل'),sheet.amountRows.findIndex(r=>r[0]==='صف جم')+1);
- assert.deepEqual(sheet.amountRows.slice(0,4).map(r=>r[0]),['ملعب بادل','ملعب بيكل بول','ملعب باسكت','مبيع متفرقات']);
+ assert.deepEqual(sheet.amountRows.slice(0,4).map(r=>r[0]),['ملعب بادل','ملعب بيكل بول','ملعب باسكت','مبيع مشتريات']);
  assert.equal(row('دورة الصيف')[1],3200);
  assert.equal(row('أحذية')[1],1800);
  assert.equal(row('طاولة بينغ بونغ'),undefined);
- assert.equal(row('مبيع متفرقات')[1],null);
+ assert.equal(row('مبيع مشتريات')[1],null);
  assert.equal(paid('دين عائلة')[1],1400);
  assert.equal(paid('صرف متفرقات / نادي')[1],500);
  assert.equal(paid('Stationery')[1],320);
@@ -397,15 +397,15 @@ test('Whish PDF converts Goods Sold and cash-box transfer only and keeps data in
  );
  const before=JSON.parse(JSON.stringify(input));
  const sheet=prepareArabicDailySheet(input);
- assert.equal(sheet.whishIn.find(e=>e.name==='مبيع متفرقات').amount_cents,880);
- assert.equal(sheet.whishOut.find(e=>e.name==='خروج إلى صندوق متفرقات'),undefined);
+ assert.equal(sheet.whishIn.find(e=>e.name==='مبيع مشتريات').amount_cents,880);
+ assert.equal(sheet.whishOut.find(e=>e.name==='خروج من Whish إلى Cash'),undefined);
  assert.equal(sheet.whishPdfDepositsToday,sheet.whishDepositsToday-700);
  assert.equal(sheet.whishPdfWithdrawalsToday,sheet.whishWithdrawalsToday-700);
  assert.ok(sheet.whishOut.some(e=>e.name==='Other withdrawal'));
- assert.ok(sheet.whishDetails.some(e=>e.name==='خروج إلى صندوق متفرقات'));
+ assert.ok(sheet.whishDetails.some(e=>e.name==='خروج من Whish إلى Cash'));
  assert.ok(!sheet.whishDetails.some(e=>e.name==='Transfer from Whish to Miscellaneous Cash Box'));
  assert.ok(!sheet.whishDetails.some(e=>e.name==='Goods Sold'));
- assert.ok(!sheet.details.some(e=>e.name==='خروج إلى صندوق متفرقات'));
+ assert.ok(!sheet.details.some(e=>e.name==='خروج من Whish إلى Cash'));
  assert.deepEqual(input,before);
  const noWhish=prepareArabicDailySheet(sample());
  assert.equal(sheet.receipts,noWhish.receipts);
@@ -461,7 +461,7 @@ test('Arabic PDF applies rounded optional decimal format to cash, Whish and trai
   // Source cents stay unchanged for reconciliation even when the PDF rounds their display.
   const sheet=prepareArabicDailySheet(x);
   assert.equal(sheet.amountRows.find(r=>r[0]==='ملعب بادل')[1],13455);
-  assert.equal(sheet.whishIn.find(r=>r.name==='مبيع متفرقات').amount_cents,1185);
+  assert.equal(sheet.whishIn.find(r=>r.name==='مبيع مشتريات').amount_cents,1185);
   assert.equal(sheet.closingCash,15005);
  }finally{globalThis.document=prev}
 });
@@ -554,11 +554,11 @@ test('Arabic PDF offsets Whish transfer larger than Goods Sold without changing 
  assert.equal(sheet.whishPdfDepositsToday,30500);
  assert.equal(sheet.whishPdfWithdrawalsToday,4530);
  assert.equal(sheet.walletBalance,36030);
- assert.ok(!sheet.whishIn.some(x=>x.name==='مبيع متفرقات'));
- assert.equal(sheet.whishOut.find(x=>x.name==='خروج إلى صندوق متفرقات').amount_cents,4530);
+ assert.ok(!sheet.whishIn.some(x=>x.name==='مبيع مشتريات'));
+ assert.equal(sheet.whishOut.find(x=>x.name==='خروج من Whish إلى Cash').amount_cents,4530);
  assert.equal(sheet.whishIn.find(x=>x.name==='Padel Courts').amount_cents,10500);
  assert.equal(sheet.whishIn.find(x=>x.name==='مشترك: مصطفى الدهان (91)').amount_cents,20000);
- assert.ok(sheet.whishDetails.some(x=>x.name==='مبيع متفرقات'&&x.amount_cents===2000));
+ assert.ok(sheet.whishDetails.some(x=>x.name==='مبيع مشتريات'&&x.amount_cents===2000));
  // The 45.30 left after the offset is Whish money in the drawer, not a sale.
  assert.equal(sheet.whishToCash,4530);
  assert.equal(sheet.goodsSold,40970);
@@ -576,21 +576,21 @@ test('Arabic PDF handles larger Goods Sold, equal values, or missing counterpart
   {entry_date:DAY,entry_type:'withdrawal',name:'Other withdrawal',amount_cents:100}
  ];
  let sheet=prepareArabicDailySheet(data);
- assert.equal(sheet.whishIn.find(x=>x.name==='مبيع متفرقات').amount_cents,4530);
- assert.ok(!sheet.whishOut.some(x=>x.name==='خروج إلى صندوق متفرقات'));
+ assert.equal(sheet.whishIn.find(x=>x.name==='مبيع مشتريات').amount_cents,4530);
+ assert.ok(!sheet.whishOut.some(x=>x.name==='خروج من Whish إلى Cash'));
  assert.equal(sheet.whishPdfDepositsToday,4730);
  assert.equal(sheet.whishPdfWithdrawalsToday,100);
  assert.equal(sheet.whishDepositsToday,9200);
  assert.equal(sheet.whishWithdrawalsToday,4570);
  data.whishRows[0].amount_cents=4470;
  sheet=prepareArabicDailySheet(data);
- assert.ok(!sheet.whishIn.some(x=>x.name==='مبيع متفرقات'));
- assert.ok(!sheet.whishOut.some(x=>x.name==='خروج إلى صندوق متفرقات'));
+ assert.ok(!sheet.whishIn.some(x=>x.name==='مبيع مشتريات'));
+ assert.ok(!sheet.whishOut.some(x=>x.name==='خروج من Whish إلى Cash'));
  assert.equal(sheet.whishPdfDepositsToday,200);
  assert.equal(sheet.whishPdfWithdrawalsToday,100);
  data.whishRows=data.whishRows.filter(x=>x.name!=='Transfer from Whish to Miscellaneous Cash Box');
  sheet=prepareArabicDailySheet(data);
- assert.equal(sheet.whishIn.find(x=>x.name==='مبيع متفرقات').amount_cents,4470);
+ assert.equal(sheet.whishIn.find(x=>x.name==='مبيع مشتريات').amount_cents,4470);
  assert.equal(sheet.whishPdfDepositsToday,sheet.whishDepositsToday);
  assert.equal(sheet.whishPdfWithdrawalsToday,sheet.whishWithdrawalsToday);
 });
@@ -618,8 +618,8 @@ test('Rendered Arabic PDF shows only the adjusted Whish totals, not the raw amou
   assert.ok(paints.some(x=>x.value==='45.3'&&x.y===524.5&&x.x<300));
   assert.ok(!paints.some(x=>x.value==='349.7'&&x.y===524.5));
   assert.ok(!paints.some(x=>x.value==='90'&&x.y===524.5));
-  assert.ok(!paints.some(x=>x.value==='مبيع متفرقات'&&x.y>539&&x.y<655));
-  assert.ok(paints.some(x=>x.value==='خروج إلى صندوق متفرقات'&&x.y>539&&x.y<655));
+  assert.ok(!paints.some(x=>x.value==='مبيع مشتريات'&&x.y>539&&x.y<655));
+  assert.ok(paints.some(x=>x.value==='خروج من Whish إلى Cash'&&x.y>539&&x.y<655));
  }finally{globalThis.document=old}
 });
 
@@ -636,7 +636,7 @@ test('retired PDF categories never take dedicated rows and still reconcile old r
  assert.equal(sheet.amountRows.find(r=>r[0]==='صف جم')[1],3500);
  assert.equal(sheet.amountRows.find(r=>r[0]==='إيرادات أخرى')[1],1800);
  assert.ok(!sheet.amountRows.some(r=>['اشتراك جم','أكاديمية باسكت'].includes(r[0])));
- assert.deepEqual(sheet.amountRows.slice(0,4).map(r=>r[0]),['ملعب بادل','ملعب بيكل بول','ملعب باسكت','مبيع متفرقات']);
+ assert.deepEqual(sheet.amountRows.slice(0,4).map(r=>r[0]),['ملعب بادل','ملعب بيكل بول','ملعب باسكت','مبيع مشتريات']);
  assert.equal(sheet.receipts,31500+2500+1000+1800);
  assert.equal(sheet.totalGenerated,67500);
  assert.equal(sheet.goodsSold,67500-sheet.receipts);
@@ -713,13 +713,13 @@ test('scanned cafeteria sales land on the Arabic Goods Sold lines (cash, Whish p
   whishRows:[...base.whishRows,{entry_date:DAY,entry_type:'deposit',name:'Goods Sold',amount_cents:350,source_pos_sale_id:'s1'}],
   rows:[...base.rows,{entry_date:DAY,category:'family_debt',name:'Sale #3 (Staff, cost price): 2× Water',amount_cents:120}],
   closingCash:base.closingCash==null?null:base.closingCash});
- const goodsIn=s=>s.whishIn.find(r=>r.name==='مبيع متفرقات')?.amount_cents||0;
- assert.equal(goodsIn(withScans)-goodsIn(plain),350,'Whish part of a scanned sale prints as مبيع متفرقات');
+ const goodsIn=s=>s.whishIn.find(r=>r.name==='مبيع مشتريات')?.amount_cents||0;
+ assert.equal(goodsIn(withScans)-goodsIn(plain),350,'Whish part of a scanned sale prints as مبيع مشتريات');
  assert.ok(!withScans.whishIn.some(r=>/Goods Sold|Sale #/.test(r.name)),'no English sale names in the Whish box');
  const family=s=>s.expenseRows.find(r=>r[0]==='دين عائلة')?.[1]||0;
  assert.equal(family(withScans)-family(plain),120,'family-debt sales print on the دين عائلة line');
- if(plain.goodsSold!=null)assert.equal(withScans.goodsSold-plain.goodsSold,120,'cash Goods Sold (مبيع متفرقات) still comes from the cash count');
- assert.ok(withScans.amountRows.some(r=>r[0]==='مبيع متفرقات'));
+ if(plain.goodsSold!=null)assert.equal(withScans.goodsSold-plain.goodsSold,120,'cash Goods Sold (مبيع مشتريات) still comes from the cash count');
+ assert.ok(withScans.amountRows.some(r=>r[0]==='مبيع مشتريات'));
 });
 
 test('main page keeps every blank printed line; every table continues as the same table on new pages',async()=>{
@@ -762,7 +762,7 @@ test('main page keeps every blank printed line; every table continues as the sam
 test('Whish money moved to the cash box prints on its own cash line, not inside Goods Sold',()=>{
  const LABEL='خروج من Whish إلى Cash';
  const transfer=cents=>({entry_date:DAY,entry_type:'withdrawal',name:'Transfer from Whish to Miscellaneous Cash Box',amount_cents:cents});
- const goods=s=>s.amountRows.find(r=>r[0]==='مبيع متفرقات')[1];
+ const goods=s=>s.amountRows.find(r=>r[0]==='مبيع مشتريات')[1];
  const line=s=>s.amountRows.find(r=>r[0]===LABEL);
  const cashTotal=s=>[...s.amountRows,...s.overflowIncome].reduce((n,r)=>n+Number(r[1]||0),0);
  const before=prepareArabicDailySheet({...sample(),closingCash:15000});
@@ -772,12 +772,12 @@ test('Whish money moved to the cash box prints on its own cash line, not inside 
  input.whishRows.push(transfer(5000));
  const sheet=prepareArabicDailySheet(input);
  assert.deepEqual(line(sheet),[LABEL,3820,'']);
- assert.equal(sheet.whishOut.find(r=>r.name==='خروج إلى صندوق متفرقات').amount_cents,3820,'Same amount as the Whish box');
+ assert.equal(sheet.whishOut.find(r=>r.name==='خروج من Whish إلى Cash').amount_cents,3820,'Same amount as the Whish box');
  assert.equal(goods(sheet),goods(before)+1180,'Goods Sold grows only by the part sold through Whish');
  assert.equal(sheet.totalGenerated,42500+5000);
  assert.equal(cashTotal(sheet),sheet.totalGenerated,'Lines still add up to the printed cash total');
  assert.equal(sheet.amountRows.length,18);
- assert.deepEqual(sheet.amountRows.slice(0,14).map(r=>r[0]),before.amountRows.slice(0,14).map(r=>r[0]),'Printed lines keep their place');
+ assert.deepEqual(sheet.amountRows.slice(0,12).map(r=>r[0]),before.amountRows.slice(0,12).map(r=>r[0]),'Printed lines keep their place');
  assert.equal(sheet.receipts,before.receipts);
  // A transfer fully covered by Whish Goods Sold leaves nothing to print.
  const covered={...sample(),closingCash:16180};
@@ -788,4 +788,39 @@ test('Whish money moved to the cash box prints on its own cash line, not inside 
  const open=sample();open.whishRows.push(transfer(5000));
  assert.equal(line(prepareArabicDailySheet(open))[1],3820);
  assert.equal(goods(prepareArabicDailySheet(open)),null);
+});
+
+test('Arabic PDF wording: Goods Sold and Whish-to-cash read the same in the Cash and Whish sections',()=>{
+ const GOODS='مبيع مشتريات',MOVED='خروج من Whish إلى Cash';
+ // Old saved names, English or Arabic, all print with the new wording.
+ for(const [goods,transfer] of [['Goods Sold','Transfer from Whish to Miscellaneous Cash Box'],['مبيع متفرقات','خروج إلى صندوق متفرقات']]){
+  const input={...sample(),closingCash:20000,whishRows:[
+   {entry_date:DAY,entry_type:'deposit',name:goods,amount_cents:1000},
+   {entry_date:DAY,entry_type:'withdrawal',name:transfer,amount_cents:5000}]};
+  const sheet=prepareArabicDailySheet(input);
+  assert.ok(sheet.amountRows.some(r=>r[0]===GOODS));
+  assert.deepEqual(sheet.amountRows.find(r=>r[0]===MOVED),[MOVED,4000,'']);
+  assert.deepEqual(sheet.whishOut,[{name:MOVED,amount_cents:4000}]);
+  assert.deepEqual(sheet.whishDetails.map(r=>r.name),[GOODS,MOVED]);
+  input.whishRows.pop();
+  assert.deepEqual(prepareArabicDailySheet(input).whishIn,[{name:GOODS,amount_cents:1000}]);
+  assert.doesNotMatch(JSON.stringify(sheet),/مبيع متفرقات|صندوق متفرقات/);
+ }
+});
+
+test('Padel Academy and Summer Course lines print only when they have an amount',()=>{
+ const ACADEMY='اكاديمية بادل',SUMMER='دورة الصيف';
+ const names=s=>s.amountRows.map(r=>r[0]);
+ const empty=prepareArabicDailySheet(sample());
+ assert.ok(!names(empty).includes(ACADEMY)&&!names(empty).includes(SUMMER));
+ assert.equal(empty.amountRows.length,18);
+ const input=sample();
+ input.rows.push({entry_date:DAY,category:'padel_academy',name:'Academy',amount_cents:4000},
+  {entry_date:DAY,category:'other_income',name:'Summer Course',amount_cents:2500});
+ const sheet=prepareArabicDailySheet(input);
+ assert.deepEqual(sheet.amountRows.find(r=>r[0]===ACADEMY),[ACADEMY,4000,'701']);
+ assert.deepEqual(sheet.amountRows.find(r=>r[0]===SUMMER),[SUMMER,2500,'701']);
+ assert.equal(names(sheet).indexOf(ACADEMY),names(sheet).indexOf('صف جم')+1,'Keeps its usual place');
+ assert.equal(sheet.amountRows.length,18);
+ assert.equal(sheet.receipts,empty.receipts+6500);
 });

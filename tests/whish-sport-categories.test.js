@@ -32,7 +32,7 @@ test('Sport-specific Whish labels translate in the Arabic PDF without altering s
  assert.equal(sheet.whishIn.find(r=>r.name==='ملعب Basketball')?.amount_cents,3000);
  assert.equal(sheet.whishIn.find(r=>r.name==='ملعب Pickle')?.amount_cents,2100);
  assert.equal(sheet.whishIn.find(r=>r.name==='Padel Courts')?.amount_cents,2500);
- assert.equal(sheet.whishIn.find(r=>r.name==='مبيع متفرقات')?.amount_cents,1500);
+ assert.equal(sheet.whishIn.find(r=>r.name==='مبيع مشتريات')?.amount_cents,1500);
  assert.equal(sheet.whishIn.find(r=>r.name==='Other client')?.amount_cents,350);
  assert.equal(sheet.whishDetails.filter(r=>r.name==='ملعب Basketball').length,2);
  assert.equal(sheet.whishDetails.filter(r=>r.name==='ملعب Pickle').length,2);
