@@ -16,11 +16,11 @@ test('a debt paid by Whish becomes a "Goods Sold" Whish deposit on the payment d
  assert.match(sql,/whish_debt_goods_active_unique/);
 });
 
-test('the Arabic PDF prints it as مبيع متفرقات in the Whish box',()=>{
+test('the Arabic PDF prints it as مبيع مشتريات in the Whish box',()=>{
  const day='2026-12-22';
  const sheet=prepareArabicDailySheet({date:day,rows:[],privateSessions:[],closingCash:null,whishOpening:0,
   whishRows:[{entry_date:day,entry_type:'deposit',name:'Goods Sold',amount_cents:380,goods_from_debt_entry_id:'d1'}]});
- assert.equal(sheet.whishIn.find(r=>r.name==='مبيع متفرقات')?.amount_cents,380);
+ assert.equal(sheet.whishIn.find(r=>r.name==='مبيع مشتريات')?.amount_cents,380);
 });
 
 test('sales card: headline is cash + Whish; debt and family sales are labelled',async()=>{
